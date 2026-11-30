@@ -283,4 +283,45 @@
 
 ---
 
-*Last updated: Phase 1 complete — S04–S33 + Settings*
+---
+
+## 17. Phase 3 Screens (S34–S49)
+
+### S34 & S35 — Ledger Sales & Net Profit Panels (`/ledger`)
+- [ ] Tapping `Sales` segment in `/ledger` swaps to Sales panel without changing URL path (`/ledger`)
+- [ ] Sales panel shows summary card ("Total Sales", "Total Received", "Outstanding") and sale rows with status chips
+- [ ] Tapping `Profit` segment swaps to Net Profit panel without changing URL path
+- [ ] Net Profit panel shows `Sale - Purchase - Expense` breakdown matching raw records
+
+### S36–S38 — Reports & Month-End Summary (`/reports`, `/reports/ready`, `/reports/month-end`)
+- [ ] Bottom nav `Reports` tab opens `/reports` and stays highlighted
+- [ ] Period pills (`Month`, `Week`, `Year`, `Customer`) switch report data and bar chart in place
+- [ ] KPI cards match filtered sales and expense totals
+- [ ] `Download PDF` and `Share` navigate to `/reports/ready` (S37)
+- [ ] `View month-end summary` navigates to `/reports/month-end` (S38)
+- [ ] S38 month chips (`Sep 2026`, `Oct 2026`, `Nov 2026`) switch 2×2 KPIs and breakdown bars in place
+
+### S39–S40 — Global Search (`/search`)
+- [ ] Typing filters Customers, Sales, and Egg stock item live (debounced)
+- [ ] Soft-deleted customers/sales never appear in search results
+- [ ] Tapping `Clear` clears the query and restores default results
+- [ ] Unmatched query shows `S40` "No results found" empty state
+
+### S41–S42 — Settings & Change Password (`/settings`, `/settings/change-password`)
+- [ ] S41 displays profile card, Account (`Change password`, `Language`), Business (`Business details`), `Data and backup` (`Export JSON`, `Import JSON`, `Reset demo data`), and red `Log out` button
+- [ ] `Export JSON` downloads backup; `Reset demo data` restores seed; `Import JSON` restores exported data
+- [ ] S42 validates required fields, minimum password length (6), and `New password === Confirm password`
+- [ ] S42 valid submit shows S49 "Changes saved" modal and `Done` returns to `/settings`
+
+### S43–S49 — Confirmation & Success Modals
+- [ ] **S43** Delete customer (S21) / supplier (S26) opens confirmation modal instead of browser `confirm()`; `Delete` soft-deletes record
+- [ ] **S44** Delete expense (S31) opens confirmation modal; `Delete` soft-deletes expense
+- [ ] **S45** `Log out` (S41) opens confirmation modal with green `Log out` button; confirms logout to `/login`
+- [ ] **S46** Saving new sale (S11) shows "Sale saved" modal; `Back to sales` navigates to `/sales`
+- [ ] **S47** Saving new purchase (S14) shows "Purchase saved" modal; `Back to purchases` navigates to `/purchases`
+- [ ] **S48** Recording payment (S23 / S28) shows "Payment recorded" modal; `Back to profile` navigates to customer/supplier profile
+- [ ] **S49** Updating customer (S21), supplier (S26), or password (S42) shows "Changes saved" modal and `Done` routes to the profile/settings screen
+
+---
+
+*Last updated: Phase 4 complete — S04–S49*
