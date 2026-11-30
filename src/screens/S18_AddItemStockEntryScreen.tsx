@@ -141,7 +141,7 @@ export function S18_AddItemStockEntryScreen() {
         </div>
         {errorMsg && <p className="text-[12px] text-danger font-medium">{errorMsg}</p>}
         <div className="mt-auto pt-2">
-          <C11_Button onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save item'}</C11_Button>
+          <C11_Button onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save stock'}</C11_Button>
         </div>
       </div>
       <C13_PickerModal open={pickerType === 'product'} title="Select Existing Item" options={productOptions} selectedValue={selectedExistingId} onSelect={(o) => selectExistingProduct(o.value)} onClose={() => setPickerType(null)} />

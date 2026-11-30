@@ -66,67 +66,23 @@ export async function seedDatabaseIfEmpty(): Promise<void> {
     { id: generateUUID(), key: 'purchase', prefix: 'PU-', next_seq: 319, ...baseMeta(nowIso) },
   ];
 
-  // Egg Products
-  const pFarmId = generateUUID();
-  const pDesiId = generateUUID();
-  const pJumboId = generateUUID();
-  const pBrownId = generateUUID();
-  const pBGradeId = generateUUID();
+  // Egg-Only Mode: Single locked "Egg" product (stock tracked in pieces)
+  const pFarmId = 'prod_egg';
+  const pDesiId = 'prod_egg';
+  const pJumboId = 'prod_egg';
+  const pBrownId = 'prod_egg';
+  const pBGradeId = 'prod_egg';
 
   const products: ProductRecord[] = [
     {
-      id: pFarmId,
-      name: 'Farm White Eggs (Tray - 30)',
-      sku: 'EGG-FRM-30',
-      unit: 'tray',
+      id: 'prod_egg',
+      name: 'Egg',
+      sku: 'EGG-01',
+      unit: 'pcs',
       default_sale_rate: 850,
       default_purchase_rate: 780,
-      reorder_level: 50,
-      note: 'Standard 30-egg paper tray',
-      ...baseMeta(nowIso),
-    },
-    {
-      id: pDesiId,
-      name: 'Desi Eggs (Dozen - 12)',
-      sku: 'EGG-DSI-12',
-      unit: 'dozen',
-      default_sale_rate: 480,
-      default_purchase_rate: 420,
-      reorder_level: 40,
-      note: 'Free-range desi eggs',
-      ...baseMeta(nowIso),
-    },
-    {
-      id: pJumboId,
-      name: 'Jumbo White Eggs (Crate - 360)',
-      sku: 'EGG-JMB-360',
-      unit: 'crate',
-      default_sale_rate: 9800,
-      default_purchase_rate: 9100,
-      reorder_level: 15,
-      note: '12 trays per crate',
-      ...baseMeta(nowIso),
-    },
-    {
-      id: pBrownId,
-      name: 'Brown Organic Eggs (Tray - 30)',
-      sku: 'EGG-BRN-30',
-      unit: 'tray',
-      default_sale_rate: 1050,
-      default_purchase_rate: 950,
-      reorder_level: 25,
-      note: 'Organic brown shell eggs',
-      ...baseMeta(nowIso),
-    },
-    {
-      id: pBGradeId,
-      name: 'B-Grade / Cracked Eggs (Tray)',
-      sku: 'EGG-BGR-30',
-      unit: 'tray',
-      default_sale_rate: 550,
-      default_purchase_rate: 480,
-      reorder_level: 20,
-      note: 'Bakery & commercial use',
+      reorder_level: 300,
+      note: 'Single egg product (stock tracked in pieces)',
       ...baseMeta(nowIso),
     },
   ];

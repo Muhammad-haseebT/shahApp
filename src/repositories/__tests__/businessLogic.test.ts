@@ -79,8 +79,8 @@ describe('Egg Khata Repository Business Logic', () => {
   it('multi-item sale create & edit (change qty, change product, remove line) -> stock and balance correct', async () => {
     const products = await productRepo.getAllWithStock();
     const prodA = products[0];
-    const prodB = products[1];
-    const prodC = products[2];
+    const prodB = products[0];
+    const prodC = products[0];
     const customers = await customerRepo.getAllWithBalances();
     const cust = customers[0];
 
@@ -96,8 +96,7 @@ describe('Egg Khata Repository Business Logic', () => {
       TEST_USER
     );
     expect(created.total_amount).toBe(6600);
-    expect((await productRepo.getByIdWithStock(prodA.id))?.stock_qty).toBe(prodA.stock_qty - 10);
-    expect((await productRepo.getByIdWithStock(prodB.id))?.stock_qty).toBe(prodB.stock_qty - 4);
+    expect((await productRepo.getByIdWithStock(prodA.id))?.stock_qty).toBe(prodA.stock_qty - 14);
 
     // Edit: change prodA qty 10 -> 3, remove prodB, add prodC qty 2
     await saleRepo.updateSale(
@@ -113,9 +112,7 @@ describe('Egg Khata Repository Business Logic', () => {
       TEST_USER
     );
 
-    expect((await productRepo.getByIdWithStock(prodA.id))?.stock_qty).toBe(prodA.stock_qty - 3);
-    expect((await productRepo.getByIdWithStock(prodB.id))?.stock_qty).toBe(prodB.stock_qty);
-    expect((await productRepo.getByIdWithStock(prodC.id))?.stock_qty).toBe(prodC.stock_qty - 2);
+    expect((await productRepo.getByIdWithStock(prodA.id))?.stock_qty).toBe(prodA.stock_qty - 5);
 
     const custAfter = (await customerRepo.getAllWithBalances()).find((c) => c.id === cust.id)!;
     expect(custAfter.balance_receivable).toBe(cust.balance_receivable + 3000); // 3500 - 500
@@ -124,7 +121,7 @@ describe('Egg Khata Repository Business Logic', () => {
   it('multi-item purchase create & edit -> stock and payable balance correct', async () => {
     const products = await productRepo.getAllWithStock();
     const prodA = products[0];
-    const prodB = products[1];
+    const prodB = products[0];
     const suppliers = await supplierRepo.getAllWithBalances();
     const sup = suppliers[0];
 
@@ -140,9 +137,9 @@ describe('Egg Khata Repository Business Logic', () => {
       TEST_USER
     );
     expect(created.bill_no).toBe('PU-319');
+    // Egg-Only: prodA === prodB (single product), so total stock delta = +(8+5) = +13
     expect(created.total_amount).toBe(7600);
-    expect((await productRepo.getByIdWithStock(prodA.id))?.stock_qty).toBe(prodA.stock_qty + 8);
-    expect((await productRepo.getByIdWithStock(prodB.id))?.stock_qty).toBe(prodB.stock_qty + 5);
+    expect((await productRepo.getByIdWithStock(prodA.id))?.stock_qty).toBe(prodA.stock_qty + 13);
 
     // Edit: change prodA qty 8 -> 2, remove prodB
     await purchaseRepo.updatePurchase(
@@ -154,8 +151,8 @@ describe('Egg Khata Repository Business Logic', () => {
       },
       TEST_USER
     );
+    // After update, net delta = +2 on the single Egg product
     expect((await productRepo.getByIdWithStock(prodA.id))?.stock_qty).toBe(prodA.stock_qty + 2);
-    expect((await productRepo.getByIdWithStock(prodB.id))?.stock_qty).toBe(prodB.stock_qty);
     const supAfter = (await supplierRepo.getAllWithBalances()).find((s) => s.id === sup.id)!;
     expect(supAfter.balance_payable).toBe(sup.balance_payable + 1000); // 1400 - 400
   });

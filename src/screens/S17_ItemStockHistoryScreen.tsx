@@ -8,6 +8,7 @@ import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatDisplayDate } from '../lib/formatters';
 import { productRepo } from '../repositories';
+import { formatStock, getEggsPerTray } from '../lib/eggUnits';
 
 export function S17_ItemStockHistoryScreen() {
   const { id } = useParams<{ id: string }>();
@@ -37,7 +38,7 @@ export function S17_ItemStockHistoryScreen() {
             {product.is_low_stock && <C07_StatusChip status="low_stock" />}
           </div>
           <p className={`text-[28px] font-bold mt-2 ${product.is_low_stock ? 'text-warning' : 'text-primary'}`}>
-            {product.stock_qty} {product.unit}
+            {formatStock(product.stock_qty, getEggsPerTray())}
           </p>
           {product.is_low_stock && (
             <div className="mt-3 w-full h-2 rounded-full bg-border-subtle overflow-hidden">
@@ -69,7 +70,7 @@ export function S17_ItemStockHistoryScreen() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-semibold text-ink truncate">{m.party_name}</p>
-                    <p className="text-[12px] text-muted mt-0.5">{formatDisplayDate(m.movement_date)} • {isIn ? '+' : ''}{m.quantity} {product.unit}</p>
+                    <p className="text-[12px] text-muted mt-0.5">{formatDisplayDate(m.movement_date)} • {isIn ? '+' : '-'}{formatStock(Math.abs(m.quantity), getEggsPerTray())}</p>
                   </div>
                 </button>
               );

@@ -99,6 +99,8 @@ export interface BillLineInput {
   product_id: string;
   quantity: number;
   rate: number;
+  unit?: EggUnit;
+  pack_size?: number;
 }
 
 export interface CreateSaleInput {

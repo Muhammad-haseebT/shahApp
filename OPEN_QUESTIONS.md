@@ -20,6 +20,7 @@ Items marked `[UNCLEAR]` or `[NOT AVAILABLE]` in `egg-business-ui-spec.txt`, alo
    - *Phase 1 behavior:* Starts with 1 item row matching S11/S14 layout, with `+ Add another item` to support multi-item bills (like seeded `SL-1042`) and `Delete record` in edit mode. `Paid amount` and `Due date` (on Sales) are editable.
 7. **Egg Business Units vs Spec Demo Data:** Spec demo data shows Rice/Cooking Oil (`kg`/`L`), whereas business context is egg trading.  
    - *Phase 1 behavior:* Seeded realistic egg products (`tray`, `dozen`, `crate`) while keeping `kg`/`L`/`pcs` in the unit enum.
+   - *Phase 1 (Egg-Only Mode):* Replaced with single locked "Egg" product. Stock stored in pieces. Display via `formatStock`. Units on bill form are Tray (pack_size eggs) | Piece. `eggs_per_tray` stored in localStorage (default 30) — changing it only affects new bills, not old ones.
 8. **PROVISIONAL — Ledger `Sales` and `Profit` Panels (`S32` segments, `S34`/`S35` spec pending):**  
    - *Phase 1 behavior:* `S32_LedgerCustomersScreen` switches `[Customers | Suppliers | Sales | Profit]` in place on `/ledger` (`?tab=...`). The `Sales` panel (Total Sales, Total Received, Outstanding, sales list) and `Profit` panel (Total Sales − Purchases − Expenses breakdown) are **PROVISIONAL** implementations using existing `C08`/`C09`/`C14` components until the `S34`/`S35` spec is provided. No separate routes were created.
 

@@ -1,4 +1,5 @@
 import { db } from '../../db/database';
+import { DEFAULT_EGGS_PER_TRAY, toBasePieces } from '../../lib/eggUnits';
 import { addDaysISODate, getTodayISODate } from '../../lib/formatters';
 import { generateUUID } from '../../lib/uuid';
 import type {
@@ -77,6 +78,9 @@ export class DexieSaleRepo implements ISaleRepo {
           const qty = Math.max(1, Math.round(line.quantity));
           const rate = Math.max(0, Math.round(line.rate));
           const lineTotal = Math.round(qty * rate);
+          const unit = line.unit ?? product.unit;
+          const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
+          const quantityBase = toBasePieces(qty, unit, packSize);
           totalAmount += lineTotal;
 
           const itemRecord: SaleItemRecord = {
@@ -84,20 +88,22 @@ export class DexieSaleRepo implements ISaleRepo {
             sale_id: saleId,
             product_id: product.id,
             product_name: product.name,
-            unit: product.unit,
+            unit,
             quantity: qty,
+            pack_size: packSize,
+            quantity_base: quantityBase,
             rate,
             line_total: lineTotal,
             ...meta,
           };
           saleItems.push(itemRecord);
 
-          // Signed delta: out = negative
+          // Signed delta: out = negative (in base pieces)
           const movement: StockMovementRecord = {
             id: generateUUID(),
             product_id: product.id,
             type: 'out',
-            quantity: -qty,
+            quantity: -quantityBase,
             reason: 'sale',
             reference_id: saleId,
             reference_type: 'sale',
@@ -205,6 +211,9 @@ export class DexieSaleRepo implements ISaleRepo {
           const qty = Math.max(1, Math.round(line.quantity));
           const rate = Math.max(0, Math.round(line.rate));
           const lineTotal = Math.round(qty * rate);
+          const unit = line.unit ?? product.unit;
+          const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
+          const quantityBase = toBasePieces(qty, unit, packSize);
           totalAmount += lineTotal;
 
           newItems.push({
@@ -212,8 +221,10 @@ export class DexieSaleRepo implements ISaleRepo {
             sale_id: id,
             product_id: product.id,
             product_name: product.name,
-            unit: product.unit,
+            unit,
             quantity: qty,
+            pack_size: packSize,
+            quantity_base: quantityBase,
             rate,
             line_total: lineTotal,
             ...meta,
@@ -223,7 +234,7 @@ export class DexieSaleRepo implements ISaleRepo {
             id: generateUUID(),
             product_id: product.id,
             type: 'out',
-            quantity: -qty,
+            quantity: -quantityBase,
             reason: 'sale',
             reference_id: id,
             reference_type: 'sale',

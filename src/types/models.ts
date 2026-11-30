@@ -32,7 +32,7 @@ export interface CurrentUser {
   role: UserRoleName;
 }
 
-export type EggUnit = 'tray' | 'dozen' | 'crate' | 'box' | 'pcs' | 'kg' | 'L';
+export type EggUnit = 'tray' | 'piece' | 'dozen' | 'crate' | 'box' | 'pcs' | 'kg' | 'L';
 
 export interface ProductRecord extends BaseRecord {
   name: string;
@@ -134,6 +134,8 @@ export interface SaleItemRecord extends BaseRecord {
   product_name: string;
   unit: EggUnit;
   quantity: number;
+  pack_size?: number;
+  quantity_base?: number;
   rate: number; // integer PKR
   line_total: number; // integer PKR
 }
@@ -156,6 +158,8 @@ export interface PurchaseItemRecord extends BaseRecord {
   product_name: string;
   unit: EggUnit;
   quantity: number;
+  pack_size?: number;
+  quantity_base?: number;
   rate: number; // integer PKR
   line_total: number; // integer PKR
 }

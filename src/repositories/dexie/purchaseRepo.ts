@@ -1,4 +1,5 @@
 import { db } from '../../db/database';
+import { DEFAULT_EGGS_PER_TRAY, toBasePieces } from '../../lib/eggUnits';
 import { getTodayISODate } from '../../lib/formatters';
 import { generateUUID } from '../../lib/uuid';
 import type {
@@ -69,6 +70,9 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
           const qty = Math.max(1, Math.round(line.quantity));
           const rate = Math.max(0, Math.round(line.rate));
           const lineTotal = Math.round(qty * rate);
+          const unit = line.unit ?? product.unit;
+          const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
+          const quantityBase = toBasePieces(qty, unit, packSize);
           totalAmount += lineTotal;
 
           purchaseItems.push({
@@ -76,19 +80,21 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
             purchase_id: purchaseId,
             product_id: product.id,
             product_name: product.name,
-            unit: product.unit,
+            unit,
             quantity: qty,
+            pack_size: packSize,
+            quantity_base: quantityBase,
             rate,
             line_total: lineTotal,
             ...meta,
           });
 
-          // Signed delta: in = positive
+          // Signed delta: in = positive (in base pieces)
           stockMovements.push({
             id: generateUUID(),
             product_id: product.id,
             type: 'in',
-            quantity: qty,
+            quantity: quantityBase,
             reason: 'purchase',
             reference_id: purchaseId,
             reference_type: 'purchase',
@@ -195,6 +201,9 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
           const qty = Math.max(1, Math.round(line.quantity));
           const rate = Math.max(0, Math.round(line.rate));
           const lineTotal = Math.round(qty * rate);
+          const unit = line.unit ?? product.unit;
+          const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
+          const quantityBase = toBasePieces(qty, unit, packSize);
           totalAmount += lineTotal;
 
           newItems.push({
@@ -202,8 +211,10 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
             purchase_id: id,
             product_id: product.id,
             product_name: product.name,
-            unit: product.unit,
+            unit,
             quantity: qty,
+            pack_size: packSize,
+            quantity_base: quantityBase,
             rate,
             line_total: lineTotal,
             ...meta,
@@ -213,7 +224,7 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
             id: generateUUID(),
             product_id: product.id,
             type: 'in',
-            quantity: qty,
+            quantity: quantityBase,
             reason: 'purchase',
             reference_id: id,
             reference_type: 'purchase',

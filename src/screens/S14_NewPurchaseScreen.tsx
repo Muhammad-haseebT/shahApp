@@ -13,9 +13,11 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import { formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { productRepo, purchaseRepo, supplierRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
+import { EGG_PRODUCT_ID, getEggsPerTray, type EggBillUnit } from '../lib/eggUnits';
 
 interface PurchaseLineDraft {
   productId: string;
+  unit: EggBillUnit;
   quantity: string;
   rate: string;
 }
@@ -31,8 +33,9 @@ export function S14_NewPurchaseScreen() {
   const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
 
   const [supplierId, setSupplierId] = useState('');
+  const eggsPerTray = getEggsPerTray();
   const [lines, setLines] = useState<PurchaseLineDraft[]>([
-    { productId: '', quantity: '1', rate: '0' },
+    { productId: EGG_PRODUCT_ID, unit: 'tray', quantity: '1', rate: '0' },
   ]);
   const [paidAmount, setPaidAmount] = useState('0');
   const [billDate, setBillDate] = useState(getTodayISODate());
@@ -53,6 +56,7 @@ export function S14_NewPurchaseScreen() {
           setLines(
             detail.items.map((item) => ({
               productId: item.product_id,
+              unit: (item.unit === 'piece' || item.unit === 'pcs' ? 'piece' : 'tray') as EggBillUnit,
               quantity: String(item.quantity),
               rate: String(item.rate),
             }))
@@ -120,7 +124,8 @@ export function S14_NewPurchaseScreen() {
     setLines((prev) => [
       ...prev,
       {
-        productId: defaultProd?.id ?? '',
+        productId: defaultProd?.id ?? EGG_PRODUCT_ID,
+        unit: 'tray' as EggBillUnit,
         quantity: '1',
         rate: defaultProd ? String(defaultProd.default_purchase_rate) : '0',
       },
@@ -209,11 +214,25 @@ export function S14_NewPurchaseScreen() {
                 </button>
               )}
             </div>
-            <C10_FormField
-              label="Item"
-              value={line.product ? `${line.product.name} - ${line.qtyNum} x ${formatPKR(line.rateNum)}` : 'Select egg product...'}
-              onTapSelect={() => setPickerState({ type: 'product', lineIndex: index })}
-            />
+            <div className="space-y-1.5">
+              <span className="block text-[12px] font-medium text-muted">Unit (Egg)</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(['tray', 'piece'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => updateLine(index, { unit: u })}
+                    className={`min-h-[44px] rounded-xl text-[14px] font-semibold border transition-colors ${
+                      line.unit === u
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-surface text-ink border-border-subtle'
+                    }`}
+                  >
+                    {u === 'tray' ? `Tray (${eggsPerTray} eggs)` : 'Piece (1 egg)'}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <C10_FormField label="Quantity" type="number" min={1} value={line.quantity} onChange={(e) => updateLine(index, { quantity: e.target.value })} />
               <C10_FormField label="Rate (PKR)" type="number" min={0} value={line.rate} onChange={(e) => updateLine(index, { rate: e.target.value })} />

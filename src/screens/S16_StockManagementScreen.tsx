@@ -11,6 +11,7 @@ import { C12_FabButton } from '../components/C12_FabButton';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { productRepo } from '../repositories';
+import { formatStock, getEggsPerTray } from '../lib/eggUnits';
 import type { ProductWithStock } from '../types/models';
 
 export function S16_StockManagementScreen() {
@@ -69,8 +70,8 @@ export function S16_StockManagementScreen() {
               <C09_RecordCard
                 key={p.id}
                 title={p.name}
-                subtitle={`In ${p.stock_in} — Out ${Math.abs(p.stock_out)} ${p.unit}`}
-                rightAmount={`${p.stock_qty} ${p.unit}`}
+                subtitle={`In ${formatStock(p.stock_in, getEggsPerTray())} — Out ${formatStock(Math.abs(p.stock_out), getEggsPerTray())}`}
+                rightAmount={formatStock(p.stock_qty, getEggsPerTray())}
                 status={p.is_low_stock ? 'low_stock' : undefined}
                 icon="item"
                 tint={getTint(p)}

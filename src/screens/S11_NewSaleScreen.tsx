@@ -13,9 +13,15 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import { addDaysISODate, formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { customerRepo, productRepo, saleRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
+import {
+  EGG_PRODUCT_ID,
+  getEggsPerTray,
+  type EggBillUnit,
+} from '../lib/eggUnits';
 
 interface SaleLineDraft {
   productId: string;
+  unit: EggBillUnit;
   quantity: string;
   rate: string;
 }
@@ -32,8 +38,9 @@ export function S11_NewSaleScreen() {
   const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
 
   const [customerId, setCustomerId] = useState('');
+  const eggsPerTray = getEggsPerTray();
   const [lines, setLines] = useState<SaleLineDraft[]>([
-    { productId: searchParams.get('productId') ?? '', quantity: '1', rate: '0' },
+    { productId: searchParams.get('productId') ?? EGG_PRODUCT_ID, unit: 'tray', quantity: '1', rate: '0' },
   ]);
   const [paidAmount, setPaidAmount] = useState('0');
   const [dueDate, setDueDate] = useState(addDaysISODate(getTodayISODate(), 7));
@@ -56,6 +63,7 @@ export function S11_NewSaleScreen() {
           setLines(
             detail.items.map((item) => ({
               productId: item.product_id,
+              unit: item.unit === 'piece' || item.unit === 'pcs' ? 'piece' : 'tray',
               quantity: String(item.quantity),
               rate: String(item.rate),
             }))
@@ -127,7 +135,8 @@ export function S11_NewSaleScreen() {
     setLines((prev) => [
       ...prev,
       {
-        productId: defaultProd?.id ?? '',
+        productId: defaultProd?.id ?? EGG_PRODUCT_ID,
+        unit: 'tray' as EggBillUnit,
         quantity: '1',
         rate: defaultProd ? String(defaultProd.default_sale_rate) : '0',
       },
@@ -175,9 +184,11 @@ export function S11_NewSaleScreen() {
         due_date: dueDate,
         paid_amount: paidNum,
         items: computedLines.map((l) => ({
-          product_id: l.productId,
+          product_id: l.productId || EGG_PRODUCT_ID,
           quantity: l.qtyNum,
           rate: l.rateNum,
+          unit: l.unit,
+          pack_size: l.unit === 'tray' ? eggsPerTray : 1,
         })),
       };
 
@@ -242,15 +253,25 @@ export function S11_NewSaleScreen() {
               )}
             </div>
 
-            <C10_FormField
-              label="Item"
-              value={
-                line.product
-                  ? `${line.product.name} - ${line.qtyNum} x ${formatPKR(line.rateNum)}`
-                  : 'Select egg product...'
-              }
-              onTapSelect={() => setPickerState({ type: 'product', lineIndex: index })}
-            />
+            <div className="space-y-1.5">
+              <span className="block text-[12px] font-medium text-muted">Unit (Egg)</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(['tray', 'piece'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => updateLine(index, { unit: u })}
+                    className={`min-h-[44px] rounded-xl text-[14px] font-semibold border transition-colors ${
+                      line.unit === u
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-surface text-ink border-border-subtle'
+                    }`}
+                  >
+                    {u === 'tray' ? `Tray (${eggsPerTray} eggs)` : 'Piece (1 egg)'}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <C10_FormField

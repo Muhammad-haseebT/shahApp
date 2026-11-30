@@ -50,6 +50,65 @@ export class EggKhataDB extends Dexie {
       counters: 'id, key, business_id, deleted_at',
       sync_queue: 'id, table_name, record_id, sync_status, timestamp',
     });
+
+    this.version(2)
+      .stores({
+        roles: 'id, name, business_id, deleted_at',
+        users: 'id, phone_or_email, role_id, business_id, deleted_at',
+        products: 'id, name, unit, business_id, deleted_at',
+        stock_movements: 'id, product_id, type, reference_id, movement_date, business_id, deleted_at',
+        customers: 'id, name, phone, business_id, deleted_at',
+        suppliers: 'id, name, phone, business_id, deleted_at',
+        sales: 'id, bill_no, customer_id, bill_date, due_date, status, business_id, deleted_at',
+        sale_items: 'id, sale_id, product_id, business_id, deleted_at',
+        purchases: 'id, bill_no, supplier_id, bill_date, status, business_id, deleted_at',
+        purchase_items: 'id, purchase_id, product_id, business_id, deleted_at',
+        payments: 'id, party_type, party_id, payment_date, direction, business_id, deleted_at',
+        expenses: 'id, category, expense_date, business_id, deleted_at',
+        counters: 'id, key, business_id, deleted_at',
+        sync_queue: 'id, table_name, record_id, sync_status, timestamp',
+      })
+      .upgrade(async (tx) => {
+        const now = new Date().toISOString();
+        const productsTable = tx.table('products');
+        const egg = await productsTable.get('prod_egg');
+        if (!egg) {
+          await productsTable.put({
+            id: 'prod_egg',
+            business_id: 'local_business',
+            created_by: 'local_owner',
+            created_at: now,
+            updated_at: now,
+            deleted_at: null,
+            sync_status: 'pending',
+            name: 'Egg',
+            sku: 'EGG-01',
+            unit: 'pcs',
+            default_sale_rate: 390,
+            default_purchase_rate: 350,
+            reorder_level: 300,
+            note: 'Single egg product (stock tracked in pieces)',
+          });
+        }
+        await tx
+          .table('sale_items')
+          .toCollection()
+          .modify((item: Record<string, unknown>) => {
+            const packSize = item.unit === 'tray' ? 30 : 1;
+            const qty = Math.round(Number(item.quantity ?? 0));
+            if (item.pack_size == null) item.pack_size = packSize;
+            if (item.quantity_base == null) item.quantity_base = qty * packSize;
+          });
+        await tx
+          .table('purchase_items')
+          .toCollection()
+          .modify((item: Record<string, unknown>) => {
+            const packSize = item.unit === 'tray' ? 30 : 1;
+            const qty = Math.round(Number(item.quantity ?? 0));
+            if (item.pack_size == null) item.pack_size = packSize;
+            if (item.quantity_base == null) item.quantity_base = qty * packSize;
+          });
+      });
   }
 }
 

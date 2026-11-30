@@ -1,6 +1,28 @@
 # PROGRESS — Egg Khata App
 
-## Phase 1 Status: ✅ COMPLETE (S04–S33 + Settings)
+## Phase 0: ✅ COMPLETE (pre-phase-0 git commit)
+
+## Phase 1: ✅ COMPLETE — Egg-Only Mode applied
+
+**Key changes:**
+- `src/lib/eggUnits.ts` — new: `formatStock`, `toBasePieces`, `getEggsPerTray`, `setEggsPerTray`, `EGG_PRODUCT_ID`
+- `src/db/database.ts` — `version(2)` upgrade migration; seeds locked `prod_egg` row; backfills `pack_size` / `quantity_base` on existing items
+- `src/db/seed.ts` — single locked "Egg" product (`prod_egg`)
+- `src/types/models.ts` — added `'piece'` to `EggUnit`; added optional `pack_size`, `quantity_base` to sale/purchase item records
+- `src/repositories/interfaces.ts` — `BillLineInput` gains optional `unit` and `pack_size`
+- `src/repositories/dexie/saleRepo.ts` — stock movements use `quantity_base` (pieces) for the signed delta
+- `src/repositories/dexie/purchaseRepo.ts` — same
+- `src/screens/S11_NewSaleScreen.tsx` — unit toggle (Tray | Piece), `EGG_PRODUCT_ID` default, oversell warning in pieces
+- `src/screens/S14_NewPurchaseScreen.tsx` — unit toggle (Tray | Piece), same pattern
+- `src/screens/S16_StockManagementScreen.tsx` — stock shown as `formatStock(pieces)`
+- `src/screens/S17_ItemStockHistoryScreen.tsx` — same
+- `src/screens/S18_AddItemStockEntryScreen.tsx` — button label "Save stock"
+- `src/lib/__tests__/eggUnits.test.ts` — new: formatStock edge cases, toBasePieces, tray sale = -30 pieces
+
+**Tests:** 15/15 ✅  
+**Build:** ✅ (tsc + vite)
+
+---
 
 **Build:** ✅ Passes `tsc -b && vite build` with 0 errors  
 **PWA:** ✅ Service worker generated, offline-ready  
