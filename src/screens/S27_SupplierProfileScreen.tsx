@@ -1,0 +1,94 @@
+import { useNavigate, useParams } from 'react-router-dom';
+import { C01_MobileShell } from '../components/C01_MobileShell';
+import { C03_Header } from '../components/C03_Header';
+import { C06_SectionHeader } from '../components/C06_SectionHeader';
+import { C07_StatusChip } from '../components/C07_StatusChip';
+import { C08_KpiCard } from '../components/C08_KpiCard';
+import { C09_RecordCard } from '../components/C09_RecordCard';
+import { C11_Button } from '../components/C11_Button';
+import { C16_EmptyState } from '../components/C16_EmptyState';
+import { useAsyncData } from '../hooks/useAsyncData';
+import { formatDisplayDate, formatPKR, getInitials } from '../lib/formatters';
+import { supplierRepo } from '../repositories';
+import { useUIStore } from '../store/uiStore';
+
+export function S27_SupplierProfileScreen() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const showToast = useUIStore((s) => s.showToast);
+  const { data: profile, loading } = useAsyncData(() => supplierRepo.getByIdWithProfile(id!), [id]);
+
+  if (loading) return (
+    <C01_MobileShell><C03_Header title="Supplier Profile" backTo="/suppliers" /><div className="px-4 pt-6 text-sm text-muted">Loading...</div></C01_MobileShell>
+  );
+  if (!profile) return (
+    <C01_MobileShell><C03_Header title="Supplier Profile" backTo="/suppliers" /><div className="px-4 pt-6"><C16_EmptyState title="Supplier not found" description="This supplier may have been deleted." /></div></C01_MobileShell>
+  );
+
+  const { supplier, recent_bills } = profile;
+  const { balance_payable, computed_status, total_supplied } = supplier;
+  const totalBilled = supplier.opening_balance + total_supplied;
+  const totalPaid = totalBilled - balance_payable;
+  const paidPercent =
+    totalBilled > 0 ? Math.max(0, Math.min(100, Math.round((totalPaid / totalBilled) * 100))) : 0;
+
+  return (
+    <C01_MobileShell>
+      <C03_Header title="Supplier Profile" backTo="/suppliers" rightIcon="edit" onRightClick={() => navigate(`/suppliers/${id}/edit`)} rightAriaLabel="Edit supplier" />
+      <div className="flex-1 px-4 pb-8 flex flex-col gap-4">
+        {/* Identity Card */}
+        <div className="bg-surface rounded-2xl px-4 py-4 shadow-card flex items-center gap-4">
+          <div className="w-12 h-12 rounded-full bg-soft flex items-center justify-center shrink-0">
+            <span className="text-[16px] font-semibold text-primary">{getInitials(supplier.name)}</span>
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-[18px] font-bold text-deep truncate">{supplier.name}</h2>
+            <p className="text-[14px] text-muted">{supplier.phone}</p>
+            <p className="text-[12px] font-semibold text-success mt-0.5">Active account</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <C08_KpiCard label="Total supplied" value={formatPKR(total_supplied)} accent="primary" icon="purchase" />
+          <C08_KpiCard label="Payment due" value={formatPKR(balance_payable)} accent="danger" icon="payable" />
+        </div>
+
+        {/* Payable Card */}
+        <div className="bg-surface rounded-2xl p-4 shadow-card">
+          <p className="text-[12px] text-muted">Payable — money you owe</p>
+          <p className="text-[28px] font-bold text-danger mt-1">{formatPKR(balance_payable)}</p>
+          {totalBilled > 0 && (
+            <div className="mt-2 w-full h-2 rounded-full bg-border-subtle overflow-hidden">
+              <div className="h-full rounded-full bg-danger" style={{ width: `${paidPercent}%` }} />
+            </div>
+          )}
+          <div className="mt-2"><C07_StatusChip status={computed_status} /></div>
+        </div>
+
+        <div className="grid grid-cols-5 gap-3">
+          <C11_Button size="md" fullWidth className="col-span-3" onClick={() => navigate(`/suppliers/${id}/make-payment`)}>Make payment</C11_Button>
+          <C11_Button size="md" variant="soft" fullWidth className="col-span-2" onClick={() => showToast('PDF coming soon.')}>Bill as PDF</C11_Button>
+        </div>
+
+        <C06_SectionHeader title="Recent bills" />
+        {recent_bills.length === 0 ? (
+          <div className="bg-surface rounded-2xl p-4 text-sm text-muted text-center">No bills recorded yet.</div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {recent_bills.slice(0, 5).map((bill) => (
+              <C09_RecordCard
+                key={bill.id}
+                title={`${bill.bill_no}`}
+                subtitle={formatDisplayDate(bill.bill_date)}
+                rightAmount={formatPKR(bill.total_amount)}
+                status={bill.status}
+                tint={bill.status === 'paid' ? 'success' : bill.status === 'partial' ? 'warning' : 'danger'}
+                onClick={() => navigate(`/purchases/${bill.id}`)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </C01_MobileShell>
+  );
+}

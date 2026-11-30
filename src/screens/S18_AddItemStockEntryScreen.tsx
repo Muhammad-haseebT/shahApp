@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { C01_MobileShell } from '../components/C01_MobileShell';
+import { C03_Header } from '../components/C03_Header';
+import { C10_FormField } from '../components/C10_FormField';
+import { C11_Button } from '../components/C11_Button';
+import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
+import { useAsyncData } from '../hooks/useAsyncData';
+import { useCurrentUser } from '../hooks/useCurrentUser';
+import { EGG_UNITS } from '../lib/constants';
+import { toIntegerPKR } from '../lib/formatters';
+import { productRepo } from '../repositories';
+import { useUIStore } from '../store/uiStore';
+
+type EntryType = 'stock_in' | 'stock_out' | 'correction';
+const ENTRY_TYPE_OPTIONS: PickerOption[] = [
+  { value: 'stock_in', label: 'Stock In', subtitle: 'Increase stock (e.g. opening, correction)' },
+  { value: 'stock_out', label: 'Stock Out', subtitle: 'Decrease stock (e.g. damage, loss)' },
+  { value: 'correction', label: 'Correction / Adjust', subtitle: 'Signed adjustment (enter negative to reduce)' },
+];
+const UNIT_OPTIONS: PickerOption[] = EGG_UNITS.map((u) => ({ value: u, label: u }));
+
+export function S18_AddItemStockEntryScreen() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const user = useCurrentUser();
+  const showToast = useUIStore((s) => s.showToast);
+
+  const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
+
+  const prefilledProductId = searchParams.get('productId') ?? '';
+  const [selectedExistingId, setSelectedExistingId] = useState(prefilledProductId);
+  const [itemName, setItemName] = useState('');
+  const [unit, setUnit] = useState<string>('tray');
+  const [quantity, setQuantity] = useState('');
+  const [entryType, setEntryType] = useState<EntryType>('stock_in');
+  const [note, setNote] = useState('');
+  const [defaultSaleRate, setDefaultSaleRate] = useState('');
+  const [defaultPurchaseRate, setDefaultPurchaseRate] = useState('');
+  const [reorderLevel, setReorderLevel] = useState('25');
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pickerType, setPickerType] = useState<'unit' | 'entry_type' | 'product' | null>(null);
+
+  const selectExistingProduct = (productId: string) => {
+    const p = products?.find((x) => x.id === productId);
+    if (!p) return;
+    setSelectedExistingId(p.id);
+    setItemName(p.name);
+    setUnit(p.unit);
+    setDefaultSaleRate(String(p.default_sale_rate));
+    setDefaultPurchaseRate(String(p.default_purchase_rate));
+    setReorderLevel(String(p.reorder_level));
+  };
+
+  // Prefill if adding stock to an existing product
+  useEffect(() => {
+    if (prefilledProductId && products) {
+      selectExistingProduct(prefilledProductId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefilledProductId, products]);
+
+  const productOptions: PickerOption[] = (products ?? []).map((p) => ({
+    value: p.id,
+    label: p.name,
+    subtitle: `Current: ${p.stock_qty} ${p.unit}`,
+  }));
+
+  const handleSave = async () => {
+    const qtyNum = Number(quantity);
+    if (!itemName.trim()) { setErrorMsg('Item name is required.'); return; }
+    if (!unit) { setErrorMsg('Unit is required.'); return; }
+    if (!quantity || isNaN(qtyNum) || qtyNum === 0) { setErrorMsg('Enter a valid non-zero quantity.'); return; }
+    if (entryType !== 'correction' && qtyNum < 0) {
+      setErrorMsg('Use "Correction / Adjust" for negative quantities.');
+      return;
+    }
+    setErrorMsg(null);
+    setSaving(true);
+    try {
+      await productRepo.createItemOrStockEntry({
+        name: itemName.trim(),
+        unit: unit as Parameters<typeof productRepo.createItemOrStockEntry>[0]['unit'],
+        quantity: qtyNum,
+        entry_type: entryType,
+        note: note.trim(),
+        default_sale_rate: toIntegerPKR(defaultSaleRate),
+        default_purchase_rate: toIntegerPKR(defaultPurchaseRate),
+        reorder_level: toIntegerPKR(reorderLevel),
+      }, user);
+      showToast('Item / stock entry saved.');
+      navigate(prefilledProductId ? `/stock/${prefilledProductId}` : '/stock', { replace: true });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <C01_MobileShell showTopAccent={false}>
+      <C03_Header
+        title="Add Item / Stock Entry"
+        backTo={prefilledProductId ? `/stock/${prefilledProductId}` : '/stock'}
+      />
+      <div className="flex-1 px-4 pb-8 flex flex-col gap-4">
+        {products && products.length > 0 && !prefilledProductId && (
+          <C10_FormField
+            label="Existing item (optional — tap to pick)"
+            value={
+              selectedExistingId
+                ? products.find((p) => p.id === selectedExistingId)?.name ?? 'Pick existing item...'
+                : 'New item (or tap to pick existing)'
+            }
+            onTapSelect={() => setPickerType('product')}
+          />
+        )}
+        {prefilledProductId && (
+          <div className="bg-soft rounded-xl px-4 py-2 text-[12px] text-primary font-medium">
+            Adding stock to existing product — name and unit pre-filled.
+          </div>
+        )}
+        <C10_FormField
+          label="Item name"
+          value={itemName}
+          onChange={(e) => {
+            setItemName(e.target.value);
+            if (selectedExistingId) setSelectedExistingId('');
+          }}
+          placeholder="e.g. Farm White Eggs (Tray - 30)"
+        />
+        <C10_FormField label="Unit" value={unit} onTapSelect={() => setPickerType('unit')} />
+        <C10_FormField label="Quantity" type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="e.g. 50" />
+        <C10_FormField label="Entry type" value={ENTRY_TYPE_OPTIONS.find((o) => o.value === entryType)?.label ?? entryType} onTapSelect={() => setPickerType('entry_type')} />
+        <C10_FormField label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Opening stock" />
+        <div className="grid grid-cols-3 gap-2">
+          <C10_FormField label="Sale rate" type="number" value={defaultSaleRate} onChange={(e) => setDefaultSaleRate(e.target.value)} placeholder="850" />
+          <C10_FormField label="Purchase rate" type="number" value={defaultPurchaseRate} onChange={(e) => setDefaultPurchaseRate(e.target.value)} placeholder="780" />
+          <C10_FormField label="Reorder at" type="number" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} placeholder="25" />
+        </div>
+        {errorMsg && <p className="text-[12px] text-danger font-medium">{errorMsg}</p>}
+        <div className="mt-auto pt-2">
+          <C11_Button onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save item'}</C11_Button>
+        </div>
+      </div>
+      <C13_PickerModal open={pickerType === 'product'} title="Select Existing Item" options={productOptions} selectedValue={selectedExistingId} onSelect={(o) => selectExistingProduct(o.value)} onClose={() => setPickerType(null)} />
+      <C13_PickerModal open={pickerType === 'unit'} title="Select Unit" options={UNIT_OPTIONS} selectedValue={unit} onSelect={(o) => setUnit(o.value)} onClose={() => setPickerType(null)} />
+      <C13_PickerModal open={pickerType === 'entry_type'} title="Select Entry Type" options={ENTRY_TYPE_OPTIONS} selectedValue={entryType} onSelect={(o) => setEntryType(o.value as EntryType)} onClose={() => setPickerType(null)} />
+    </C01_MobileShell>
+  );
+}

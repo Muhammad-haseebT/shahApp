@@ -1,0 +1,1699 @@
+================================================================================
+EGG BUSINESS APP - UI SPECIFICATION (KHATA APP DESIGN)
+Source: C:\khata_app (52 PNG frame exports, no .fig file)
+Status: STEP 1 complete; STEP 2 batch 1 (S01-S13) complete; batches pending
+================================================================================
+CONVENTIONS
+  - Screen IDs: S01..S52 (file order). Components: C01.. (Step 4).
+  - Fields: snake_case. Currency: PKR (Rs), format "PKR 42,500".
+  - "measured" = read from the 390x844 PNG export pixels (approximate).
+  - [NOT AVAILABLE] = value not readable from export (no Figma node data).
+  - [UNCLEAR] = listed in Step 6 as open question.
+  - Business context: shop ledger ("udhaar khata") for an egg business; the
+    demo data shows generic grocery items (Rice, Cooking Oil) - egg-specific
+    units (tray/dozen/crate) are NOT in the design; see Step 7.
+
+================================================================================
+STEP 1 - SCREEN INVENTORY (52 frames, file order)
+================================================================================
+ID    | Frame ref (file name)                 | Purpose (1 line)                     | Role        | Entry points
+------+----------------------------------------+--------------------------------------+-------------+---------------------------
+S01   | 00 Cover & Overview                   | Meta: title, scope, palette preview  | (meta)      | none
+S02   | 01 Design System                      | Meta: colors, type, spacing, chips   | (meta)      | none
+S03   | 02 Components                         | Meta: buttons, inputs, chips, nav    | (meta)      | none
+S04   | 01 Splash                             | Brand splash + loading indicator     | shop_owner  | cold start
+S05   | 02 Login                              | Sign in (phone/email + password)     | shop_owner  | S04; S08; S45(logout)
+S06   | 02b Login - Error                     | Login with validation/auth errors    | shop_owner  | S05 (failed submit)
+S07   | 02c Password Recovery                 | Request password reset link          | shop_owner  | S05, S06 "Forgot password?"
+S08   | 02d Recovery Sent                     | Confirmation: reset link sent        | shop_owner  | S07 (submit)
+S09   | 03 Dashboard                          | Home KPIs, quick actions, recents    | shop_owner  | S05 (login success); tab Home
+S10   | 04 Sales List                         | List of sale bills + status chips    | shop_owner  | S09 quick action/tab Sale
+S11   | 05 New Sale                           | Create sale bill (form)              | shop_owner  | S10 FAB; S09 "New Sale"; S12 Edit
+S12   | 05b Sale Bill Detail                  | View one sale bill (read-only)       | shop_owner  | S10 row tap
+S13   | 06 Purchases List                     | List of purchase bills + chips       | shop_owner  | S09 "Purchase"; tab (see OQ)
+S14   | 07 New Purchase                       | Create purchase bill (form)          | shop_owner  | S13 FAB; S09; S15 Edit
+S15   | 07b Purchase Bill Detail              | View one purchase bill               | shop_owner  | S13 row tap
+S16   | 08 Stock Management                   | Item stock list + low-stock flags    | shop_owner  | tab Stock
+S17   | 08b Item Stock History                | Stock in/out history for one item    | shop_owner  | S16 row tap
+S18   | 08c Add Item / Stock Entry (subfolder)| Add item or record stock entry       | shop_owner  | S16 add; S17
+S19   | 09 Customer List                      | Credit customers + balances          | shop_owner  | S09; S11 customer picker
+S20   | 09b Add Customer                      | Create customer                      | shop_owner  | S19 add; S11
+S21   | 09c Edit Customer                     | Edit customer                        | shop_owner  | S22 edit
+S22   | 10 Customer Profile                   | Customer balance + history + actions | shop_owner  | S19 row tap
+S23   | 10b Receive Payment                   | Record payment received from customer| shop_owner  | S22 "Receive payment"
+S24   | 11 Supplier List                      | Suppliers + payables                 | shop_owner  | S13; S14 supplier picker
+S25   | 11b Add Supplier                      | Create supplier                      | shop_owner  | S24 add; S14
+S26   | 11c Edit Supplier                     | Edit supplier                        | shop_owner  | S27 edit
+S27   | 12 Supplier Profile                   | Supplier balance + history + actions | shop_owner  | S24 row tap
+S28   | 12b Make Payment                      | Record payment made to supplier      | shop_owner  | S27 "Make payment"
+S29   | 13 Expenses List                      | Expense entries + categories         | shop_owner  | S09 "Expense"
+S30   | 13b Add Expense                       | Create expense                       | shop_owner  | S29 add; S09
+S31   | 13c Expense Detail                    | View one expense                     | shop_owner  | S29 row tap
+S32   | 14 Credit Ledger - Customers          | Ledger table: customers              | shop_owner  | tab Ledger
+S33   | 14b Ledger - Suppliers                | Ledger table: suppliers              | shop_owner  | S32 segment
+S34   | 14c Ledger - Sales                    | Ledger table: sales                  | shop_owner  | S32 segment
+S35   | 14d Ledger - Net Profit               | Ledger table: net profit             | shop_owner  | S32 segment
+S36   | 15 Reports                            | Report types + generate              | shop_owner  | tab Reports
+S37   | 15b Report Ready                      | Generated report ready               | shop_owner  | S36 generate
+S38   | 16 Month-End Summary                  | Monthly summary                      | shop_owner  | S36; S37
+S39   | 17 Search                             | Global search + results              | shop_owner  | S09 search [UNCLEAR: icon]
+S40   | 17b Search - No Results               | Search empty state                   | shop_owner  | S39 (no match)
+S41   | 18 Settings                           | Profile, account, business, logout   | shop_owner  | S09 top-right circle [UNCLEAR]
+S42   | 18b Change Password                   | Update password form                 | shop_owner  | S41
+S43   | 18c Delete Customer Confirmation      | Destructive confirm dialog           | shop_owner  | S19/S22 delete
+S44   | 18d Delete Expense Confirmation       | Destructive confirm dialog           | shop_owner  | S31 delete
+S45   | 18e Logout Confirmation               | Logout confirm dialog                | shop_owner  | S41 "Log out"
+S46   | 18f Success - Sale Saved              | Success feedback after sale save     | shop_owner  | S11 save
+S47   | 18g Success - Purchase Saved          | Success after purchase save          | shop_owner  | S14 save
+S48   | 18h Success - Payment Recorded        | Success after payment save           | shop_owner  | S23, S28 save
+S49   | 18i Success - Record Updated          | Success after any edit               | shop_owner  | S21, S26, S42 save
+S50   | 18j Empty - No Sales                  | Empty state: sales list              | shop_owner  | S10 (0 records)
+S51   | 18k Empty - No Customers              | Empty state: customer list           | shop_owner  | S19 (0 records)
+S52   | 18l Empty - No Expenses               | Empty state: expense list            | shop_owner  | S29 (0 records)
+
+Frame sizes: S01 1600x900 landscape; S02 1600x900 landscape; S03 1500x880
+landscape; S04..S52 = 390x844 portrait (all app screens).
+Total: 52 frames = 3 meta + 49 app screens/states.
+Roles: single role shop_owner (no customer/delivery/admin-split screens exist).
+
+================================================================================
+STEP 2 - PER-SCREEN DETAIL
+================================================================================
+
+--------------------------------------------------------------------------------
+S01 - Cover & Overview  [META]
+--------------------------------------------------------------------------------
+1. Size: 1600x900, landscape. Not part of the app UI.
+2. Layout: full-bleed dark green background; decorative lighter-green circle
+   top-right (~420px dia) and bottom-left (~240px dia); content column left.
+3. Elements:
+   - text "Khata App"            | Display 48-56 Bold | #FFFFFF | x~80,y~230
+   - text "Mobile business ledger & shop management" | Body 20 | #E8F4EC | y~334
+   - text "18 required assignment screens - supporting states - connected
+     prototype"                  | Body 14-16        | #FFFFFF | y~399
+   - pill "18 screens"           | white bg, green dot, #105C39 text  | y~453
+   - pill "5 nav sections"       | same style                         | y~453
+   - pill "Prototype ready"      | same style                         | y~453
+   - swatch card "Primary"  #167A4A | 190x120 | y~500
+   - swatch card "Deep"     #105C39 | 190x120 | y~500
+   - swatch card "Soft"     #E8F4EC | 190x120 | y~500
+   - swatch card "Mint"     #BFE5CC | 190x120 | y~500
+   - footer text "Page 2 - built without modifying Page 1 Learner work"
+                            | Supporting 12 | #BFE5CC | y~775
+4. Interactions: none (documentation frame).
+5. Data: static.
+6. Validation: n/a. 7. Edge cases: n/a.
+
+--------------------------------------------------------------------------------
+S02 - Design System  [META]
+--------------------------------------------------------------------------------
+1. Size: 1600x900, landscape.
+2. Layout: light background; header banner; color grid (2 rows x 7 swatches);
+   type scale block; spacing/radius line; status chip row.
+3. Elements:
+   - header card: title "01 - Design system" (#105C39, 20 SemiBold),
+     subtitle "Inter - 8-point spacing - green-led financial identity"
+     (#68756D, 12) - white card, radius 16, full width, y~45
+   - Color swatches (each: color block 190x115 radius 12 + white label bar
+     with hex + name below):
+       #167A4A Primary green     #105C39 Deep green     #E8F4EC Soft green
+       #BFE5CC Accent mint       #F7F9F7 App background  #FFFFFF Surface
+       #17231C Primary text
+       #68756D Secondary text    #E3EAE5 Border          #218653 Success
+       #D99120 Warning           #C94343 Error           #3478B8 Info
+   - "Type scale" label (#105C39, 14 SemiBold)
+   - "Display 28 / Bold"          | 28 Bold    | #105C39
+   - "Section heading 20 / SemiBold" | 20 SemiBold | #105C39
+   - "Body 14 / Regular - Supporting 12 / Regular" | 14/12 Regular | #17231C
+   - "Spacing: 4 - 8 - 12 - 16 - 24 - 32    Radius: 8 - 12 - 16 - 20" | 12
+   - Status chips (pill, white bg, radius full, dot + label):
+     Paid | Unpaid | Partial | Overdue | Low Stock
+     (dot colors: Paid #218653, Unpaid/Partial/Overdue #C94343/#D99120 as
+     rendered on screens, Low Stock #D99120 - exact per-chip dot hex
+     [NOT AVAILABLE] here; rendered instances measured in S10/S13)
+4. Interactions: none.
+5. Data: static tokens. 6-7: n/a.
+
+--------------------------------------------------------------------------------
+S03 - Components  [META]
+--------------------------------------------------------------------------------
+1. Size: 1500x880, landscape. (Partial render only - see note.)
+2. Layout: header banner; component rows on light background.
+3. Elements (observed in export):
+   - header card: "02 - Components" + subtitle (text [NOT AVAILABLE],
+     render clipped)
+   - search input component: mint fill #E8F4EC, 4px left accent bar #167A4A,
+     radius 12, placeholder "Search records..." #68756D 14
+   - status chips: Paid (green dot/text), Unpaid (red), Partial (amber),
+     Overdue (red), Low Stock (amber); pill radius full, tinted backgrounds
+     (Paid bg #E4F5EA, Partial bg #FFF4DF, Unpaid bg #FDECEC - measured)
+   - bottom nav bar variants x5: white bar, 5 items (Home, Sale, Stock,
+     Ledger, Reports), active item = mint pill #E8F4EC radius 12 + label
+     #167A4A SemiBold; inactive label #68756D; icon = dot glyph above label
+   - primary button fragment (dark green, radius 12) top-left - full spec
+     [NOT AVAILABLE] from this export; button styles inferred from screens
+     in S05/S11/S12 and recorded in Step 4.
+4. Interactions: none (reference frame).
+5-7: n/a.
+
+--------------------------------------------------------------------------------
+S04 - Splash
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout (top->bottom): status bar -> full-bleed deep green stage ->
+   centered logo + wordmark (vertical center) -> progress bar + caption
+   (lower third). No header, no bottom nav.
+3. Elements:
+   - status bar: "9:41" left, signal/wifi/battery right | #FFFFFF | y0-44
+   - decorative circle: top-right, dia ~250, fill #17704A (lighter green,
+     ~12% white overlay), center off-canvas
+   - decorative circle: bottom-left, dia ~240, same fill
+   - app icon card: white rounded square 104x104, radius 24, centered
+     (x143,y261); inside: 3 horizontal bars (top bar 60x8 radius 4
+     #167A4A; middle+bottom 60x8 #BFE5CC, gap 12)
+   - text "Khata App" | Display 28 Bold | #FFFFFF | centered | y~427-455
+   - text "Your business, clearly managed." | Body 14 | #BFE5CC | centered | y~477-491
+   - progress track: 130x6 radius 3, rgba(255,255,255,0.25), centered y~688-694
+   - progress fill: ~70% width, #BFE5CC, radius 3 (animated 0->100%)
+   - text "Loading your workspace..." | Supporting 12 | #FFFFFF | centered | y~713-725
+4. Interactions:
+   - none tappable; auto-navigate -> S05 after load completes (~1.5-2s).
+     If valid session exists -> S09 instead [UNCLEAR: session persistence].
+5. Data (dynamic): none visible. Loading progress value (0-1).
+6. Validation: n/a.
+7. Edge cases: slow network -> progress stalls; app start with cached session
+   -> destination S05 or S09 [UNCLEAR]. No offline/error variant exists.
+
+--------------------------------------------------------------------------------
+S05 - Login
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> (no top accent bar) -> brand pill centered ->
+   heading block (left) -> form (labels+inputs) -> forgot link (right) ->
+   primary button (full width) -> legal footnote (centered). No bottom nav.
+3. Elements:
+   - status bar: "9:41" + icons | #17231C on #F7F9F7
+   - small dot mark top-left (x30,y72): back/menu icon rendered as dot
+     glyph, 8px, #105C39 | destination [UNCLEAR]
+   - brand pill "KHATA": centered x132-258 (w~126,h~40), bg #E8F4EC,
+     radius full, text "KHATA" 16 Bold #167A4A, letter-spacing +0.5
+   - heading "Welcome back" | Display 28 Bold | #105C39 | x16, y~202-230
+   - subtext "Sign in to manage your business." | Body 14 | #68756D | y~244-258
+   - label "Phone or email" | Supporting 12 | #68756D | x16, y~295-307
+   - input #1: value "03XX-XXXXXXX" | white #FFFFFF bg, h52, radius 12,
+     border 1 #E3EAE5, x16-374, y~315-367; text 14 #17231C, padding-left 16
+   - label "Password" | Supporting 12 | #68756D | y~371-383
+   - input #2: masked value "........" (8 dots) | same style | y~391-443
+   - link "Forgot password?" | Body 14 SemiBold | #167A4A | right-aligned
+     x374, y~475-488
+   - button "Login": full width x16-374, h56, radius 12, bg #167A4A,
+     label 16 SemiBold #FFFFFF, centered | default state
+   - footnote "By continuing you agree to the app terms." | Supporting 12 |
+     #68756D | centered | y~601-613
+4. Interactions:
+   - input #1 tap -> focus keyboard (phone keypad if digits, text if "@")
+   - input #2 tap -> focus secure keyboard
+   - "Forgot password?" tap -> S07
+   - "Login" tap (valid) -> S09 (auth success)
+   - "Login" tap (invalid) -> S06 (errors shown)
+   - top-left dot tap -> [UNCLEAR: back to S04 or nothing]
+5. Data (dynamic): phone_or_email (string, input), password (string,
+   input, masked). Submit result: auth_token, user_profile {user_name,
+   business_name, business_type}.
+6. Validation:
+   - phone_or_email: required; valid if matches ^03\d{9}$ (11 digits) OR
+     email regex; else error (see S06).
+   - password: required; min length [NOT AVAILABLE] (likely 6 - [UNCLEAR]).
+7. Edge cases: S06 covers error state; loading state on button (spinner)
+   [NOT AVAILABLE - not designed]; no-internet state [NOT AVAILABLE];
+   account-locked state [NOT AVAILABLE].
+
+--------------------------------------------------------------------------------
+S06 - Login - Error   (variant of S05)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Differs from S05 only in field values, error
+   texts, and button label.
+3. Elements (delta vs S05):
+   - input #1 value: "ahmed@"
+   - error text #1: "Enter a valid phone number or email." | Supporting 12 |
+     #C94343 | directly below input #1, x16, y~372-384
+   - input #2 value: 4 dots (short password)
+   - error text #2: "Password is incorrect." | Supporting 12 | #C94343 |
+     below input #2, x16, y~479-491
+   - button label: "Try again" (same geometry as "Login")
+   - "Forgot password?" sits below error text #2, right-aligned, y~514-527
+4. Interactions:
+   - edit input #1 -> clears error #1 on change [assumed, standard UX]
+   - edit input #2 -> clears error #2 on change [assumed]
+   - "Try again" tap -> re-validate; success -> S09; failure -> stay S06
+   - "Forgot password?" tap -> S07
+5. Data: same as S05 + error objects {field, message, code}.
+6. Validation: message #1 = client-side format failure; message #2 =
+   server-side auth failure (401). Both can coexist (shown together).
+7. Edge cases: repeated failures -> rate-limit/lockout state [NOT AVAILABLE].
+
+--------------------------------------------------------------------------------
+S07 - Password Recovery
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> back dot -> centered heading block -> form ->
+   primary button. No bottom nav.
+3. Elements:
+   - back dot top-left (x30,y72) -> S05
+   - heading "Reset password" | Display 28 Bold | #105C39 | centered | y~226-254
+   - subtext "Enter your registered email or phone." | Body 14 | #68756D |
+     centered | y~277-291
+   - label "Email or phone" | Supporting 12 | #68756D | x16, y~332-344
+   - input: value "ahmed@traders.pk" | white, h52, radius 12, border
+     #E3EAE5, x16-374, y~354-406, text 14 #17231C
+   - button "Send reset link": full width x16-374, h56, radius 12,
+     bg #167A4A, label 16 SemiBold #FFFFFF | y~430-486
+4. Interactions:
+   - back dot -> S05
+   - input tap -> focus keyboard
+   - "Send reset link" tap (valid) -> S08
+   - "Send reset link" tap (invalid/unknown) -> inline error (style as S06
+     error text, message [NOT AVAILABLE])
+5. Data: recovery_identifier (string). Server response: reset_token, ttl.
+6. Validation: required; valid phone ^03\d{9}$ OR email regex; must exist in
+   system (server-side; exact error text [NOT AVAILABLE]).
+7. Edge cases: no-account state, offline, resend cooldown [NOT AVAILABLE].
+
+--------------------------------------------------------------------------------
+S08 - Recovery Sent
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> back dot -> centered heading -> status card ->
+   secondary button.
+3. Elements:
+   - back dot top-left -> S07
+   - heading "Check your inbox" | Display 28 Bold | #105C39 | centered | y~226-254
+   - subtext "We sent a reset link to your registered email." | Body 14 |
+     #68756D | centered | y~277-291
+   - status card: white, radius 12, border 1 #E3EAE5, x40-350, y~341-431,
+     padding 20; contains: mint dot icon 24px (#218653 dot) left,
+       text "Link sent successfully" | 14 SemiBold | #167A4A
+       text "Expires in 30 minutes" | Supporting 12 | #68756D
+   - button "Back to login": full width x16-374, h56, radius 12,
+     bg #E8F4EC (soft), label 16 SemiBold #167A4A | y~470-526
+4. Interactions:
+   - back dot -> S07
+   - "Back to login" tap -> S05
+   - (external: user opens email link -> deep link to reset-password screen
+     [NOT AVAILABLE - not designed in this file])
+5. Data: masked destination (e.g. "a***@traders.pk" [NOT AVAILABLE - shows
+   full text]), expiry_minutes = 30.
+6. Validation: n/a. 7. Edge cases: expired-link / resend states [NOT AVAILABLE].
+
+--------------------------------------------------------------------------------
+S09 - Dashboard   [TAB: Home]
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> 3px green top accent (#167A4A, full width, y44-47)
+   -> header row (date pill left, circular button right) -> greeting block
+   -> 2x2 KPI card grid -> full-width payable card -> "Quick actions" ->
+   "Recent transactions" card -> bottom nav (fixed, y776-844).
+   Content area scrolls behind fixed bottom nav.
+3. Elements (top->bottom):
+   - status bar 9:41 + icons
+   - top accent line: 390x3 #167A4A
+   - circular button top-right: 40x40, x342-382, y56-96, bg #E8F4EC,
+     radius full, center dot glyph 8px #167A4A | destination [UNCLEAR:
+     likely S41 Settings or S39 Search]
+   - date pill "TUE - 24 NOV": white bg, radius full, border 1 #E3EAE5,
+     green dot 8px + text 12 SemiBold #17231C, x16-154, y110-142
+   - text "Good morning," | Body 14 | #68756D | x16, y~157-171
+   - text "Ahmed Traders" | Display 28 Bold | #105C39 | x16, y~181-213
+   - text "Here is your business today" | Supporting 12 | #68756D | y~215-227
+   - KPI card 1 "Today's Sale": white, radius 16, x16-187, y240-327
+     (w171,h87); left accent bar 4px #167A4A; label 12 #68756D top-left;
+     value "PKR 42,500" 20 Bold #167A4A; icon: 32px mint circle #E8F4EC
+     top-right with 8px dot #167A4A
+   - KPI card 2 "Today's Purchase": x203-374, same y; accent #167A4A;
+     value "PKR 18,200" 20 Bold #167A4A
+   - KPI card 3 "Today's Expense": y343-430; accent #D99120;
+     value "PKR 3,400" 20 Bold #D99120
+   - KPI card 4 "Total Receivable": accent #167A4A;
+     value "PKR 86,000" 20 Bold #167A4A
+   - KPI card 5 "Total Payable" (full width): x16-374, y446-533;
+     accent 4px #C94343; label 12 #68756D; value "PKR 31,500" 20 Bold
+     #C94343; progress bar below value: track 12px #F7F9F7 radius 6,
+     fill ~55% #C94343 radius 6 (meaning of fill ratio [UNCLEAR])
+   - section header "Quick actions": 4x18 vertical bar #167A4A + text
+     16 SemiBold #17231C, x16, y~549-567
+   - button "New Sale": x16-133 (w117), h48, radius 12, bg #167A4A,
+     label 14 SemiBold #FFFFFF | y579-627
+   - button "Purchase": x145-262, h48, radius 12, bg #E8F4EC,
+     label 14 SemiBold #167A4A
+   - button "Expense": x274-374, h48, radius 12, bg #E8F4EC,
+     label 14 SemiBold #167A4A
+   - section header "Recent transactions": bar + text 16 SemiBold, y~638-656
+   - transaction card: white, radius 16, x16-374, y668-732; left 40px mint
+     circle #E8F4EC with dot; "Sale - Ahmed Traders" 14 SemiBold #17231C;
+     "Today, 10:42 AM" 12 #68756D below; right column: "PKR 42,500"
+     14 Bold #167A4A, chip "Paid" below (bg #E4F5EA, text #218653, 12)
+   - bottom nav (C-nav): white bg, top border 1 #E3EAE5, y776-844,
+     5 items: Home(active), Sale, Stock, Ledger, Reports
+4. Interactions:
+   - date pill tap -> date-range picker [NOT AVAILABLE]
+   - top-right circle tap -> [UNCLEAR: S41 or S39]
+   - KPI card tap -> S10 (sale), S13 (purchase), S29 (expense),
+     S32 (receivable ledger), S32 (payable ledger) [mapping partly UNCLEAR]
+   - "New Sale" -> S11 ; "Purchase" -> S14 ; "Expense" -> S30
+   - transaction card tap -> S12 (if sale) / S15 (if purchase) / S31 (if expense)
+   - bottom nav: Sale -> S10, Stock -> S16, Ledger -> S32, Reports -> S36,
+     Home -> S09 (current)
+5. Data (dynamic): date_today (date), business_name (string), greeting
+   (string, time-based), today_sale_amount, today_purchase_amount,
+   today_expense_amount (money), total_receivable, total_payable (money),
+   payable_ratio (0-1), recent_transactions[] {type, party_name, datetime,
+   amount, status}.
+6. Validation: n/a (read-only).
+7. Edge cases: zero-values -> show PKR 0 [assumed]; empty recents ->
+   placeholder [NOT AVAILABLE]; loading skeleton [NOT AVAILABLE];
+   offline banner [NOT AVAILABLE].
+
+--------------------------------------------------------------------------------
+S10 - Sales List   [TAB: Sale]
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> green top accent -> header row (title left,
+   circular button right) -> search field -> filter chip -> section header
+   -> count/total line -> scrollable record cards -> FAB (fixed above nav)
+   -> bottom nav (Sale active).
+3. Elements:
+   - header title "Sales" | 24 Bold | #105C39 | x16, y~58-84  (size measured;
+     DS scale has no 24 step -> [UNCLEAR], likely Display 28 or 20+)
+   - circular button top-right 40x40 x342-382 y56-96 bg #E8F4EC, dot glyph
+     | purpose [UNCLEAR: filter or add]
+   - search field: x16-374, y113-155 (h42), bg #E8F4EC, radius 12,
+     4px left accent bar #167A4A (x16-20), placeholder "Search records..."
+     14 #68756D, x~44
+   - filter chip "This month": white bg, radius full, border 1 #E3EAE5,
+     green dot 8 + text 12 SemiBold #17231C, x16-146, y171-203
+   - section header "Records": 4x18 bar #167A4A + 16 SemiBold #17231C, y~215-233
+   - summary text "12 sales this month - PKR 286,400" | Supporting 12 |
+     #68756D | y~245-257
+   - record card x4 (repeater, white, radius 16, x16-374, h~78, gap 12):
+     layout: left 40px tinted circle (Paid=#E8F4EC, Partial=#FFF4DF,
+     Unpaid=#FDECEC) with 8px dot; center: name 14 SemiBold #17231C +
+       "SL-1042 - 24 Nov 2026" 12 #68756D; right: amount 14 Bold #167A4A
+       + status chip below:
+     rows (y start): 274, 357, 440, 523
+       1) Ahmed Traders   | SL-1042 - 24 Nov 2026 | PKR 42,500 | Paid   (bg #E4F5EA, text #218653)
+       2) Bilal Store     | SL-1041 - 23 Nov 2026 | PKR 18,200 | Partial(bg #FFF4DF, text #D99120)
+       3) Sana Mart       | SL-1040 - 22 Nov 2026 | PKR 25,300 | Unpaid (bg #FDECEC, text #C94343)
+       4) Ahmed Traders   | SL-1039 - 20 Nov 2026 | PKR 12,800 | Paid
+   - FAB: 56x56 circle, x312-368, y686-742, bg #167A4A (measured #2D875C at
+     edge/AA), white "+" icon 24px, shadow 0 4 12 rgba(16,92,57,0.35)
+   - bottom nav (Sale active: mint pill x80-151 at y780-836)
+4. Interactions:
+   - search field tap -> focus, live local filter by name/bill_no [assumed]
+   - "This month" chip tap -> date-range options (This week/This month/
+     Custom) [options NOT AVAILABLE]
+   - record card tap -> S12
+   - FAB tap -> S11
+   - top-right circle tap -> [UNCLEAR]
+   - bottom nav: Home -> S09, Stock -> S16, Ledger -> S32, Reports -> S36
+5. Data (dynamic): sales[] {sale_id, bill_no (SL-####), party_name,
+   bill_date (date), amount (money), status (paid|partial|unpaid)};
+   filter_period (enum), query (string), summary {count, total_amount}.
+6. Validation: search = free text; no results -> empty list (see S40-style
+   empty; dedicated sales-empty state = S50).
+7. Edge cases: S50 empty state (0 records); loading skeleton [NOT AVAILABLE];
+   pagination/infinite scroll [NOT AVAILABLE]; error/retry [NOT AVAILABLE].
+
+--------------------------------------------------------------------------------
+S11 - New Sale
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> header (back + title) -> form fields ->
+   line-total card -> "Bill summary" section card -> info banner ->
+   fixed primary button at bottom. No bottom nav.
+3. Elements:
+   - back arrow icon 24px x16 y60 -> S10 ; title "New Sale" 20 SemiBold
+     #105C39 x52 y58
+   - label "Customer" | 12 | #68756D | x16 y~123
+   - input "Ahmed Traders" | white, h52, radius 12, border #E3EAE5,
+     x16-374 y143-195 | 14 #17231C (picker field, not free text - [UNCLEAR])
+   - label "Item" | 12 | #68756D | x16 y~217
+   - input "Rice 5 kg - 2 x PKR 8,500" | same style | y237-289
+   - label "Quantity" | 12 | #68756D | x16 y~309 ; label "Rate" | x195 y~309
+   - input qty "2"        | white, x16-183 (w167), h52, radius 12, y329-381
+   - input rate "PKR 8,500" | white, x195-374 (w179), h52, same y
+   - line-total card: white, radius 16, x16-374, y~371-419 (h48+):
+     left "Line total" 14 #68756D, right "PKR 17,000" 18 Bold #167A4A
+   - section header "Bill summary": 4x18 bar #167A4A + 16 SemiBold, y~443-461
+   - summary card: white radius 16, x16-374, y467-565, 3 rows (h~32, pad 16):
+       "Total amount"   14 #68756D | "PKR 42,500" 16 Bold #167A4A
+       "Paid amount"    14 #68756D | "PKR 30,000" 16 Bold #167A4A
+       "Balance / credit" 14 #68756D | "PKR 12,500" 16 Bold #D99120
+   - info banner: bg #E8F4EC, radius 12, x16-374, y~593-641, dot icon 24
+     (white circle + green dot) + text "Stock will decrease only after this
+     sale is saved." | 12 | #167A4A
+   - button "Save Sale": full width x16-374, h56, radius 12, bg #167A4A,
+     16 SemiBold #FFFFFF | y701-757
+4. Interactions:
+   - back -> S10 (discard changes confirm [NOT AVAILABLE])
+   - Customer field tap -> customer picker (S19 as list/dialog) [UNCLEAR]
+   - Item field tap -> item picker (S16 as list/dialog) [UNCLEAR]
+   - qty/rate tap -> numeric keyboard; recalc line_total on change
+   - Paid amount is editable [UNCLEAR - no input shown, only display]
+   - "Save Sale" tap (valid) -> S46
+5. Data (dynamic): customer_id (ref), customer_name (string),
+   item_id (ref), item_name (string), qty (int > 0), unit_rate (money),
+   line_total = qty*rate (money, computed), total_amount (money),
+   paid_amount (money), balance_amount = total-paid (money, computed,
+   shown amber when > 0), stock_qty available (for warning banner).
+6. Validation:
+   - customer: required
+   - item: required
+   - qty: required, integer >= 1, <= stock_qty (server check)
+   - rate: required, numeric >= 0
+   - paid_amount: 0 <= paid <= total [assumed; field not shown as input]
+7. Edge cases: insufficient stock -> block/warn [NOT AVAILABLE]; credit
+   customer with no limit -> unlimited [UNCLEAR]; offline save [NOT AVAILABLE];
+   multiple line items: only ONE item row visible - adding more lines
+   [NOT AVAILABLE - see Step 7]; empty state n/a.
+
+--------------------------------------------------------------------------------
+S12 - Sale Bill Detail
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> header (back + title) -> type chip -> bill no +
+   datetime -> customer card -> items table card -> totals card ->
+   bottom action row (3 buttons). No bottom nav.
+3. Elements:
+   - back arrow 24px x16 y60 -> S10 ; title "Sale Bill" 20 SemiBold #105C39 x52
+   - type chip "SALE": bg #E8F4EC, radius full, green dot 8 + text 12
+     SemiBold #218653 uppercase, x16-96, y112-136
+   - bill no "SL-1042" | Display 28 Bold | #105C39 | x16, y~152-180
+   - datetime "24 Nov 2026 - 10:42 AM" | Supporting 12 | #68756D | y~183-195
+   - customer card: white, radius 16, x16-374, y~220-278: 40px mint circle
+     + "Customer" 12 #68756D + "Ahmed Traders" 14 SemiBold #17231C
+   - items table card: white radius 16, x16-374, y~295-443:
+     header row: bg #E8F4EC, radius top 16, cols: Item | Qty | Rate | Amount
+       | 12 SemiBold #105C39 | col x: 32 / 216 / 256 / 316
+     row 1: "Rice 5 kg" | 2 | "PKR 8,500" | "PKR 17,000" | 14 #17231C | y~347
+     row 2: "Cooking Oil 1 L" | 3 | "PKR 8,500" | "PKR 25,500" | y~400
+     (Rate/Amount values wrap to 2 lines in export - render single line)
+   - totals card: white radius 16, x16-374, y~459-597, 3 rows:
+       "Total"   14 #68756D | "PKR 42,500" 16 Bold #167A4A
+       "Paid"    14 #68756D | "PKR 30,000" 16 Bold #167A4A
+       "Balance" 14 #68756D | "PKR 12,500" 16 Bold #D99120
+   - action row y687-737, 3 buttons h50 radius 12:
+       "Edit"   x16-117  bg #E8F4EC label 14 SemiBold #167A4A
+       "PDF"    x130-260 bg #167A4A label 14 SemiBold #FFFFFF
+       "Share"  x273-374 bg #E8F4EC label 14 SemiBold #167A4A
+4. Interactions:
+   - back -> S10
+   - customer card tap -> S22 (customer profile)
+   - "Edit" tap -> S11 (prefilled, edit mode) [UNCLEAR: new vs edit title]
+   - "PDF" tap -> generate PDF -> preview/share sheet [destination NOT AVAILABLE]
+   - "Share" tap -> OS share sheet with PDF/link [NOT AVAILABLE]
+   - (payment recording entry NOT AVAILABLE on this screen - likely via S22)
+5. Data (dynamic): sale {sale_id, bill_no, created_at, status,
+   customer_id, customer_name, items[] {item_id, item_name, qty, rate,
+   amount}, total_amount, paid_amount, balance_amount}.
+6. Validation: n/a (read-only).
+7. Edge cases: deleted bill, partial-print, multiple payments per bill
+   [NOT AVAILABLE]; scrolled overflow if many items (table scrolls) [assumed].
+
+--------------------------------------------------------------------------------
+S13 - Purchases List
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Structure = clone of S10 (Sales List) with
+   purchase data; also matches S10's layout exactly.
+2. Layout: identical to S10 (header, search, chip, section, cards, FAB, nav).
+3. Elements (deltas vs S10):
+   - header title "Purchases" | 24 Bold | #105C39
+   - search placeholder "Search records..." (same)
+   - chip "This month" (same)
+   - summary "8 purchases this month - PKR 124,800" | 12 | #68756D
+   - record cards (y 274, 357, 440, 523):
+       1) City Wholesale          | PU-318 - 24 Nov 2026 | PKR 18,200 | Paid
+       2) Al-Madina Distributors  | PU-317 - 21 Nov 2026 | PKR 12,400 | Partial
+       3) City Wholesale          | PU-316 - 18 Nov 2026 | PKR 24,600 | Unpaid
+       4) Al-Madina Distributors  | PU-315 - 15 Nov 2026 | PKR 9,800  | Paid
+   - FAB 56px "+" bottom-right (same as S10)
+   - bottom nav: active pill measured at x232-303 = **Ledger** tab active
+     (Sale NOT active) -> [UNCLEAR: Purchases shown under Ledger section]
+4. Interactions:
+   - search -> local filter [assumed]
+   - chip -> date-range options [NOT AVAILABLE]
+   - card tap -> S15
+   - FAB -> S14
+   - bottom nav: Home -> S09, Sale -> S10, Stock -> S16, Reports -> S36,
+     Ledger -> S32 (current active)
+5. Data (dynamic): purchases[] {purchase_id, bill_no (PU-###), supplier_name,
+   bill_date, amount, status (paid|partial|unpaid)}; summary {count, total}.
+6. Validation: same as S10. 7. Edge cases: empty purchases state
+   [NOT AVAILABLE - no dedicated frame]; same as S10 otherwise.
+
+--------------------------------------------------------------------------------
+S14 - New Purchase   (mirrors S11 New Sale)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> green top accent -> header (back dot + title) ->
+   form fields -> line-total card -> "Bill summary" -> info banner ->
+   fixed primary button. No bottom nav.
+3. Elements:
+   - back dot 24px circle x16 y60 -> S13 ; title "New Purchase" 20 SemiBold
+     #105C39 x52 y58
+   - label "Supplier" 12 #68756D x16 y123
+   - input "City Wholesale" white h52 radius 12 border #E3EAE5 x16-374
+     y143-195, text 14 #17231C (picker field [UNCLEAR])
+   - label "Item" 12 x16 y217 ; input "Rice 5 kg - 2 x PKR 8,500" y237-289
+   - label "Quantity" x16 y309 ; label "Rate" x195 y309
+   - input qty "2" x16-183 h52 y329-381 ; input rate "PKR 8,500" x195-374 same y
+   - line-total card white radius 16 x16-374 y371-419:
+     "Line total" 14 #68756D | "PKR 17,000" 18 Bold #167A4A
+   - section "Bill summary": 4x18 bar #167A4A + 16 SemiBold y443-461
+   - summary card white radius 16 x16-374 y467-565:
+       "Total amount"    | "PKR 42,500" 16 Bold #167A4A
+       "Paid amount"     | "PKR 30,000" 16 Bold #167A4A
+       "Balance / credit"| "PKR 12,500" 16 Bold #D99120
+   - info banner bg #E8F4EC radius 12 x16-374 y593-641: white circle dot
+     icon + "Stock will increase only after this purchase is saved."
+     12 #167A4A   (S11 wording = "decrease"; delta vs S11)
+   - button "Save Purchase" full width x16-374 h56 radius 12 bg #167A4A
+     16 SemiBold #FFFFFF y701-757
+4. Interactions:
+   - back -> S13
+   - Supplier tap -> supplier picker (S24 as dialog) [UNCLEAR]
+   - Item tap -> item picker (S16 as dialog) [UNCLEAR]
+   - qty/rate edit -> recompute line_total
+   - "Save Purchase" (valid) -> S47
+5. Data: supplier_id, supplier_name, item_id, item_name, qty (int>=1),
+   unit_rate (money), line_total (computed), total_amount, paid_amount,
+   balance_amount (computed), stock_delta (+qty on save).
+6. Validation: supplier required; item required; qty int 1..stock? (purchase
+   has no stock cap - qty >= 1); rate numeric >= 0; paid <= total [assumed].
+7. Edge cases: same as S11; multi-line bills [NOT AVAILABLE]; offline [NA].
+
+--------------------------------------------------------------------------------
+S15 - Purchase Bill Detail   (mirrors S12 Sale Bill Detail)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: identical structure to S12: header -> type chip -> bill no +
+   datetime -> party card -> items table -> totals card -> 3-button row.
+3. Elements (deltas vs S12):
+   - title "Purchase Bill" 20 SemiBold #105C39 (S12: "Sale Bill")
+   - chip "PURCHASE" bg #E8F4EC, text #218653 12 SemiBold, green dot;
+     wraps to 2 lines in export ("PURCH/ASE") - chip width should fit 1 line
+     (render bug, see Step 7)
+   - bill no "PU-318" Display 28 Bold #105C39 x16 y152-180
+   - datetime "24 Nov 2026 - 09:15 AM" 12 #68756D
+   - party card: 40px mint circle + "Supplier" 12 #68756D + "City Wholesale"
+     14 SemiBold #17231C
+   - table header: Item | Qty | Rate | Amount (bg #E8F4EC, 12 SemiBold #105C39)
+     row1: "Rice 5 kg" | 2 | "PKR 8,500" | "PKR 17,000"
+     row2: "Sugar 1 kg" | 1 | "PKR 1,200" | "PKR 1,200"
+   - totals card:
+       "Total"   | "PKR 18,200" 16 Bold #167A4A
+       "Paid"    | "PKR 18,200" 16 Bold #167A4A
+       "Balance" | "PKR 0"      16 Bold #D99120   (amber even at 0 - [UNCLEAR])
+   - action row y687-737: "Edit" (soft #E8F4EC), "PDF" (primary #167A4A),
+     "Share" (soft) - same geometry as S12
+4. Interactions:
+   - back -> S13
+   - supplier card tap -> S27
+   - "Edit" -> S14 prefilled [UNCLEAR]
+   - "PDF" -> PDF preview [NA] ; "Share" -> OS share sheet [NA]
+5. Data: purchase {purchase_id, bill_no PU-###, created_at, status,
+   supplier_id, supplier_name, items[] {item_id, item_name, qty, rate,
+   amount}, total_amount, paid_amount, balance_amount}.
+6. Validation: n/a (read-only).
+7. Edge cases: same as S12. NOTE: S15 totals (18,200) differ from S14
+   summary (42,500) - separate demo records, not a contradiction, but see OQ.
+
+--------------------------------------------------------------------------------
+S16 - Stock Management   [TAB: Stock]
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> green accent -> header (title + circular btn) ->
+   search -> filter chip -> section header -> count line -> scrollable item
+   cards (some with progress bars) -> FAB -> bottom nav (Stock active).
+3. Elements:
+   - title "Stock" 24 Bold #105C39 x16 y58-84 ; circular btn 40px x342 y56
+     bg #E8F4EC [UNCLEAR purpose]
+   - search field x16-374 y113-155 h42 bg #E8F4EC radius 12 4px left bar
+     #167A4A, placeholder "Search records..." 14 #68756D
+   - filter chip "Low stock": white pill radius full border #E3EAE5, amber
+     dot 8px #D99120 + text 12 SemiBold #17231C, x16-146 y171-203
+     (toggled filter - active state [UNCLEAR: is chip on/off?])
+   - section "Items": 4x18 bar + 16 SemiBold y215-233
+   - count "128 items - 3 low stock" 12 #68756D y245-257
+   - item card (white radius 16, x16-374, h~90 incl. bar, gap 12):
+     layout: left 40px tinted circle (low-stock=#FFF4DF, normal=#E8F4EC)
+     with dot; center name 14 SemiBold #17231C + "In 120 - Out 42" 12
+     #68756D; right qty 16 Bold #167A4A + status chip (Low Stock: bg
+     #FFF4DF, dot+text #D99120); cards for low-stock items add a progress
+     bar under center text: track 6px #E3EAE5, fill orange #D99120
+     (~40% and ~50% in export; ratio = stock/reorder_level [UNCLEAR])
+     rows (y start): 274, 371, 468, 565
+       1) Rice 5 kg      | 78 kg  | In 120 - Out 42 | Low Stock (bar ~35%)
+       2) Cooking Oil 1 L| 124 L  | In 180 - Out 56 | (no chip, no bar)
+       3) Sugar 1 kg     | 36 kg  | In 90 - Out 54  | Low Stock (bar ~50%)
+       4) Flour 5 kg     | 48 kg  | In 70 - Out 22  | (no chip, no bar)
+   - FAB 56px "+" x312 y686 bg #167A4A shadow -> S18
+   - bottom nav: Stock active (mint pill x156-227 y780-836)
+4. Interactions:
+   - search -> local filter by item name [assumed]
+   - "Low stock" chip tap -> toggle filter to low-stock-only [assumed]
+   - item card tap -> S17
+   - FAB -> S18
+   - top-right circle -> [UNCLEAR]
+   - nav: Home -> S09, Sale -> S10, Ledger -> S32, Reports -> S36
+5. Data: items[] {item_id, item_name, unit (kg|L|pcs...), stock_qty
+   (decimal), stock_in (int), stock_out (int), is_low_stock (bool),
+   reorder_level (int), stock_ratio (0-1)}; summary {total_items,
+   low_stock_count}; filter_chip (enum: all|low_stock).
+6. Validation: search free text; chip toggle none.
+7. Edge cases: 0 items -> empty state [NOT AVAILABLE - no frame];
+   negative stock [NA]; loading/error [NA].
+
+--------------------------------------------------------------------------------
+S17 - Item Stock History
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> header (back dot + item name) -> quantity card ->
+   section "Stock history" -> scrollable movement rows -> fixed 2-button
+   action row at bottom. No bottom nav.
+3. Elements:
+   - back dot x16 y60 -> S16 ; title "Rice 5 kg" 20 SemiBold #105C39 x52
+   - quantity card white radius 16 x16-374 y117-211:
+     "Quantity remaining" 14 #68756D (top-left)
+     chip "Low Stock" bg #FFF4DF dot+text #D99120 12 SemiBold (top-right)
+     "78 kg" Display 28 Bold #D99120 x16 y~157-190  (orange = low stock;
+       normal-stock variant color [NOT AVAILABLE], likely #167A4A)
+     progress bar: track 8px #E3EAE5 radius 4 full width, fill ~35%
+       #D99120 radius 4, y~200
+   - section "Stock history": 4x18 bar #167A4A + 16 SemiBold y~241-259
+   - movement rows (white radius 16, x16-374, h64, gap 12, y start:
+     274, 343, 412, 481): left 32px tinted circle (in=#E8F4EC w/ green
+     "+", out=#FDECEC w/ red "-"), text 14 SemiBold #17231C + date/qty
+     line 12 #68756D:
+       1) "Purchase - City Wholesale" | "24 Nov, +50 kg"   (in, green +)
+       2) "Sale - Ahmed Traders"      | "22 Nov, -12 kg"   (out, red -)
+       3) "Purchase - Al-Madina"      | "18 Nov, +40 kg"   (in)
+       4) "Sale - Bilal Store"        | "15 Nov, -8 kg"    (out)
+   - action row y703-755:
+       "Add stock"    x16-191 h52 radius 12 bg #167A4A 16 SemiBold #FFFFFF
+       "Record sale"  x203-374 h52 radius 12 bg #E8F4EC 16 SemiBold #167A4A
+4. Interactions:
+   - back -> S16
+   - movement row tap -> source bill (S15 if purchase / S12 if sale)
+     [assumed]
+   - "Add stock" -> S18 prefilled (Entry type = Stock in) [assumed]
+   - "Record sale" -> S11 (item prefilled) [assumed]
+5. Data: item {item_id, item_name, unit, stock_qty, reorder_level,
+   is_low_stock}; movements[] {movement_id, type (purchase|sale|adjust),
+   party_name, date, qty_delta (signed decimal), ref_bill_no}.
+6. Validation: n/a (read-only + actions navigate).
+7. Edge cases: no movements -> empty history [NA]; huge history ->
+   pagination [NA].
+
+--------------------------------------------------------------------------------
+S18 - Add Item / Stock Entry
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. (File lives in subfolder
+   "KHATA - 08c Add Item\Stock Entry.png")
+2. Layout: status bar -> header (back dot + title) -> 5 stacked fields ->
+   fixed primary button. No bottom nav.
+3. Elements:
+   - back dot -> S16 ; title "Add Item / Stock Entry" 20 SemiBold #105C39
+   - field 1: label "Item name" 12 #68756D y123 ; input "Rice 5 kg"
+     white h52 radius 12 border #E3EAE5 x16-374 y143-195, 14 #17231C
+   - field 2: label "Unit" y207 ; input "kg" y227-279
+   - field 3: label "Quantity" y291 ; input "50" y311-363
+   - field 4: label "Entry type" y375 ; input "Stock in" y395-447
+     (dropdown - options [NOT AVAILABLE]; expected: Stock in / Stock out /
+     Correction - [UNCLEAR])
+   - field 5: label "Note" y459 ; input "Opening stock" y479-531
+   - button "Save item" full width x16-374 h56 radius 12 bg #167A4A
+     16 SemiBold #FFFFFF y703-759
+4. Interactions:
+   - back -> S16 (discard confirm [NA])
+   - field taps -> keyboards (text / numeric per field)
+   - "Entry type" tap -> dropdown/sheet with options [NA]
+   - "Save item" (valid) -> back to S16 (or S49 success) [UNCLEAR: no
+     dedicated success frame for item save]
+5. Data: item_name (string), unit (string, enum kg|g|L|dozen|tray|crate|
+   pcs - egg units NOT in design, see Step 7), quantity (decimal >= 0),
+   entry_type (enum stock_in|stock_out|correction), note (string, optional).
+6. Validation:
+   - item_name: required, max length [NA] (<=100 assumed)
+   - unit: required, must be from list
+   - quantity: required, numeric > 0
+   - entry_type: required
+   - note: optional
+7. Edge cases: duplicate item name -> error [NA]; creating item that
+   exists -> merge/err [NA]; offline [NA].
+
+--------------------------------------------------------------------------------
+S19 - Customer List   [TAB: Ledger - verified via pixel crops]
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: identical to S10/S13 list pattern: header (title + circle btn)
+   -> search -> chip -> section -> count line -> cards -> FAB -> bottom nav.
+3. Elements:
+   - title "Customers" 24 Bold #105C39 x16 y58-84 ; circular btn 40px x342
+     y56 bg #E8F4EC [UNCLEAR]
+   - search x16-374 y113-155 h42 bg #E8F4EC radius 12 left bar #167A4A,
+     placeholder "Search records..." 14 #68756D
+   - chip "All customers": white pill radius full border #E3EAE5, green
+     dot 8 + text 12 SemiBold #17231C, x16-139 y171-203
+     (filter options [NOT AVAILABLE]; "All" implies other values e.g.
+     Unpaid/Partial/Overdue - [UNCLEAR])
+   - section "Records" bar+16 SemiBold y215-233
+   - count "3 customers - PKR 86,000 receivable" 12 #68756D y245-257
+   - customer cards (white radius 16 x16-374 h~78 gap 12, y start 274,
+     357, 440): left 40px tinted circle (Unpaid/Overdue=#FDECEC,
+     Partial=#FFF4DF) + dot; center name 14 SemiBold #17231C + phone 12
+     #68756D; right balance 14 Bold #167A4A + chip:
+       1) Ahmed Traders | 0300-1234567 | PKR 28,500 | Unpaid  (bg #FDECEC, #C94343)
+       2) Bilal Store   | 0301-7654321 | PKR 18,000 | Partial (bg #FFF4DF, #D99120)
+       3) Sana Mart     | 0302-4567890 | PKR 39,500 | Overdue (bg #FDECEC, #C94343)
+   - FAB 56px "+" x312 y686 bg #167A4A -> S20
+   - bottom nav: Ledger active (mint pill x232-303)
+4. Interactions:
+   - search -> filter by name/phone [assumed]
+   - chip -> status filter sheet [options NA]
+   - card tap -> S22
+   - FAB -> S20
+   - nav: Home -> S09, Sale -> S10, Stock -> S16, Reports -> S36
+5. Data: customers[] {customer_id, name, phone, address, opening_balance,
+   notes, balance_receivable (money), status (unpaid|partial|overdue)};
+   summary {count, total_receivable}.
+6. Validation: search free text. 7. Edge cases: S51 empty state; loading/
+   error [NA]; pagination [NA].
+
+--------------------------------------------------------------------------------
+S20 - Add Customer
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> header (back dot + title) -> 5 stacked fields ->
+   fixed primary button. No bottom nav. (Same shell as S18.)
+3. Elements:
+   - back dot -> S19 ; title "Add Customer" 20 SemiBold #105C39
+   - field 1 "Name": input "Ahmed Traders" | label 12 #68756D, input white
+     h52 radius 12 border #E3EAE5 x16-374, y label 123 / input 143-195
+   - field 2 "Phone": input "0300-1234567" y227-279
+   - field 3 "Address": input "Main Bazaar, Lahore" y311-363
+   - field 4 "Opening balance": input "PKR 28,500" y395-447
+   - field 5 "Notes": input "Regular retail customer" y479-531
+   - button "Save customer" full width h56 radius 12 bg #167A4A
+     16 SemiBold #FFFFFF y703-759
+4. Interactions:
+   - back -> S19
+   - "Save customer" (valid) -> S19 (refreshed) [success frame: S49
+     "Record Updated" not specific to customer - [UNCLEAR]]
+5. Data: name (string), phone (string), address (string), opening_balance
+   (money), notes (string, optional).
+6. Validation:
+   - name: required, <=100 [assumed]
+   - phone: required? [UNCLEAR - could be optional]; format
+     ^03\d{2}-\d{7}$ (demo shows 0300-1234567 = 4-3-7 with hyphen)
+   - address: optional [assumed]
+   - opening_balance: numeric >= 0; sign convention (customer owes shop =
+     positive) [UNCLEAR]
+   - notes: optional
+7. Edge cases: duplicate phone -> error [NA]; offline [NA].
+
+--------------------------------------------------------------------------------
+S21 - Edit Customer   (variant of S20)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Same fields/values as S20 (prefilled) but
+   title "Edit Customer" and bottom action row differs.
+3. Elements (delta vs S20):
+   - title "Edit Customer" 20 SemiBold #105C39
+   - fields identical (Name "Ahmed Traders", Phone "0300-1234567",
+     Address "Main Bazaar, Lahore", Opening balance "PKR 28,500",
+     Notes "Regular retail customer")
+   - bottom action row y703-759, two buttons:
+       "Delete record"  x16-132  h56 radius 12 bg #C94343
+                         16 SemiBold #FFFFFF (2-line label in export)
+       "Save changes"   x144-374 h56 radius 12 bg #167A4A
+                         16 SemiBold #FFFFFF
+4. Interactions:
+   - back dot -> S22 (or S19) [UNCLEAR]
+   - "Delete record" -> S43 (Delete Customer Confirmation)
+   - "Save changes" -> S49 (Record Updated)
+5. Data: same fields as S20 + customer_id.
+6. Validation: same as S20; opening_balance edit after transactions exist
+   -> effect [UNCLEAR].
+7. Edge cases: concurrent edit [NA]; delete while bills exist -> block
+   [NA] (see OQ).
+
+--------------------------------------------------------------------------------
+S22 - Customer Profile
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> header (back dot + title + circular btn right) ->
+   identity card -> 2 KPI cards -> receivable card w/ progress -> 2 action
+   buttons -> section "Recent bills" -> scrollable bill cards. No bottom nav.
+3. Elements:
+   - back dot x16 y60 -> S19 ; title "Customer Profile" 20 SemiBold #105C39
+     x52 ; circular btn 40px x342 y56 bg #E8F4EC [UNCLEAR]
+   - identity card white radius 16 x16-374 y110-226:
+     avatar circle 48px bg #E8F4EC initials "AT" 16 SemiBold #167A4A
+     "Ahmed Traders" 18 Bold #105C39
+     "0300-1234567" 14 #68756D
+     "Active account" 12 SemiBold #218653
+   - KPI card 1: white radius 16 x16-187 y240-327, left accent 4px #167A4A,
+     icon circle 32px top-right, label "Total purchases" 12 #68756D,
+     value "PKR 186,400" 20 Bold #167A4A
+   - KPI card 2: x203-374 same y, left accent 4px #D99120,
+     label "Pending payment", value "PKR 28,500" 20 Bold #D99120
+   - receivable card white radius 16 x16-374 y343-441:
+     "Receivable - money owed to you" 12 #68756D
+     "PKR 28,500" Display 28 Bold #167A4A
+     progress bar: track 8px #E3EAE5, fill ~65% #167A4A radius 4
+     (ratio meaning [UNCLEAR - paid/total?])
+   - action buttons y461-513 h52 radius 12:
+       "Receive payment" x16-241 bg #167A4A 16 SemiBold #FFFFFF -> S23
+       "Bill as PDF"    x253-374 bg #E8F4EC 16 SemiBold #167A4A -> PDF [NA]
+   - section "Recent bills" bar+16 SemiBold y541-559
+   - bill cards (white radius 16 x16-374 h78 gap 12, y start 574, 663):
+     left 40px tinted circle + dot; center "SL-1042 - Rice & oil"
+     14 SemiBold + date 12 #68756D; right amount 14 Bold #167A4A + chip:
+       1) SL-1042 - Rice & oil | 24 Nov 2026 | PKR 42,500 | Paid   (bg #E4F5EA #218653)
+       2) SL-1039 - Sugar      | 20 Nov 2026 | PKR 12,800 | Partial(bg #FFF4DF #D99120)
+4. Interactions:
+   - back -> S19
+   - "Receive payment" -> S23
+   - "Bill as PDF" -> PDF preview/share [NA]
+   - bill card tap -> S12
+   - top-right circle -> [UNCLEAR: edit (S21)? call?]
+5. Data: customer {customer_id, name, initials, phone, status, address,
+   opening_balance}, total_purchases (money), pending_payment (money),
+   receivable (money), receivable_ratio (0-1), recent_bills[]
+   {bill_no, title (items summary), date, amount, status}.
+6. Validation: n/a. 7. Edge cases: zero bills -> empty section [NA];
+   archived customer [NA].
+
+--------------------------------------------------------------------------------
+S23 - Receive Payment
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> header (back dot + title) -> party summary card ->
+   4 stacked fields -> fixed primary button. No bottom nav.
+3. Elements:
+   - back dot x16 y60 -> S22 ; title "Receive Payment" 20 SemiBold #105C39
+   - party card white radius 16 x16-374 y117-175: 32px mint circle + dot,
+     "Ahmed Traders" 14 SemiBold #17231C, "Outstanding balance" 12
+     #68756D below, right "PKR 28,500" 16 Bold #167A4A
+   - field 1 "Amount": input "PKR 10,000" | label 12 y197, input white h52
+     radius 12 x16-374 y217-269
+   - field 2 "Date": input "25 Nov 2026" y301-353 (date picker)
+   - field 3 "Payment method": input "Cash" y385-437 (dropdown - options
+     [NOT AVAILABLE]; Cash expected; Card/bank/[Pakistan wallets JazzCash/
+     Easypaisa] NOT in design - Step 7)
+   - field 4 "Note": input "Received at counter" y469-521
+   - button "Record payment" full width h56 radius 12 bg #167A4A
+     16 SemiBold #FFFFFF y705-761
+4. Interactions:
+   - back -> S22
+   - Amount/Date/Note tap -> keyboards/pickers
+   - "Payment method" tap -> dropdown [options NA]
+   - "Record payment" (valid) -> S48 (Success - Payment Recorded)
+5. Data: customer_id, amount (money > 0), date (date), method (enum -
+   cash [bank/card/wallet values NA]), note (string, optional).
+6. Validation:
+   - amount: required, numeric > 0, <= outstanding_balance [assumed - see OQ]
+   - date: required, <= today
+   - method: required
+   - note: optional
+7. Edge cases: overpayment -> allow? [UNCLEAR]; offline [NA]; receipt
+   preview [NA].
+
+--------------------------------------------------------------------------------
+S24 - Supplier List   [TAB: Ledger]
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Same list shell as S19 (Customers).
+2. Layout: status bar -> green accent -> header (title + circular btn) ->
+   search -> filter chip -> section header -> count line -> 2 cards ->
+   FAB -> bottom nav (Ledger active).
+3. Elements:
+   - title "Suppliers" 24 Bold #105C39 x16 y58-84 ; circular btn 40px
+     x342 y56 bg #E8F4EC + green dot [UNCLEAR purpose - same btn as S19]
+   - search x16-374 y113-155 h42 bg #E8F4EC radius 12 4px left bar
+     #167A4A, placeholder "Search records..." 14 #68756D
+   - chip "All suppliers": white pill radius full border #E3EAE5, green
+     dot 8px + text 12 SemiBold #17231C, x16-? y171-203
+   - section "Records": 4x18 bar #167A4A + 16 SemiBold y215-233
+   - count "2 suppliers - PKR 31,500 payable" 12 #68756D y245-257
+   - supplier cards (white radius 16 x16-374 h~78 gap 12, y start 274,
+     357): left 40px tinted circle + dot; center name 14 SemiBold
+     #17231C + phone 12 #68756D; right amount 14 Bold #167A4A + chip:
+       1) City Wholesale        | 0304-1112233 | PKR 17,500 | Unpaid
+          (circle #FDECEC red dot; chip bg #FDECEC text #C94343)
+       2) Al-Madina Distributors| 0305-4445566 | PKR 14,000 | Partial
+          (circle #FFF4DF amber dot; chip bg #FFF4DF text #D99120)
+   - FAB 56px "+" x312 y686 bg #167A4A shadow -> S25
+   - bottom nav: Ledger active (mint pill x232-303 y780-836)
+4. Interactions:
+   - search -> filter by name/phone [assumed]
+   - chip "All suppliers" -> status filter sheet [options NOT AVAILABLE]
+   - card tap -> S27
+   - FAB -> S25 ; top-right circle -> [UNCLEAR]
+   - nav: Home -> S09, Sale -> S10, Stock -> S16, Reports -> S36
+5. Data: suppliers[] {supplier_id, name, phone, address, opening_balance,
+   notes, balance_payable (money), status (unpaid|partial|overdue)};
+   summary {count, total_payable}.
+6. Validation: search free text. 7. Edge cases: empty [NA - S51 is
+   customers-only, no supplier-empty frame]; loading/error [NA];
+   pagination [NA].
+
+--------------------------------------------------------------------------------
+S25 - Add Supplier   (mirrors S20 Add Customer)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Form shell (back + title + 5 fields + button).
+   No bottom nav.
+2. Layout: status bar -> green accent -> header (back circle + title) ->
+   5 stacked fields -> fixed primary button.
+3. Elements:
+   - back: 32px mint circle #E8F4EC + green dot x16 y~46-98 -> S24 ;
+     title "Add Supplier" 20 SemiBold #105C39 x52
+   - fields: label 12 #68756D above input; input white h52 radius 12
+     border #E3EAE5 + 4px left bar #167A4A, x16-374; input tops
+     y145, 231, 317, 403, 489 (pitch 86), labels y123, 209, 295, 381, 467:
+       1) Name            | "City Wholesale"
+       2) Phone           | "0304-1112233"
+       3) Address         | "Wholesale Market, Lahore"
+       4) Opening balance | "PKR 17,500"
+       5) Notes           | "Rice and sugar supplier"
+   - button "Save supplier" x16-374 h56 radius 12 bg #167A4A 16 SemiBold
+     #FFFFFF y703-759
+4. Interactions: back -> S24; "Save supplier" (valid) -> S24 [success
+   frame for supplier save NOT AVAILABLE - S49 is generic "Record
+   Updated" [UNCLEAR]].
+5. Data: name, phone, address, opening_balance (money), notes.
+6. Validation: same rules as S20 (name required; phone format
+   ^03\d{2}-\d{7}$; opening_balance numeric >= 0, sign convention
+   [UNCLEAR]).
+7. Edge cases: duplicate phone [NA]; offline [NA].
+
+--------------------------------------------------------------------------------
+S26 - Edit Supplier   (variant of S25)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Same 5 prefilled fields as S25; different
+   bottom action row.
+3. Elements (delta vs S25):
+   - title "Edit Supplier" 20 SemiBold #105C39
+   - fields identical (City Wholesale / 0304-1112233 / Wholesale Market,
+     Lahore / PKR 17,500 / Rice and sugar supplier)
+   - bottom action row y703-759:
+       "Delete record" x16-132  h56 radius 12 bg #C94343 16 SemiBold
+                         #FFFFFF (label wraps to 2 lines in export)
+       "Save changes"  x144-374 h56 radius 12 bg #167A4A 16 SemiBold
+                         #FFFFFF
+4. Interactions:
+   - back -> S27 (or S24) [UNCLEAR]
+   - "Delete record" -> confirm dialog [NOT AVAILABLE - no supplier-delete
+     frame; S43=customer, S44=expense; see Step 6]
+   - "Save changes" -> S49 (Record Updated)
+5. Data: same as S25 + supplier_id.
+6. Validation: same as S25; editing opening_balance after bills exist
+   -> effect [UNCLEAR].
+7. Edge cases: delete supplier with outstanding bills -> block? [NA].
+
+--------------------------------------------------------------------------------
+S27 - Supplier Profile   (mirrors S22 Customer Profile)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> header (back circle + title + circular btn
+   right) -> identity card -> 2 KPI cards -> payable card w/ progress ->
+   2 action buttons -> section "Recent bills" -> bill cards. No bottom
+   nav, no FAB (pixel-verified).
+3. Elements:
+   - back circle x16 y~46-98 -> S24 ; title "Supplier Profile" 20
+     SemiBold #105C39 x52 ; circular btn 40px x342 y56 bg #E8F4EC
+     [UNCLEAR purpose] (pixel-verified present)
+   - identity card white radius 16 x16-374 y110-226:
+     avatar 48px circle bg #E8F4EC initials "CW" 16 SemiBold #167A4A ;
+     "City Wholesale" 18 Bold #105C39 ; "0304-1112233" 14 #68756D ;
+     "Active account" 12 SemiBold #218653
+   - KPI card 1: white radius 16 x16-187 y240-327, left accent 4px
+     #167A4A, icon circle 32px top-right, label "Total supplied" 12
+     #68756D, value "PKR 124,800" 20 Bold #167A4A
+   - KPI card 2: x203-374 same y, left accent 4px #C94343, label
+     "Payment due", value "PKR 17,500" 20 Bold #C94343
+   - payable card white radius 16 x16-374 y343-441:
+     "Payable - money you owe" 12 #68756D
+     "PKR 17,500" Display 28 Bold #C94343
+     progress bar: track 8px #E3EAE5 radius 4, fill ~55% #C94343
+       (ratio meaning [UNCLEAR - same open question as S22])
+   - action buttons y461-513 h52 radius 12:
+       "Make payment" x16-241 bg #167A4A 16 SemiBold #FFFFFF -> S28
+       "Bill as PDF"  x253-374 bg #E8F4EC 16 SemiBold #167A4A -> PDF [NA]
+   - section "Recent bills": 4x18 bar + 16 SemiBold y541-559
+   - bill cards white radius 16 x16-374 h78 gap 12, y start 574, 663:
+     left 40px mint circle + dot; center bill title 14 SemiBold + date
+     12 #68756D; right amount 14 Bold #167A4A + chip:
+       1) PU-318 - Rice & sugar | 24 Nov 2026 | PKR 18,200 | Paid
+          (chip bg #E4F5EA text #218653)
+       2) PU-316 - Oil         | 18 Nov 2026 | PKR 24,600 | Partial
+          (chip bg #FFF4DF text #D99120)
+4. Interactions: back -> S24; "Make payment" -> S28; "Bill as PDF" ->
+   PDF preview/share [NA]; bill card tap -> S15 (purchase detail);
+   top-right circle -> [UNCLEAR].
+5. Data: supplier {supplier_id, name, initials, phone, status, address,
+   opening_balance}; total_supplied (money); payment_due (money);
+   payable_ratio (0-1); recent_bills[] {bill_no, title, date, amount,
+   status}.
+6. Validation: n/a (read-only). 7. Edge cases: 0 bills -> empty section
+   [NA].
+
+--------------------------------------------------------------------------------
+S28 - Make Payment   (mirrors S23 Receive Payment)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> header (back circle + title) -> party summary
+   card -> 4 stacked fields -> fixed primary button. No bottom nav.
+3. Elements:
+   - back circle -> S27 ; title "Make Payment" 20 SemiBold #105C39
+   - party card white radius 16 x16-374 y117-175: 32px mint circle +
+     green dot, "City Wholesale" 14 SemiBold #17231C, "Outstanding
+     balance" 12 #68756D below, right "PKR 17,500" 16 Bold #167A4A
+   - fields: label 12 #68756D; input white h52 radius 12 + 4px left bar
+     #167A4A x16-374; input tops y219, 295, 371, 447 (pitch 76 - tighter
+     than S25's 86):
+       1) Amount          | "PKR 7,500"        (label y197)
+       2) Date            | "25 Nov 2026"      (label y273)
+       3) Payment method  | "Cash"             (label y349; dropdown,
+                            options NOT AVAILABLE - same as S23)
+       4) Note            | "Received at counter" (label y425)
+   - button "Record payment" x16-374 h56 radius 12 bg #167A4A 16 SemiBold
+     #FFFFFF y703-759
+4. Interactions: back -> S27; Amount/Date/Note -> keyboards/pickers;
+   "Payment method" -> dropdown [NA]; "Record payment" (valid) -> S48
+   (Success - Payment Recorded, shared with S23).
+5. Data: supplier_id, amount (money > 0), date, method (enum - cash;
+   other values NOT AVAILABLE), note.
+6. Validation: amount required numeric > 0, <= outstanding_balance
+   [assumed - same OQ as S23]; date required <= today; method required;
+   note optional.
+7. Edge cases: overpayment [UNCLEAR]; offline [NA].
+
+--------------------------------------------------------------------------------
+S29 - Expenses List   [TAB: Ledger]   (verified via direct file read)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> green accent -> header (title + circular btn) ->
+   search -> 2 filter chips -> section -> count line -> 4 expense cards
+   -> FAB -> bottom nav (Ledger active).
+3. Elements:
+   - title "Expenses" 24 Bold #105C39 x16 y58-84 ; circular btn 40px
+     x342 y56 bg #E8F4EC + green dot [UNCLEAR purpose]
+   - search x16-374 y113-155 h42 bg #E8F4EC radius 12 4px left bar
+     #167A4A, "Search records..." 14 #68756D
+   - chips row y171-203 (two chips side by side):
+       "This month"    x16-?  white pill border #E3EAE5 green dot 8px +
+                        text 12 SemiBold #17231C
+       "All categories" x?     same style; label WRAPS to 2 lines in
+                        export ("All" / "categories") - pill too narrow,
+                        render bug (same class as S15 chip)
+   - section "Records": 4x18 bar #167A4A + 16 SemiBold y215-233
+   - count "PKR 22,900 total - 5 records" 12 #68756D y245-257
+   - expense cards (white radius 16 x16-374 h~78 gap 8, y start 274,
+     360, 446, 532 - pitch 86): left 40px circle bg #E8F4EC + green dot;
+     center category name 14 SemiBold #17231C + date/note line 12
+     #68756D; right amount 14 Bold #167A4A (NO status chip):
+       1) Rent      | 24 Nov 2026 - Shop rent    | PKR 12,000
+       2) Food      | 23 Nov 2026 - Staff lunch  | PKR 2,350
+       3) Labour    | 22 Nov 2026 - Loading      | PKR 5,400
+       4) Transport | 21 Nov 2026 - Delivery     | PKR 1,250
+     (count says 5 records; 5th card below fold - scrollable; visible
+      amounts sum PKR 21,000 vs total PKR 22,900 -> 5th = PKR 1,900
+      [derived])
+   - FAB 56px "+" x312 y686 bg #167A4A shadow -> S30
+   - bottom nav: Ledger active (mint pill x232-303 y780-836)
+4. Interactions: search -> local filter [assumed]; chips -> period /
+   category filter sheets [options NOT AVAILABLE]; card tap -> S31;
+   FAB -> S30; top-right circle -> [UNCLEAR];
+   nav: Home -> S09, Sale -> S10, Stock -> S16, Reports -> S36.
+5. Data: expenses[] {expense_id, category, amount (money), date, note};
+   filters {period, category}; summary {total_amount, record_count}.
+6. Validation: search free text; chip toggles none.
+7. Edge cases: S52 empty state; loading/error [NA]; pagination [NA];
+   category list NOT AVAILABLE (see OQ).
+
+--------------------------------------------------------------------------------
+S30 - Add Expense
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Form shell (4 fields + button). No nav.
+2. Layout: status bar -> green accent -> header (back circle + title) ->
+   4 stacked fields -> fixed primary button.
+3. Elements:
+   - back circle x16 y~46-98 -> S29 ; title "Add Expense" 20 SemiBold
+     #105C39 x52
+   - fields: label 12 #68756D; input white h52 radius 12 + 4px left bar
+     #167A4A x16-374; input tops y145, 231, 317, 403 (pitch 86), labels
+     y123, 209, 295, 381:
+       1) Category | "Rent"              (dropdown - options NOT
+                                           AVAILABLE; S29 shows Rent/
+                                           Food/Labour/Transport)
+       2) Amount   | "PKR 12,000"
+       3) Date     | "24 Nov 2026"
+       4) Note     | "Monthly shop rent"
+   - button "Save expense" x16-374 h56 radius 12 bg #167A4A 16 SemiBold
+     #FFFFFF y704-760
+4. Interactions: back -> S29; Category tap -> dropdown/sheet [NA];
+   "Save expense" (valid) -> S29 [no dedicated "expense saved" success
+   frame; S49 possible - UNCLEAR].
+5. Data: category (enum - values NOT AVAILABLE), amount (money > 0),
+   date, note.
+6. Validation: category required; amount required numeric > 0; date
+   required <= today; note optional.
+7. Edge cases: offline [NA]; receipt [NA].
+
+--------------------------------------------------------------------------------
+S31 - Expense Detail   (editable variant of S30)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Same 4 fields as S30 but with header
+   circular btn and a 2-button bottom row (edit-style, like S21/S26).
+3. Elements (delta vs S30):
+   - title "Expense Detail" 20 SemiBold #105C39
+   - circular btn 40px x342 y56 bg #E8F4EC (pixel-verified)
+     [UNCLEAR purpose]
+   - fields identical values (Rent / PKR 12,000 / 24 Nov 2026 / Monthly
+     shop rent), same y grid (input tops y145, 231, 317, 403)
+   - bottom action row y703-759:
+       "Delete record" x16-132  h56 radius 12 bg #C94343 16 SemiBold
+                         #FFFFFF (2-line label in export)
+       "Save changes"  x144-374 h56 radius 12 bg #167A4A 16 SemiBold
+                         #FFFFFF
+4. Interactions:
+   - back -> S29
+   - "Delete record" -> S44 (Delete Expense Confirmation)
+   - "Save changes" -> S49 (Record Updated)
+   - top-right circle -> [UNCLEAR]
+5. Data: same as S30 + expense_id.
+6. Validation: same as S30.
+7. Edge cases: delete after month-end report? [NA]; read-only vs edit
+   mode toggle [UNCLEAR - screen looks editable but title says "Detail"].
+
+--------------------------------------------------------------------------------
+S32 - Ledger - Customers   [TAB: Ledger]
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> green accent -> header (title + circular btn) ->
+   4-segment tab row -> period chip -> summary card -> party rows ->
+   bottom nav (Ledger active). NO FAB (pixel-verified).
+3. Elements:
+   - title "Ledger" 24 Bold #105C39 x16 y58-84 ; circular btn 40px
+     x342 y56 bg #E8F4EC [UNCLEAR]
+   - segment tabs y112-149 (h38, radius full, gap ~8, row x16-374):
+       "Customers" ACTIVE bg #167A4A text #FFFFFF 14 SemiBold
+       "Suppliers" / "Sales" / "Profit" bg #FFFFFF border #E3EAE5
+                   text #68756D 14
+   - chip "This month" y~163-199: white pill border #E3EAE5 green dot
+     8px + 12 SemiBold #17231C [period options NOT AVAILABLE]
+   - summary card white radius 16 x16-374 y217-313, left accent 4px
+     #167A4A:
+       "Total receivable - customers owe you" 12 #68756D
+       "PKR 86,000" Display ~32 Bold #167A4A
+       "Customer balances are receivables." 12 #68756D
+   - party rows (white radius 16 x16-374 h76 gap 8, y start 331, 415,
+     499 - pitch 84): left 32px tinted circle + dot; center name 14
+     SemiBold #17231C + ref line 12 #68756D; right amount 14 Bold
+     #167A4A with status chip below amount:
+       1) Sana Mart      | PKR 39,500 | "Overdue invoice - SL-1040" |
+          Overdue (chip bg #FDECEC #C94343; label WRAPS 2 lines in
+          export "Over"/"due" - render bug)
+       2) Ahmed Traders  | PKR 28,500 | "Credit sale - SL-1042" |
+          Unpaid (bg #FDECEC #C94343)
+       3) Bilal Store    | PKR 18,000 | "Partial payment - SL-1041" |
+          Partial (bg #FFF4DF #D99120)
+   - bottom nav: Ledger active (mint pill x232-303 y780-836); no FAB
+4. Interactions:
+   - segment "Suppliers" -> S33 ; "Sales" -> S34 ; "Profit" -> S35
+   - period chip -> period sheet [NA]
+   - row tap -> S22 (customer profile)
+   - top-right circle -> [UNCLEAR]
+   - nav: Home -> S09, Sale -> S10, Stock -> S16, Reports -> S36
+5. Data: segments (customers|suppliers|sales|profit); period (enum -
+   "this month" shown; values NOT AVAILABLE); rows[] {party_id, name,
+   ref_type, ref_no, amount, status}; summary {total, label}.
+6. Validation: n/a. 7. Edge cases: 0 rows -> empty [NA]; large lists ->
+   pagination [NA].
+
+--------------------------------------------------------------------------------
+S33 - Ledger - Suppliers   (segment variant of S32)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Identical shell to S32; deltas:
+3. Elements (delta vs S32):
+   - segment "Suppliers" ACTIVE (green pill), "Customers" inactive
+   - summary card left accent 4px #C94343 (RED, mirrors green):
+       "Total payable - you owe suppliers" 12 #68756D
+       "PKR 31,500" Display ~32 Bold #C94343
+       "Supplier balances are payables." 12 #68756D
+   - party rows (2):
+       1) City Wholesale         | PKR 17,500 | "Purchase - PU-318" |
+          Unpaid (circle #FDECEC red dot; chip bg #FDECEC #C94343)
+       2) Al-Madina Distributors | PKR 14,000 | "Purchase - PU-317" |
+          Partial (circle #FFF4DF amber dot; chip bg #FFF4DF #D99120)
+4. Interactions: same as S32; row tap -> S27 (supplier profile).
+5. Data: same as S32 with supplier rows.
+6/7. same as S32.
+
+--------------------------------------------------------------------------------
+S34 - Ledger - Sales   (segment variant of S32)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Identical shell to S32; deltas:
+3. Elements (delta vs S32):
+   - segment "Sales" ACTIVE (green pill); "Customers"/"Suppliers"
+     inactive; "This month" period chip (as S32)
+   - summary card white radius 16 x16-374, left accent 4px #167A4A:
+       "Total sales this month" 12 #68756D
+       "PKR 286,400" Display ~32 Bold #167A4A
+       "Money coming in from sales." 12 #68756D
+   - sale rows (3, same row geometry as S32 - left 32px circle, name
+     + ref line, right amount + status chip below):
+       1) "SL-1042 - Ahmed Traders" | 24 Nov 2026 | PKR 42,500 |
+          Paid (chip bg #E4F5EA)
+       2) "SL-1041 - Bilal store" | 23 Nov 2026 | PKR 18,200 |
+          Partial (chip bg #FFF4DF #D99120)
+       3) "SL-1040 - sana Mart" | 22 Nov 2026 | PKR 25,300 |
+          Unpaid (chip bg #FDECEC #C94343)
+   - no FAB (pixel-verified); bottom nav Ledger active.
+ 4. Interactions: segment tap -> Customers S32 / Suppliers S33 /
+    Profit S35; period chip -> period sheet [NA]; row tap -> [NA];
+    top-right circle -> [UNCLEAR]; nav as S32.
+ 5. Data: same as S32 with sale rows {invoice_no, party, date, amount,
+    status (paid|partial|unpaid)}; summary {total: 286400}.
+ 6/7. same as S32.
+
+--------------------------------------------------------------------------------
+S35 - Ledger - Net Profit   (segment variant of S32)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Identical shell to S32; deltas:
+3. Elements (delta vs S32):
+   - segment "Profit" ACTIVE (green pill); "This month" chip (as S32)
+   - summary card left accent 4px #167A4A:
+       "Net profit summary" 12 #68756D
+       "PKR 138,700" Display ~32 Bold #167A4A
+       "Sale - Purchase - Expense" 12 #68756D
+   - rows (3, same row geometry as S32; label + direction sub-line
+     right instead of status chip):
+       1) "Total sale"     | "Money in"  | PKR 286,400
+       2) "Total purchase" | "Money Out" | PKR 124,800
+       3) "Total expense"  | "Money Out" | PKR 22,900
+   - no FAB (pixel-verified); bottom nav Ledger active.
+ 4. Interactions: same as S34; row tap -> [NA]; period chip -> [NA].
+ 5. Data: summary {sale 286400, purchase 124800, expense 22900,
+    net 138700}; rows {label, direction (in|out), amount}.
+ 6. Validation: net = sale - purchase - expense (286,400 - 124,800 -
+    22,900 = 138,700 - math verified).
+ 7. Edge cases: negative net -> red? [NA]; empty period -> [NA].
+
+--------------------------------------------------------------------------------
+S36 - Reports   [TAB: Reports]
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait.
+2. Layout: status bar -> green accent -> header (title + header-right
+   circle) -> period pill row -> chart card -> 2 KPI cards -> action
+   button row -> centered link + caption -> bottom nav (Reports
+   active). NO FAB (pixel-verified).
+3. Elements:
+   - title "Reports" 24 Bold #105C39 (header y56-84); header-right
+     mint circle x346-381 [UNCLEAR purpose]
+   - period pills y112-149 (row x16-374): "Month" ACTIVE (green
+     outline + green text) | "Week" | "Year" | "Customer" (inactive
+     text #68756D) [pill values other than Month NOT AVAILABLE]
+   - chart card white radius 16 x16-374 y172-358:
+       "Sales overview" 14 SemiBold + "PKR" axis label
+       bars light-green Mon-Sat; tallest dark-green bar x270-293
+       y232-316; day labels y328-336 ("Sat" highlighted)
+   - KPI cards y380-456 (h76, left accent 4px x16-19 each):
+       1) "Total sale"     | "PKR 286,400" | accent #167A4A green
+       2) "Total expense"  | "PKR 22,900"  | accent #D99120 orange
+   - action row y484-532 (h48):
+       "Download PDF" x16-189 bg #167A4A text #FFFFFF
+       "Share"         x199-374 bg #E4F5EA (mint) text #167A4A
+   - link centered y564-576: "View month-end summary ->" green 12
+   - caption centered y612-620: "Report period: 1-25 Nov 2026"
+     12 #68756D; empty area y624-772
+   - bottom nav: Reports active; no FAB
+ 4. Interactions:
+    - period pill -> re-renders chart/KPIs [period values NA]
+    - "Download PDF" / "Share" -> S37 (Report Ready) [relationship
+      between this pair and S37 UNCLEAR]
+    - "View month-end summary ->" -> S38
+    - header-right circle -> [UNCLEAR]
+    - nav: Home -> S09, Sale -> S10, Stock -> S16, Ledger -> S32
+ 5. Data: period (enum month|week|year|customer - "Month" shown);
+    chart {sales by day Mon-Sat}; KPIs {total_sale 286400,
+    total_expense 22900}; period_label "1-25 Nov 2026".
+ 6. Validation: n/a. 7. Edge cases: empty chart -> [NA]; zero KPI ->
+    [NA].
+
+--------------------------------------------------------------------------------
+S37 - Report Ready   (entered from S36)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Child screen - NO bottom nav.
+3. Elements:
+   - standard back circle + title "Report ready" 20 SemiBold #105C39
+   - centered mint icon circle y150-240 x158-231 (icon glyph [NA])
+   - heading centered y268-284: "Report generated" 16 SemiBold #105C39
+   - body centered y316-332: "Your November report preview is ready
+     to download or share." 14 #68756D
+   - caption centered y364: "No file is created in this prototype."
+     12 #68756D
+   - action row y464-512 (h48, mirrors S36 buttons):
+       "Download PDF" x16-189 bg #167A4A text #FFFFFF
+       "Share"         x199-374 bg #E4F5EA text #167A4A
+   - full-width button y704-752 x16-374: "Back to reports" bg
+     #E4F5EA (mint) text #167A4A
+ 4. Interactions:
+    - back -> S36 ; "Back to reports" -> S36
+    - "Download PDF" / "Share" -> [NA - caption says no file is
+      created in this prototype]
+ 5. Data: report {period "November" / "1-25 Nov 2026", preview_only}.
+ 6. Validation: n/a. 7. Edge cases: file write/offline share -> [NA].
+
+--------------------------------------------------------------------------------
+S38 - Month-End Summary   (from S36 link / S37 "Back to reports")
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Child screen - NO bottom nav.
+3. Elements:
+   - standard back circle + title "Month-End Summary" 20 SemiBold
+     #105C39
+   - month chips y112-149 (white fill, border #E3EAE5, green dot,
+     12 SemiBold): "Sep 2026" x29-98 | "Oct 2026" x133-202 |
+     "Nov 2026" x237-306 - all identical style, active state [UNCLEAR]
+   - 2x2 KPI cards, each with mint icon circle + left accent 4px:
+       1) "Total Sale"     | "PKR 286,400" | accent #218653
+       2) "Total Purchase" | "PKR 124,800" | accent #105C39
+       3) "Total Expense"  | "PKR 22,900"  | accent #D99120
+       4) "Net Profit"     | "PKR 138,700" | accent #218653
+   - "Breakdown" card y408-560 (label left, bar center, amount
+     right-aligned):
+       Sale     | green bar x116-345 y446 | "PKR 286400"
+       Purchase | blue bar  x118-214 y496 | "PKR 124800"
+       Expense  | amber bar x116-139 y540 | "PKR 22900"
+     (amounts have NO comma grouping in design; bar width proportional)
+   - mint banner y604-668 x16-374: "App net-profit summary" /
+     "Net profit = Sale - Purchase - Expense"
+   - full-width button y716-752 x16-374: "Back to reports" bg
+     #167A4A text #FFFFFF
+ 4. Interactions: back -> S36 ; "Back to reports" -> S36 ; month
+    chip -> re-render [NA - other months NOT AVAILABLE].
+ 5. Data: month (enum Sep|Oct|Nov 2026, selection state unclear);
+    KPIs {sale 286400, purchase 124800, expense 22900, net 138700};
+    breakdown {label, amount, bar_color (green|blue|amber)}.
+ 6. Validation: net = sale - purchase - expense (verified).
+ 7. Edge cases: other months' values [NA]; negative net -> [NA].
+
+--------------------------------------------------------------------------------
+S39 - Search
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Child screen - NO bottom nav, NO FAB.
+3. Elements:
+   - standard back circle + title "Search" 20 SemiBold #105C39
+   - search input y116-156 (h40) mint fill, standard input left bar
+     (green accent x16-19), placeholder "Search records..." 14 #68756D
+   - "Clear" link y176-184 x344-373 (right, green 12 SemiBold)
+   - section labels with green tick (x16-19), 14 SemiBold #105C39:
+       "Customers" y216 | "Sales" y344 | "Items" y464
+   - result cards (white radius 16 x16-374 h62 - left 34px avatar
+     circle, title + sub-line, right amount + status badge):
+       1) Customers card y248-310: avatar bg #FDECEC x28-61;
+          "Ahmed Traders" / "Customer - Pending PKR 28,500";
+          right "PKR 28,500" + badge #FDECEC x293-360 "Unpaid"
+       2) Sales card y368-430: mint avatar;
+          "SL-1042 - Ahmed Traders" / "Sale - 24 Nov 2026";
+          right "PKR 42,500" + badge #E4F5EA "Paid"
+       3) Items card y488-550: amber avatar #FFF4DF;
+          "Rice 5 kg" / "Stock - 78 kg remaining";
+          right "78 kg" + badge #FFF4DF "Low Stock"
+ 4. Interactions:
+    - back -> previous screen [NA]
+    - typing in input -> filters sections live [NA - only default
+      populated state captured]
+    - "Clear" -> clears query (-> S40 empty state?) [UNCLEAR]
+    - card tap -> customer profile S22 / sale detail [NA] / item [NA]
+ 5. Data: query (string); results grouped {customers[], sales[],
+    items[]} {title, sub, amount, badge}.
+ 6. Validation: query length [NA]. 7. Edge cases: no matches -> S40;
+    long lists -> [NA].
+
+--------------------------------------------------------------------------------
+S40 - Search - No Results   (empty state of S39)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Child screen - NO bottom nav, NO FAB.
+3. Elements (delta vs S39):
+   - header/input/"Clear" link identical to S39 (query text [NA])
+   - results area replaced by empty-state block:
+       small centered dot y336 x193-196 (4px, icon [NA])
+       "No results found" centered y408-420 x124-265 16 SemiBold
+       subtext centered y456-464: "Try a customer, supplier, item,
+       date or month." 12 #68756D
+   - green button y524-560 x100-289 (h36): "Clear search" bg
+     #167A4A text #FFFFFF
+ 4. Interactions:
+    - "Clear search" -> clears query -> S39 (default results)
+    - typing any match -> S39 ; back -> previous screen [NA]
+ 5. Data: query (non-empty, zero matches); results {[], [], []}.
+ 6. Validation: n/a. 7. Edge cases: all sections empty vs single
+    section empty -> single state shown [NA]; slow search/loading ->
+    [NA].
+
+--------------------------------------------------------------------------------
+S41 - Settings   (entered from S09 header circle)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Child screen - NO bottom nav.
+3. Elements:
+   - standard back circle + title "Settings" 20 SemiBold #105C39
+   - profile card white radius 16 x16-374 y130-234: mint avatar
+     circle with initials "AT" y138-189; "Ahmed Khan" 16 SemiBold /
+     "ahmed@traders.pk" 12 #68756D / "Ahmed Traders - Retail"
+     12 #68756D
+   - section "Account" y272 (14 SemiBold #105C39, green tick x16-19):
+       row y295-350: "Change password" / "Update your login password"
+       divider (mint) y356
+       row y365-425: "Language" / "English"
+   - section "Business" y464-476 (same section style):
+       row y495-550: "Business details" / "Ahmed Traders - Retail"
+   - full-width button y716-752 x16-373: "Log out" bg #C94343
+     text #FFFFFF
+ 4. Interactions:
+    - back -> S09
+    - "Change password" row -> S42
+    - "Language" row -> language picker [NA]
+    - "Business details" row -> [NA - screen not in set]
+    - "Log out" -> S45 (logout confirmation)
+ 5. Data: profile {initials "AT", name, email, business_name,
+    business_type}; language (enum - "English" shown, values NOT
+    AVAILABLE); business {name, type}.
+ 6. Validation: n/a. 7. Edge cases: unsaved changes on back -> [NA];
+    email editable -> [NA].
+
+--------------------------------------------------------------------------------
+S42 - Change Password   (entered from S41)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Child screen - NO bottom nav.
+3. Elements:
+   - standard back circle + title "Change Password" 20 SemiBold
+     #105C39
+   - 3 labeled password fields (label 12 #68756D + standard input
+     left bar, masked dots, radius 12):
+       1) "Current password" label y124, input y144-192 (h48)
+       2) "New password"     label y212, input y232-280 (h48)
+       3) "Confirm password" label y300, input y320-368 (h48)
+     empty y372-700
+   - full-width button y704-752 x16-374: "Update password" bg
+     #167A4A text #FFFFFF 16 SemiBold
+ 4. Interactions:
+    - back -> S41
+    - eye/toggle on inputs -> [NA - not visible in capture]
+    - "Update password" (valid) -> S49 (success); (invalid) -> inline
+      error [NA]
+ 5. Data: current_password, new_password, confirm_password (all
+    masked strings).
+ 6. Validation: all required; new != current [NA]; min length [NA];
+    new == confirm; current must match login [NA].
+ 7. Edge cases: same password twice -> [NA]; lockout after N fails ->
+    [NA]; forgot password link -> [NA].
+
+--------------------------------------------------------------------------------
+S43 - Delete Customer Confirmation   (modal from S21 "Delete record")
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Modal overlay - NO bottom nav under scrim.
+3. Elements:
+   - full-screen dark scrim over source screen (visible scrim bands
+     y44-248 and y560-836 around the card)
+   - white dialog card y256-552 x16-374 radius 16:
+       red alert icon circle centered y274-316 (glyph [NA])
+       "Delete this record?" centered y344-356 16 SemiBold #105C39
+       body centered y400-412: "Delete Ahmed Traders? This cannot be
+       undone." 14 #68756D
+       button row y472-516 (h44):
+         "Cancel" x34-173  bg #E4F5EA (mint) text #167A4A
+         "Delete" x184-323 bg #C94343 (red)  text #FFFFFF
+ 4. Interactions:
+    - "Cancel" / scrim tap -> dismiss -> S21
+    - "Delete" -> deletes customer -> [NA - landing screen not
+      captured; returns to list presumed]
+ 5. Data: record {id, name "Ahmed Traders"}.
+ 6. Validation: n/a (destructive confirm gate).
+ 7. Edge cases: delete loading state -> [NA]; customer with linked
+    sales -> [NA]; same dialog pattern reused for expense delete
+    (S31 -> S44) with parameterized body [UNCLEAR].
+
+--------------------------------------------------------------------------------
+S44 - Delete Expense Confirmation   (modal from S31 "Delete record")
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Modal overlay - identical pattern to S43
+   (dark scrim + white dialog card + 2 buttons).
+3. Elements (delta vs S34/S43 pattern - see S43 for base geometry):
+   - scrim bands y0-246 / y556-843; white card y251-552 (pixel-
+     verified) vs S43 card y256-552
+   - red alert element above title starting y294 (pixel-verified);
+     icon circle vs banner [UNCLEAR] (S43: icon y274-316)
+   - title "Delete this record?" y344-357 (pixel-verified) - SAME
+     wording as S43
+   - body (OCR): "Delete this Rent expense? This cannot be undone."
+     rendered on 2 lines "Delete this Rent expense? This cannot be" /
+     "undone." - exact line y positions [UNCLEAR] (S43 body was 1
+     line y400-412); "Rent" = expense category, so text is
+     parameterized
+   - button row y472-516 (pixel-verified, same as S43):
+       "Cancel" mint left  x - [UNCLEAR, S43 x34-173]
+       "Delete" red right edge x322 (S43 x184-323)
+ 4. Interactions:
+    - "Cancel" / scrim tap -> dismiss -> S31
+    - "Delete" -> deletes the expense -> S31 (presumed) [UNCLEAR]
+ 5. Data: record {category ("Rent"), amount, date, note}; body string
+    interpolates category.
+ 6. Validation: n/a (destructive confirm gate).
+ 7. Edge cases: long category name re-wraps body -> [NA]; delete
+    failure -> [NA]; same dialog reused for customer delete (S43).
+--------------------------------------------------------------------------------
+S45 - Logout Confirmation   (modal from S41 "Log out")
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Modal overlay - same pattern as S43/S44
+   (scrim + white dialog card + 2 side-by-side buttons).
+3. Elements (delta vs S43):
+   - scrim bands y0-246 / y556-843; white card y251-552 (pixel-
+     verified) - same as S44, vs S43 y256-552
+   - NO icon circle detected (centre column pure white y251-343;
+     S43/S44 had alert icon) - icon absence [UNCLEAR]
+   - title "Log out of Khata App?" glyphs y344-354 (pixel-verified)
+   - body (OCR, 1 line): "You will need to sign in again to
+     continue." crossing centre at y403-410; faint band y466-471
+     [UNCLEAR - likely button shadow]
+   - button row y472-517 (pixel-verified):
+       "Cancel"  x34-173  bg #E8F4EC (mint)   [label colour NA]
+       "Log out" x184-323 bg #167A4A (GREEN)  text #FFFFFF
+       (NOTE: confirm button is GREEN, not the red used by S43/S44)
+ 4. Interactions:
+    - "Cancel" / scrim tap -> dismiss -> S41
+    - "Log out" -> ends session -> [UNCLEAR - presumed S02 Login /
+      S01 Splash]; returns to S41 [NA]
+ 5. Data: user {session}; no form fields.
+ 6. Validation: n/a (confirm gate).
+ 7. Edge cases: logout while offline -> [NA]; unsaved state ->
+    [NA].
+--------------------------------------------------------------------------------
+S46 - Success - Sale Saved   (modal from S11 "Save sale")
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Success modal over solid dim backdrop
+   (#747F7A bands y0-237 / y568-843) - NOT a tab screen, no bottom
+   nav, no FAB.
+3. Elements:
+   - white dialog card x16-374 y~240-560 (pixel-verified top y241;
+     bottom ~y560 via shadow)
+   - icon circle mint #E4F5EA x159-230 y276-355 (~76px, centred) with
+     green check glyph crossing centre y314-317
+   - title (OCR) "Sale saved" glyphs y394-405, centred 16 SemiBold
+     #105C39 [size NA]
+   - body (OCR, 2 lines) centred y445-451 / y460-467:
+       "Sale SL-1042 was recorded and stock was updated"
+       "automatically."
+     [14 #68756D assumed as S43/S44 body]
+   - primary button green #167A4A x35-322, y~495-547 (solid green
+     y502-547, shadow y495-501), white label (OCR) "Back to sales";
+     x-asymmetry vs card (right margin 51px vs left 19px) [UNCLEAR]
+ 4. Interactions:
+    - "Back to sales" -> [UNCLEAR - presumed sales list S04; came
+      from S11 Save]
+    - scrim tap / auto-dismiss -> [UNCLEAR]
+    - no visible close/back affordance inside card
+ 5. Data: sale {invoice_no "SL-1042", stock_updated true}.
+ 6. Validation: n/a (success acknowledgement).
+ 7. Edge cases: stock update failure -> error screen [NA]; success
+    auto-timeout -> [UNCLEAR].
+--------------------------------------------------------------------------------
+S47 - Success - Purchase Saved   (modal from S14 "Save purchase")
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Identical modal shell to S46 (same
+   backdrop bands y0-237 / y568-843, card y241-560, icon circle,
+   button y502-547 x35-322 - pixel-verified identical).
+3. Elements (text deltas vs S46):
+   - icon circle mint #E4F5EA x159-230 y276-355 (same; glyph [NA])
+   - title (OCR): "Purchase saved"
+   - body (OCR, 2 lines, same y bands as S46):
+       "Purchase PU-318 was recorded and stock was"
+       "updated automatically."
+   - button (OCR): "Back to purchases" green #167A4A x35-322
+     y~495-547 (pixel-verified x-range + y match S46)
+ 4. Interactions:
+    - "Back to purchases" -> [UNCLEAR - presumed purchases list S06;
+      came from S14 Save]
+    - scrim tap / auto-dismiss -> [UNCLEAR - same as S46]
+ 5. Data: purchase {bill_no "PU-318", stock_updated true}.
+ 6. Validation: n/a (success acknowledgement).
+ 7. Edge cases: as S46; negative stock -> [NA].
+--------------------------------------------------------------------------------
+S48 - Success - Payment Recorded   (modal from S23 / S28)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Identical modal shell to S46/S47 (card
+   y241-560, icon circle y276-355, button y502-547 x35-322 -
+   pixel-verified identical).
+3. Elements (text deltas vs S46):
+   - icon circle mint #E4F5EA x159-230 y276-355 (same; glyph [NA])
+   - title (OCR): "Payment recorded" (does not cross centre column -
+     glyph gap [NA])
+   - body (OCR, 2 lines, same y bands y445-451 / y460-467):
+       "The payment was added and the balance was"
+       "updated."
+   - button (OCR): "Back to profile" green #167A4A x35-322 y~495-547
+ 4. Interactions:
+    - "Back to profile" -> [UNCLEAR - presumed customer profile S22
+      (from S23 Receive) or supplier S27 (from S28 Make Payment)]
+    - scrim tap / auto-dismiss -> [UNCLEAR - same as S46]
+ 5. Data: payment {party_id, direction (received|made), amount,
+    balance_after}; entry points S23 + S28 share this screen.
+ 6. Validation: n/a (success acknowledgement).
+ 7. Edge cases: as S46; partial payment limit -> [NA].
+--------------------------------------------------------------------------------
+S49 - Success - Changes Saved   (modal from S21 / S26 / S42)
+--------------------------------------------------------------------------------
+1. Size: 390x844, portrait. Identical modal shell to S46-S48 (card
+   y241-560, icon circle y276-355, button y502-547 x35-322 -
+   pixel-verified identical).
+3. Elements (text deltas vs S46):
+   - icon circle mint #E4F5EA x159-230 y276-355 (same; glyph [NA])
+   - title (OCR): "Changes saved" (screen is referenced as "Record
+     Updated" in earlier steps - actual title differs)
+   - body (OCR, 1 line): "Your record was updated successfully."
+     - line y within y401-494 band [UNCLEAR - does not cross centre
+       column]; same 14 #68756D assumed
+   - button (OCR): "Done" green #167A4A x35-322 y~495-547
+ 4. Interactions:
+    - "Done" -> [UNCLEAR - presumed S22 customer profile (from S21),
+      S27 supplier profile (from S26), S41 settings (from S42)] -
+      one button serves all 3 entry points [UNCLEAR how target is
+      chosen]
+    - scrim tap / auto-dismiss -> [UNCLEAR - same as S46]
+ 5. Data: generic {entity_type, entity_id}; no fields displayed.
+ 6. Validation: n/a (success acknowledgement).
+ 7. Edge cases: as S46; failed save -> error state [NA].
+================================================================================
+BATCH COVERAGE: S01..S49 = 49/52 screens documented.
+NEXT: batch 5c = S50..S52 (Empty No Sales, Empty No Customers,
+Empty No Expenses).
+================================================================================

@@ -1,0 +1,82 @@
+import { useNavigate, useParams } from 'react-router-dom';
+import { C01_MobileShell } from '../components/C01_MobileShell';
+import { C03_Header } from '../components/C03_Header';
+import { C11_Button } from '../components/C11_Button';
+import { C14_SummaryCard } from '../components/C14_SummaryCard';
+import { C16_EmptyState } from '../components/C16_EmptyState';
+import { Icon } from '../components/Icon';
+import { useAsyncData } from '../hooks/useAsyncData';
+import { formatDisplayDateTime, formatPKR } from '../lib/formatters';
+import { purchaseRepo } from '../repositories';
+import { useUIStore } from '../store/uiStore';
+
+export function S15_PurchaseBillDetailScreen() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const showToast = useUIStore((s) => s.showToast);
+  const { data: detail, loading } = useAsyncData(() => purchaseRepo.getByIdWithItems(id!), [id]);
+
+  if (loading) return (
+    <C01_MobileShell><C03_Header title="Purchase Bill" backTo="/purchases" /><div className="px-4 pt-6 text-sm text-muted">Loading...</div></C01_MobileShell>
+  );
+  if (!detail) return (
+    <C01_MobileShell><C03_Header title="Purchase Bill" backTo="/purchases" /><div className="px-4 pt-6"><C16_EmptyState title="Bill not found" description="This purchase record may have been deleted." /></div></C01_MobileShell>
+  );
+
+  const { purchase, items } = detail;
+
+  return (
+    <C01_MobileShell>
+      <C03_Header title="Purchase Bill" backTo="/purchases" />
+      <div className="flex-1 px-4 pb-6 flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-soft w-fit">
+            <Icon name="purchase" size={13} className="text-success" />
+            <span className="text-[12px] font-semibold text-success uppercase">PURCHASE</span>
+          </span>
+          <h2 className="text-[28px] font-bold text-deep mt-1">{purchase.bill_no}</h2>
+          <p className="text-[12px] text-muted">{formatDisplayDateTime(purchase.created_at)}</p>
+        </div>
+
+        <button type="button" onClick={() => navigate(`/suppliers/${purchase.supplier_id}`)} className="w-full text-left bg-surface rounded-2xl px-4 py-3.5 shadow-card flex items-center gap-3">
+          <span className="w-10 h-10 rounded-full bg-soft flex items-center justify-center shrink-0"><Icon name="supplier" size={18} className="text-primary" /></span>
+          <div>
+            <p className="text-[12px] text-muted">Supplier</p>
+            <p className="text-[14px] font-semibold text-ink">{purchase.supplier_name}</p>
+          </div>
+        </button>
+
+        <div className="bg-surface rounded-2xl shadow-card overflow-hidden">
+          <div className="bg-soft px-4 py-2.5 grid grid-cols-12 gap-1">
+            <span className="col-span-4 text-[12px] font-semibold text-deep">Item</span>
+            <span className="col-span-2 text-[12px] font-semibold text-deep text-right">Qty</span>
+            <span className="col-span-3 text-[12px] font-semibold text-deep text-right">Rate</span>
+            <span className="col-span-3 text-[12px] font-semibold text-deep text-right">Amount</span>
+          </div>
+          <div className="divide-y divide-border-subtle">
+            {items.map((item) => (
+              <div key={item.id} className="px-4 py-2.5 grid grid-cols-12 gap-1 items-center">
+                <span className="col-span-4 text-[13px] text-ink font-medium leading-tight">{item.product_name}</span>
+                <span className="col-span-2 text-[12px] text-muted text-right whitespace-nowrap">{item.quantity}</span>
+                <span className="col-span-3 text-[12px] text-muted text-right whitespace-nowrap">{formatPKR(item.rate)}</span>
+                <span className="col-span-3 text-[12px] font-semibold text-primary text-right whitespace-nowrap">{formatPKR(item.line_total)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <C14_SummaryCard rows={[
+          { label: 'Total', value: formatPKR(purchase.total_amount), tone: 'primary' },
+          { label: 'Paid', value: formatPKR(purchase.paid_amount), tone: 'primary' },
+          { label: 'Balance', value: formatPKR(purchase.balance_amount), tone: purchase.balance_amount > 0 ? 'warning' : 'primary' },
+        ]} />
+
+        <div className="grid grid-cols-3 gap-2.5 mt-auto pt-2">
+          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => navigate(`/purchases/${id}/edit`)}><Icon name="edit" size={15} />Edit</C11_Button>
+          <C11_Button size="md" variant="primary" fullWidth className="gap-1.5" onClick={() => showToast('PDF generation coming soon.')}><Icon name="pdf" size={15} />PDF</C11_Button>
+          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => showToast('Share coming soon.')}><Icon name="share" size={15} />Share</C11_Button>
+        </div>
+      </div>
+    </C01_MobileShell>
+  );
+}

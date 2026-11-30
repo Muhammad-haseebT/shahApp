@@ -1,0 +1,63 @@
+# SUGGESTIONS — Egg Khata App
+
+> These are features NOT in the current spec (S04–S40). They are logged here for future discussion only. Nothing below is implemented in Phase 1.
+
+---
+
+## UX / Workflow
+
+1. **PDF Bill Generation** — Generate a printable PDF bill for sales and purchases using a library like `jsPDF` or `react-pdf`. Add a "Download PDF" and "Share via WhatsApp" button on S12/S15.
+
+2. **OS Share Sheet** — On mobile, use the Web Share API (`navigator.share`) to send a bill summary as text message or image.
+
+3. **Multi-line Bill Printing** — Support a thermal printer (58mm / 80mm) bill layout via CSS `@media print` or Bluetooth printing for field use.
+
+4. **Quick Add from Dashboard** — A "Quick Sale" shortcut directly on the dashboard that pre-fills today's date and jumps to item entry.
+
+5. **Barcode / QR Scan** — Scan product barcodes to add items to a sale or purchase. Use the browser's `BarcodeDetector` API or a library like `zxing`.
+
+---
+
+## Business Logic
+
+6. **Customer / Supplier Credit Limits** — Add a `credit_limit` field to customers. When a new sale would exceed the limit, show a warning (not a hard block).
+
+7. **Overdue Alerts / Notifications** — On dashboard load, show a banner if any receivable is overdue by more than N days. Later, use the Push API for scheduled reminders.
+
+8. **Stock Alerts on Sale** — Warn before confirming a sale if product stock will drop below `low_stock_threshold`.
+
+9. **Batch / Expiry Tracking** — Add `batch_no` and `expiry_date` to stock_movements for traceability.
+
+10. **Multiple Payment Methods per Bill** — Allow splitting a payment across Cash + Bank in a single transaction.
+
+---
+
+## Payments & Finance
+
+11. **JazzCash / Easypaisa Integration** — Add payment method options for mobile wallets. Record the transaction reference number.
+
+12. **Bank Account Management** — Track multiple bank accounts; payments debit/credit the correct account.
+
+13. **Profit & Loss Summary** — Dedicated P&L screen: revenue − COGS − expenses = net profit. Break down by time period.
+
+14. **Opening Balance Import** — Bulk CSV import for initial customer/supplier balances when migrating from paper khata.
+
+---
+
+## Technical / Developer
+
+15. **Supabase Sync** — Implement the `src/sync/` placeholder: push `sync_queue` entries to Supabase on reconnect, resolve conflicts by `updated_at`.
+
+16. **Multi-user / Role-based Access** — Activate the `roles` table and `can()` helper. Add a Staff role that cannot see profit figures or change settings.
+
+17. **Delivery Module** — Track delivery status per sale (Pending / Dispatched / Delivered). Add a Delivery tab to the bottom nav.
+
+18. **WhatsApp Statement** — Generate a plain-text account statement for a customer and open it in `wa.me` with pre-filled text.
+
+19. **Data Backup to Google Drive** — Use the Google Drive API to periodically back up the exported JSON to the user's Drive.
+
+20. **Dark Mode** — Add a dark theme toggle using Tailwind's `dark:` variant and a preference stored in IndexedDB.
+
+---
+
+*Add new suggestions here with a one-line description. Never implement without spec approval.*

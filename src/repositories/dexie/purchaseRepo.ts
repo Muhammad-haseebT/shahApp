@@ -1,0 +1,297 @@
+import { db } from '../../db/database';
+import { getTodayISODate } from '../../lib/formatters';
+import { generateUUID } from '../../lib/uuid';
+import type {
+  CurrentUser,
+  PurchaseItemRecord,
+  PurchaseRecord,
+  StockMovementRecord,
+} from '../../types/models';
+import type { CreatePurchaseInput, IPurchaseRepo, PurchaseDetailData } from '../interfaces';
+import {
+  assertPermission,
+  buildCreateMeta,
+  buildUpdateMeta,
+  deriveStoredBillStatus,
+  enqueueSync,
+  getNextBillNumber,
+} from './helpers';
+
+export class DexiePurchaseRepo implements IPurchaseRepo {
+  async getAll(): Promise<PurchaseRecord[]> {
+    const rows = await db.purchases.filter((p) => p.deleted_at === null).toArray();
+    return rows.sort((a, b) => b.bill_date.localeCompare(a.bill_date) || b.created_at.localeCompare(a.created_at));
+  }
+
+  async getByIdWithItems(id: string): Promise<PurchaseDetailData | null> {
+    const purchase = await db.purchases.get(id);
+    if (!purchase || purchase.deleted_at !== null) return null;
+
+    const items = await db.purchase_items
+      .where('purchase_id')
+      .equals(id)
+      .filter((i) => i.deleted_at === null)
+      .toArray();
+
+    return { purchase, items };
+  }
+
+  async createPurchase(input: CreatePurchaseInput, user: CurrentUser): Promise<PurchaseRecord> {
+    assertPermission(user, 'purchase:create');
+    if (input.items.length === 0) {
+      throw new Error('At least one item is required.');
+    }
+
+    const billDate = input.bill_date || getTodayISODate();
+
+    return db.transaction(
+      'rw',
+      [db.purchases, db.purchase_items, db.stock_movements, db.suppliers, db.products, db.counters, db.sync_queue],
+      async () => {
+        const supplier = await db.suppliers.get(input.supplier_id);
+        if (!supplier || supplier.deleted_at !== null) {
+          throw new Error('Supplier not found');
+        }
+
+        const billNo = await getNextBillNumber('purchase', user);
+        const purchaseId = generateUUID();
+        const meta = buildCreateMeta(user);
+
+        let totalAmount = 0;
+        const purchaseItems: PurchaseItemRecord[] = [];
+        const stockMovements: StockMovementRecord[] = [];
+
+        for (const line of input.items) {
+          const product = await db.products.get(line.product_id);
+          if (!product || product.deleted_at !== null) {
+            throw new Error('Product not found');
+          }
+          const qty = Math.max(1, Math.round(line.quantity));
+          const rate = Math.max(0, Math.round(line.rate));
+          const lineTotal = Math.round(qty * rate);
+          totalAmount += lineTotal;
+
+          purchaseItems.push({
+            id: generateUUID(),
+            purchase_id: purchaseId,
+            product_id: product.id,
+            product_name: product.name,
+            unit: product.unit,
+            quantity: qty,
+            rate,
+            line_total: lineTotal,
+            ...meta,
+          });
+
+          // Signed delta: in = positive
+          stockMovements.push({
+            id: generateUUID(),
+            product_id: product.id,
+            type: 'in',
+            quantity: qty,
+            reason: 'purchase',
+            reference_id: purchaseId,
+            reference_type: 'purchase',
+            party_name: `Purchase - ${supplier.name}`,
+            movement_date: billDate,
+            note: billNo,
+            ...meta,
+          });
+        }
+
+        const paidAmount = Math.max(0, Math.min(totalAmount, Math.round(input.paid_amount)));
+        const balanceAmount = totalAmount - paidAmount;
+
+        const purchaseRecord: PurchaseRecord = {
+          id: purchaseId,
+          bill_no: billNo,
+          supplier_id: supplier.id,
+          supplier_name: supplier.name,
+          bill_date: billDate,
+          total_amount: totalAmount,
+          paid_amount: paidAmount,
+          balance_amount: balanceAmount,
+          status: deriveStoredBillStatus(totalAmount, paidAmount),
+          notes: input.notes?.trim() ?? '',
+          ...meta,
+        };
+
+        await db.purchases.add(purchaseRecord);
+        await db.purchase_items.bulkAdd(purchaseItems);
+        await db.stock_movements.bulkAdd(stockMovements);
+
+        await enqueueSync('purchases', purchaseRecord.id, 'create', purchaseRecord as unknown as Record<string, unknown>, user);
+        for (const item of purchaseItems) {
+          await enqueueSync('purchase_items', item.id, 'create', item as unknown as Record<string, unknown>, user);
+        }
+        for (const m of stockMovements) {
+          await enqueueSync('stock_movements', m.id, 'create', m as unknown as Record<string, unknown>, user);
+        }
+
+        return purchaseRecord;
+      }
+    );
+  }
+
+  async updatePurchase(
+    id: string,
+    input: CreatePurchaseInput,
+    user: CurrentUser
+  ): Promise<PurchaseRecord> {
+    assertPermission(user, 'purchase:update');
+    if (input.items.length === 0) {
+      throw new Error('At least one item is required.');
+    }
+
+    return db.transaction(
+      'rw',
+      [db.purchases, db.purchase_items, db.stock_movements, db.suppliers, db.products, db.sync_queue],
+      async () => {
+        const existing = await db.purchases.get(id);
+        if (!existing || existing.deleted_at !== null) {
+          throw new Error('Purchase bill not found');
+        }
+
+        const supplier = await db.suppliers.get(input.supplier_id);
+        if (!supplier || supplier.deleted_at !== null) {
+          throw new Error('Supplier not found');
+        }
+
+        const now = new Date().toISOString();
+        const billDate = input.bill_date || existing.bill_date;
+
+        const oldItems = await db.purchase_items
+          .where('purchase_id')
+          .equals(id)
+          .filter((i) => i.deleted_at === null)
+          .toArray();
+        for (const oldItem of oldItems) {
+          const delPatch = { deleted_at: now, ...buildUpdateMeta() };
+          await db.purchase_items.update(oldItem.id, delPatch);
+          await enqueueSync('purchase_items', oldItem.id, 'delete', { ...oldItem, ...delPatch } as unknown as Record<string, unknown>, user);
+        }
+
+        const oldMovements = await db.stock_movements
+          .where('reference_id')
+          .equals(id)
+          .filter((m) => m.deleted_at === null)
+          .toArray();
+        for (const oldMov of oldMovements) {
+          const delPatch = { deleted_at: now, ...buildUpdateMeta() };
+          await db.stock_movements.update(oldMov.id, delPatch);
+          await enqueueSync('stock_movements', oldMov.id, 'delete', { ...oldMov, ...delPatch } as unknown as Record<string, unknown>, user);
+        }
+
+        const meta = buildCreateMeta(user);
+        let totalAmount = 0;
+        const newItems: PurchaseItemRecord[] = [];
+        const newMovements: StockMovementRecord[] = [];
+
+        for (const line of input.items) {
+          const product = await db.products.get(line.product_id);
+          if (!product || product.deleted_at !== null) {
+            throw new Error('Product not found');
+          }
+          const qty = Math.max(1, Math.round(line.quantity));
+          const rate = Math.max(0, Math.round(line.rate));
+          const lineTotal = Math.round(qty * rate);
+          totalAmount += lineTotal;
+
+          newItems.push({
+            id: generateUUID(),
+            purchase_id: id,
+            product_id: product.id,
+            product_name: product.name,
+            unit: product.unit,
+            quantity: qty,
+            rate,
+            line_total: lineTotal,
+            ...meta,
+          });
+
+          newMovements.push({
+            id: generateUUID(),
+            product_id: product.id,
+            type: 'in',
+            quantity: qty,
+            reason: 'purchase',
+            reference_id: id,
+            reference_type: 'purchase',
+            party_name: `Purchase - ${supplier.name}`,
+            movement_date: billDate,
+            note: existing.bill_no,
+            ...meta,
+          });
+        }
+
+        const paidAmount = Math.max(0, Math.min(totalAmount, Math.round(input.paid_amount)));
+        const balanceAmount = totalAmount - paidAmount;
+
+        const patch = {
+          supplier_id: supplier.id,
+          supplier_name: supplier.name,
+          bill_date: billDate,
+          total_amount: totalAmount,
+          paid_amount: paidAmount,
+          balance_amount: balanceAmount,
+          status: deriveStoredBillStatus(totalAmount, paidAmount),
+          notes: input.notes?.trim() ?? existing.notes,
+          ...buildUpdateMeta(),
+        };
+
+        const updatedPurchase: PurchaseRecord = { ...existing, ...patch };
+        await db.purchases.update(id, patch);
+        await db.purchase_items.bulkAdd(newItems);
+        await db.stock_movements.bulkAdd(newMovements);
+
+        await enqueueSync('purchases', id, 'update', updatedPurchase as unknown as Record<string, unknown>, user);
+        for (const item of newItems) {
+          await enqueueSync('purchase_items', item.id, 'create', item as unknown as Record<string, unknown>, user);
+        }
+        for (const m of newMovements) {
+          await enqueueSync('stock_movements', m.id, 'create', m as unknown as Record<string, unknown>, user);
+        }
+
+        return updatedPurchase;
+      }
+    );
+  }
+
+  async softDelete(id: string, user: CurrentUser): Promise<void> {
+    assertPermission(user, 'purchase:delete');
+    const now = new Date().toISOString();
+
+    await db.transaction(
+      'rw',
+      [db.purchases, db.purchase_items, db.stock_movements, db.sync_queue],
+      async () => {
+        const existing = await db.purchases.get(id);
+        if (!existing || existing.deleted_at !== null) return;
+
+        const delPatch = { deleted_at: now, ...buildUpdateMeta() };
+        await db.purchases.update(id, delPatch);
+        await enqueueSync('purchases', id, 'delete', { ...existing, ...delPatch } as unknown as Record<string, unknown>, user);
+
+        const items = await db.purchase_items
+          .where('purchase_id')
+          .equals(id)
+          .filter((i) => i.deleted_at === null)
+          .toArray();
+        for (const item of items) {
+          await db.purchase_items.update(item.id, delPatch);
+          await enqueueSync('purchase_items', item.id, 'delete', { ...item, ...delPatch } as unknown as Record<string, unknown>, user);
+        }
+
+        const movements = await db.stock_movements
+          .where('reference_id')
+          .equals(id)
+          .filter((m) => m.deleted_at === null)
+          .toArray();
+        for (const mov of movements) {
+          await db.stock_movements.update(mov.id, delPatch);
+          await enqueueSync('stock_movements', mov.id, 'delete', { ...mov, ...delPatch } as unknown as Record<string, unknown>, user);
+        }
+      }
+    );
+  }
+}

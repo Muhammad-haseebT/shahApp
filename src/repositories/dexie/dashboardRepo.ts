@@ -1,0 +1,85 @@
+import { db } from '../../db/database';
+import { formatDisplayDateTime, getTodayISODate } from '../../lib/formatters';
+import type { DashboardSummary, DashboardTransactionItem, IDashboardRepo } from '../interfaces';
+import { DexieCustomerRepo } from './customerRepo';
+import { computeSaleStatus } from './helpers';
+import { DexieSupplierRepo } from './supplierRepo';
+
+export class DexieDashboardRepo implements IDashboardRepo {
+  private customerRepo = new DexieCustomerRepo();
+  private supplierRepo = new DexieSupplierRepo();
+
+  async getSummary(): Promise<DashboardSummary> {
+    const today = getTodayISODate();
+
+    const [sales, purchases, expenses, customersWithBal, suppliersWithBal] = await Promise.all([
+      db.sales.filter((s) => s.deleted_at === null).toArray(),
+      db.purchases.filter((p) => p.deleted_at === null).toArray(),
+      db.expenses.filter((e) => e.deleted_at === null).toArray(),
+      this.customerRepo.getAllWithBalances(),
+      this.supplierRepo.getAllWithBalances(),
+    ]);
+
+    const todaySaleAmount = sales
+      .filter((s) => s.bill_date === today)
+      .reduce((sum, s) => sum + s.total_amount, 0);
+
+    const todayPurchaseAmount = purchases
+      .filter((p) => p.bill_date === today)
+      .reduce((sum, p) => sum + p.total_amount, 0);
+
+    const todayExpenseAmount = expenses
+      .filter((e) => e.expense_date === today)
+      .reduce((sum, e) => sum + e.amount, 0);
+
+    const totalReceivable = customersWithBal.reduce((sum, c) => sum + c.balance_receivable, 0);
+    const totalPayable = suppliersWithBal.reduce((sum, s) => sum + s.balance_payable, 0);
+
+    const totalCombined = totalReceivable + totalPayable;
+    const payableRatio = totalCombined > 0 ? Math.min(1, totalPayable / totalCombined) : 0;
+
+    const txItems: (DashboardTransactionItem & { sortKey: string })[] = [
+      ...sales.map((s) => ({
+        id: s.id,
+        type: 'sale' as const,
+        title: `Sale - ${s.customer_name}`,
+        datetime: formatDisplayDateTime(s.created_at),
+        amount: s.total_amount,
+        status: computeSaleStatus(s),
+        route: `/sales/${s.id}`,
+        sortKey: s.created_at,
+      })),
+      ...purchases.map((p) => ({
+        id: p.id,
+        type: 'purchase' as const,
+        title: `Purchase - ${p.supplier_name}`,
+        datetime: formatDisplayDateTime(p.created_at),
+        amount: p.total_amount,
+        status: p.status,
+        route: `/purchases/${p.id}`,
+        sortKey: p.created_at,
+      })),
+      ...expenses.map((e) => ({
+        id: e.id,
+        type: 'expense' as const,
+        title: `Expense - ${e.category}`,
+        datetime: formatDisplayDateTime(e.created_at),
+        amount: e.amount,
+        route: `/expenses/${e.id}`,
+        sortKey: e.created_at,
+      })),
+    ];
+
+    txItems.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+
+    return {
+      today_sale_amount: todaySaleAmount,
+      today_purchase_amount: todayPurchaseAmount,
+      today_expense_amount: todayExpenseAmount,
+      total_receivable: totalReceivable,
+      total_payable: totalPayable,
+      payable_ratio: payableRatio,
+      recent_transactions: txItems.slice(0, 5).map(({ sortKey: _k, ...rest }) => rest),
+    };
+  }
+}

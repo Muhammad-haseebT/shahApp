@@ -1,0 +1,228 @@
+import { db } from '../../db/database';
+import { getTodayISODate } from '../../lib/formatters';
+import { generateUUID } from '../../lib/uuid';
+import type {
+  CurrentUser,
+  ProductRecord,
+  ProductWithStock,
+  StockMovementRecord,
+} from '../../types/models';
+import type {
+  AddStockMovementInput,
+  CreateProductInput,
+  IProductRepo,
+} from '../interfaces';
+import { assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
+
+function computeProductStock(
+  product: ProductRecord,
+  movements: StockMovementRecord[]
+): ProductWithStock {
+  let stockQty = 0;
+  let stockIn = 0;
+  let stockOut = 0;
+
+  for (const m of movements) {
+    stockQty += m.quantity;
+    if (m.quantity > 0) {
+      stockIn += m.quantity;
+    } else if (m.quantity < 0) {
+      stockOut += Math.abs(m.quantity);
+    }
+  }
+
+  const isLowStock = product.reorder_level > 0 && stockQty <= product.reorder_level;
+  const stockRatio =
+    product.reorder_level > 0
+      ? Math.max(0, Math.min(1, stockQty / (product.reorder_level * 2)))
+      : 1;
+
+  return {
+    ...product,
+    stock_qty: stockQty,
+    stock_in: stockIn,
+    stock_out: stockOut,
+    is_low_stock: isLowStock,
+    stock_ratio: stockRatio,
+  };
+}
+
+export class DexieProductRepo implements IProductRepo {
+  async getAllWithStock(): Promise<ProductWithStock[]> {
+    const [products, movements] = await Promise.all([
+      db.products.filter((p) => p.deleted_at === null).toArray(),
+      db.stock_movements.filter((m) => m.deleted_at === null).toArray(),
+    ]);
+
+    const movementsByProduct = new Map<string, StockMovementRecord[]>();
+    for (const m of movements) {
+      const list = movementsByProduct.get(m.product_id) ?? [];
+      list.push(m);
+      movementsByProduct.set(m.product_id, list);
+    }
+
+    return products
+      .map((p) => computeProductStock(p, movementsByProduct.get(p.id) ?? []))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async getByIdWithStock(id: string): Promise<ProductWithStock | null> {
+    const product = await db.products.get(id);
+    if (!product || product.deleted_at !== null) return null;
+
+    const movements = await db.stock_movements
+      .where('product_id')
+      .equals(id)
+      .filter((m) => m.deleted_at === null)
+      .toArray();
+
+    return computeProductStock(product, movements);
+  }
+
+  async getMovementsByProduct(productId: string): Promise<StockMovementRecord[]> {
+    const rows = await db.stock_movements
+      .where('product_id')
+      .equals(productId)
+      .filter((m) => m.deleted_at === null)
+      .toArray();
+
+    return rows.sort((a, b) => b.movement_date.localeCompare(a.movement_date) || b.created_at.localeCompare(a.created_at));
+  }
+
+  async createItemOrStockEntry(
+    input: CreateProductInput,
+    user: CurrentUser
+  ): Promise<ProductRecord> {
+    assertPermission(user, 'product:create');
+
+    const trimmedName = input.name.trim();
+    const existing = await db.products
+      .filter((p) => p.deleted_at === null && p.name.toLowerCase() === trimmedName.toLowerCase())
+      .first();
+
+    const absQty = Math.abs(input.quantity);
+    let signedQty = absQty;
+    let type: 'in' | 'out' | 'adjust' = 'in';
+    let reason: 'opening' | 'correction' = 'opening';
+
+    if (input.entry_type === 'stock_out') {
+      signedQty = -absQty;
+      type = 'out';
+      reason = 'correction';
+    } else if (input.entry_type === 'correction') {
+      signedQty = input.quantity;
+      type = 'adjust';
+      reason = 'correction';
+    }
+
+    return db.transaction('rw', [db.products, db.stock_movements, db.sync_queue], async () => {
+      let product = existing;
+      if (!product) {
+        product = {
+          id: generateUUID(),
+          name: trimmedName,
+          sku: `EGG-${Date.now().toString().slice(-4)}`,
+          unit: input.unit,
+          default_sale_rate: Math.round(input.default_sale_rate ?? 0),
+          default_purchase_rate: Math.round(input.default_purchase_rate ?? 0),
+          reorder_level: input.reorder_level ?? 25,
+          note: input.note?.trim() ?? '',
+          ...buildCreateMeta(user),
+        };
+        await db.products.add(product);
+        await enqueueSync(
+          'products',
+          product.id,
+          'create',
+          product as unknown as Record<string, unknown>,
+          user
+        );
+      }
+
+      if (signedQty !== 0) {
+        const movement: StockMovementRecord = {
+          id: generateUUID(),
+          product_id: product.id,
+          type,
+          quantity: signedQty,
+          reason,
+          reference_id: null,
+          reference_type: 'manual',
+          party_name: input.note?.trim() || (type === 'in' ? 'Stock In' : 'Stock Adjustment'),
+          movement_date: getTodayISODate(),
+          note: input.note?.trim() ?? '',
+          ...buildCreateMeta(user),
+        };
+        await db.stock_movements.add(movement);
+        await enqueueSync(
+          'stock_movements',
+          movement.id,
+          'create',
+          movement as unknown as Record<string, unknown>,
+          user
+        );
+      }
+
+      return product;
+    });
+  }
+
+  async addStockMovement(
+    input: AddStockMovementInput,
+    user: CurrentUser
+  ): Promise<StockMovementRecord> {
+    assertPermission(user, 'stock:adjust');
+
+    const signedQuantity =
+      input.type === 'in'
+        ? Math.abs(input.quantity)
+        : input.type === 'out'
+          ? -Math.abs(input.quantity)
+          : input.quantity;
+
+    const movement: StockMovementRecord = {
+      id: generateUUID(),
+      product_id: input.product_id,
+      type: input.type,
+      quantity: signedQuantity,
+      reason: input.reason,
+      reference_id: null,
+      reference_type: 'manual',
+      party_name: input.party_name,
+      movement_date: input.movement_date,
+      note: input.note?.trim() ?? '',
+      ...buildCreateMeta(user),
+    };
+
+    await db.transaction('rw', [db.stock_movements, db.sync_queue], async () => {
+      await db.stock_movements.add(movement);
+      await enqueueSync(
+        'stock_movements',
+        movement.id,
+        'create',
+        movement as unknown as Record<string, unknown>,
+        user
+      );
+    });
+
+    return movement;
+  }
+
+  async softDelete(id: string, user: CurrentUser): Promise<void> {
+    assertPermission(user, 'product:delete');
+    const now = new Date().toISOString();
+    await db.transaction('rw', [db.products, db.sync_queue], async () => {
+      const existing = await db.products.get(id);
+      if (!existing || existing.deleted_at !== null) return;
+      const patch = { deleted_at: now, ...buildUpdateMeta() };
+      await db.products.update(id, patch);
+      await enqueueSync(
+        'products',
+        id,
+        'delete',
+        { ...existing, ...patch } as unknown as Record<string, unknown>,
+        user
+      );
+    });
+  }
+}

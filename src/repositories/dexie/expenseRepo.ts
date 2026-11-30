@@ -1,0 +1,92 @@
+import { db } from '../../db/database';
+import { generateUUID } from '../../lib/uuid';
+import type { CurrentUser, ExpenseRecord } from '../../types/models';
+import type { ExpenseInput, IExpenseRepo } from '../interfaces';
+import { assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
+
+export class DexieExpenseRepo implements IExpenseRepo {
+  async getAll(): Promise<ExpenseRecord[]> {
+    const rows = await db.expenses.filter((e) => e.deleted_at === null).toArray();
+    return rows.sort((a, b) => b.expense_date.localeCompare(a.expense_date) || b.created_at.localeCompare(a.created_at));
+  }
+
+  async getById(id: string): Promise<ExpenseRecord | null> {
+    const row = await db.expenses.get(id);
+    if (!row || row.deleted_at !== null) return null;
+    return row;
+  }
+
+  async create(input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord> {
+    assertPermission(user, 'expense:create');
+    const record: ExpenseRecord = {
+      id: generateUUID(),
+      category: input.category,
+      amount: Math.max(1, Math.round(input.amount)),
+      expense_date: input.expense_date,
+      note: input.note?.trim() ?? '',
+      ...buildCreateMeta(user),
+    };
+
+    await db.transaction('rw', [db.expenses, db.sync_queue], async () => {
+      await db.expenses.add(record);
+      await enqueueSync(
+        'expenses',
+        record.id,
+        'create',
+        record as unknown as Record<string, unknown>,
+        user
+      );
+    });
+
+    return record;
+  }
+
+  async update(id: string, input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord> {
+    assertPermission(user, 'expense:update');
+
+    return db.transaction('rw', [db.expenses, db.sync_queue], async () => {
+      const existing = await db.expenses.get(id);
+      if (!existing || existing.deleted_at !== null) {
+        throw new Error('Expense not found');
+      }
+
+      const patch = {
+        category: input.category,
+        amount: Math.max(1, Math.round(input.amount)),
+        expense_date: input.expense_date,
+        note: input.note?.trim() ?? '',
+        ...buildUpdateMeta(),
+      };
+
+      const updated: ExpenseRecord = { ...existing, ...patch };
+      await db.expenses.update(id, patch);
+      await enqueueSync(
+        'expenses',
+        id,
+        'update',
+        updated as unknown as Record<string, unknown>,
+        user
+      );
+      return updated;
+    });
+  }
+
+  async softDelete(id: string, user: CurrentUser): Promise<void> {
+    assertPermission(user, 'expense:delete');
+    const now = new Date().toISOString();
+
+    await db.transaction('rw', [db.expenses, db.sync_queue], async () => {
+      const existing = await db.expenses.get(id);
+      if (!existing || existing.deleted_at !== null) return;
+      const patch = { deleted_at: now, ...buildUpdateMeta() };
+      await db.expenses.update(id, patch);
+      await enqueueSync(
+        'expenses',
+        id,
+        'delete',
+        { ...existing, ...patch } as unknown as Record<string, unknown>,
+        user
+      );
+    });
+  }
+}

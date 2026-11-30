@@ -1,0 +1,102 @@
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Banknote,
+  BarChart3,
+  BookOpen,
+  Boxes,
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  Download,
+  Egg,
+  Eye,
+  EyeOff,
+  FileText,
+  Home,
+  Info,
+  Landmark,
+  Lock,
+  MapPin,
+  Package,
+  Pencil,
+  Phone,
+  PiggyBank,
+  Plus,
+  ReceiptText,
+  Search,
+  Settings,
+  Share2,
+  ShoppingBag,
+  SlidersHorizontal,
+  Smartphone,
+  StickyNote,
+  Trash2,
+  TrendingUp,
+  Truck,
+  User,
+  Wallet,
+  X,
+  XCircle,
+  type LucideIcon,
+} from 'lucide-react';
+
+const ICON_MAP = {
+  home: Home,
+  sale: ReceiptText,
+  stock: Package,
+  ledger: BookOpen,
+  reports: BarChart3,
+  back: ChevronLeft,
+  settings: Settings,
+  search: Search,
+  add: Plus,
+  edit: Pencil,
+  delete: Trash2,
+  share: Share2,
+  pdf: FileText,
+  download: Download,
+  calendar: CalendarDays,
+  filter: SlidersHorizontal,
+  phone: Phone,
+  location: MapPin,
+  notes: StickyNote,
+  close: X,
+  sales: TrendingUp,
+  purchase: ShoppingBag,
+  expense: Wallet,
+  receivable: ArrowDownLeft,
+  payable: ArrowUpRight,
+  boxes: Boxes,
+  low_stock: AlertTriangle,
+  profit: PiggyBank,
+  customer: User,
+  supplier: Truck,
+  payment: Banknote,
+  item: Egg,
+  cash: Banknote,
+  bank: Landmark,
+  wallet: Smartphone,
+  info: Info,
+  success: CheckCircle2,
+  error: XCircle,
+  warning: AlertTriangle,
+  eye: Eye,
+  eye_off: EyeOff,
+  lock: Lock,
+} satisfies Record<string, LucideIcon>;
+
+export type IconName = keyof typeof ICON_MAP;
+
+interface IconProps {
+  name: IconName;
+  size?: number;
+  strokeWidth?: number;
+  className?: string;
+}
+
+export function Icon({ name, size = 20, strokeWidth = 2, className = '' }: IconProps) {
+  const Component = ICON_MAP[name];
+  return <Component size={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" />;
+}

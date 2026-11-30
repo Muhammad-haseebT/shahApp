@@ -1,0 +1,205 @@
+import type {
+  ComputedPartyStatus,
+  CurrentUser,
+  CustomerRecord,
+  CustomerWithBalance,
+  EggUnit,
+  ExpenseCategory,
+  ExpenseRecord,
+  PaymentMethod,
+  PaymentRecord,
+  ProductRecord,
+  ProductWithStock,
+  PurchaseItemRecord,
+  PurchaseRecord,
+  SaleItemRecord,
+  SaleRecord,
+  SaleWithComputedStatus,
+  StockMovementRecord,
+  StockMovementType,
+  SupplierRecord,
+  SupplierWithBalance,
+} from '../types/models';
+
+export interface CreateProductInput {
+  name: string;
+  unit: EggUnit;
+  quantity: number;
+  entry_type: 'stock_in' | 'stock_out' | 'correction';
+  note?: string;
+  default_sale_rate?: number;
+  default_purchase_rate?: number;
+  reorder_level?: number;
+}
+
+export interface AddStockMovementInput {
+  product_id: string;
+  type: StockMovementType;
+  quantity: number; // signed delta (+ for in, - for out, +/- for adjust)
+  reason: 'opening' | 'purchase' | 'sale' | 'correction' | 'damage' | 'reversal';
+  party_name: string;
+  movement_date: string;
+  note?: string;
+}
+
+export interface IProductRepo {
+  getAllWithStock(): Promise<ProductWithStock[]>;
+  getByIdWithStock(id: string): Promise<ProductWithStock | null>;
+  getMovementsByProduct(productId: string): Promise<StockMovementRecord[]>;
+  createItemOrStockEntry(input: CreateProductInput, user: CurrentUser): Promise<ProductRecord>;
+  addStockMovement(input: AddStockMovementInput, user: CurrentUser): Promise<StockMovementRecord>;
+  softDelete(id: string, user: CurrentUser): Promise<void>;
+}
+
+export interface CustomerInput {
+  name: string;
+  phone: string;
+  address: string;
+  opening_balance: number;
+  notes?: string;
+}
+
+export interface CustomerProfileData {
+  customer: CustomerWithBalance;
+  recent_bills: SaleWithComputedStatus[];
+  payments: PaymentRecord[];
+}
+
+export interface ICustomerRepo {
+  getAllWithBalances(): Promise<CustomerWithBalance[]>;
+  getByIdWithProfile(id: string): Promise<CustomerProfileData | null>;
+  create(input: CustomerInput, user: CurrentUser): Promise<CustomerRecord>;
+  update(id: string, input: CustomerInput, user: CurrentUser): Promise<CustomerRecord>;
+  softDelete(id: string, user: CurrentUser): Promise<void>;
+}
+
+export interface SupplierInput {
+  name: string;
+  phone: string;
+  address: string;
+  opening_balance: number;
+  notes?: string;
+}
+
+export interface SupplierProfileData {
+  supplier: SupplierWithBalance;
+  recent_bills: PurchaseRecord[];
+  payments: PaymentRecord[];
+}
+
+export interface ISupplierRepo {
+  getAllWithBalances(): Promise<SupplierWithBalance[]>;
+  getByIdWithProfile(id: string): Promise<SupplierProfileData | null>;
+  create(input: SupplierInput, user: CurrentUser): Promise<SupplierRecord>;
+  update(id: string, input: SupplierInput, user: CurrentUser): Promise<SupplierRecord>;
+  softDelete(id: string, user: CurrentUser): Promise<void>;
+}
+
+export interface BillLineInput {
+  product_id: string;
+  quantity: number;
+  rate: number;
+}
+
+export interface CreateSaleInput {
+  customer_id: string;
+  bill_date?: string;
+  due_date?: string;
+  paid_amount: number;
+  notes?: string;
+  items: BillLineInput[];
+}
+
+export interface SaleDetailData {
+  sale: SaleWithComputedStatus;
+  items: SaleItemRecord[];
+}
+
+export interface ISaleRepo {
+  getAll(): Promise<SaleWithComputedStatus[]>;
+  getByIdWithItems(id: string): Promise<SaleDetailData | null>;
+  createSale(input: CreateSaleInput, user: CurrentUser): Promise<SaleRecord>;
+  updateSale(id: string, input: CreateSaleInput, user: CurrentUser): Promise<SaleRecord>;
+  softDelete(id: string, user: CurrentUser): Promise<void>;
+}
+
+export interface CreatePurchaseInput {
+  supplier_id: string;
+  bill_date?: string;
+  paid_amount: number;
+  notes?: string;
+  items: BillLineInput[];
+}
+
+export interface PurchaseDetailData {
+  purchase: PurchaseRecord;
+  items: PurchaseItemRecord[];
+}
+
+export interface IPurchaseRepo {
+  getAll(): Promise<PurchaseRecord[]>;
+  getByIdWithItems(id: string): Promise<PurchaseDetailData | null>;
+  createPurchase(input: CreatePurchaseInput, user: CurrentUser): Promise<PurchaseRecord>;
+  updatePurchase(id: string, input: CreatePurchaseInput, user: CurrentUser): Promise<PurchaseRecord>;
+  softDelete(id: string, user: CurrentUser): Promise<void>;
+}
+
+export interface RecordPaymentInput {
+  party_id: string;
+  amount: number;
+  payment_date: string;
+  method: PaymentMethod;
+  note?: string;
+}
+
+export interface IPaymentRepo {
+  recordCustomerPayment(input: RecordPaymentInput, user: CurrentUser): Promise<PaymentRecord>;
+  recordSupplierPayment(input: RecordPaymentInput, user: CurrentUser): Promise<PaymentRecord>;
+  softDelete(id: string, user: CurrentUser): Promise<void>;
+}
+
+export interface ExpenseInput {
+  category: ExpenseCategory;
+  amount: number;
+  expense_date: string;
+  note?: string;
+}
+
+export interface IExpenseRepo {
+  getAll(): Promise<ExpenseRecord[]>;
+  getById(id: string): Promise<ExpenseRecord | null>;
+  create(input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord>;
+  update(id: string, input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord>;
+  softDelete(id: string, user: CurrentUser): Promise<void>;
+}
+
+export interface DashboardTransactionItem {
+  id: string;
+  type: 'sale' | 'purchase' | 'expense';
+  title: string;
+  datetime: string;
+  amount: number;
+  status?: ComputedPartyStatus;
+  route: string;
+}
+
+export interface DashboardSummary {
+  today_sale_amount: number;
+  today_purchase_amount: number;
+  today_expense_amount: number;
+  total_receivable: number;
+  total_payable: number;
+  payable_ratio: number;
+  recent_transactions: DashboardTransactionItem[];
+}
+
+export interface IDashboardRepo {
+  getSummary(): Promise<DashboardSummary>;
+}
+
+export interface ISettingsRepo {
+  initializeWorkspace(): Promise<void>;
+  exportJSON(): Promise<string>;
+  importJSON(rawJson: string): Promise<void>;
+  resetDemoData(): Promise<void>;
+}
