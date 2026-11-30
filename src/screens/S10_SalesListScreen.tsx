@@ -1,35 +1,43 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { C01_MobileShell } from '../components/C01_MobileShell';
-import { C02_BottomNav } from '../components/C02_BottomNav';
-import { C03_Header } from '../components/C03_Header';
-import { C04_SearchInput } from '../components/C04_SearchInput';
-import { C05_FilterChip } from '../components/C05_FilterChip';
-import { C06_SectionHeader } from '../components/C06_SectionHeader';
-import { C09_RecordCard } from '../components/C09_RecordCard';
-import { C12_FabButton } from '../components/C12_FabButton';
-import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
-import { C16_EmptyState } from '../components/C16_EmptyState';
-import { C17_SkeletonList } from '../components/C17_SkeletonList';
-import { useAsyncData } from '../hooks/useAsyncData';
-import { addDaysISODate, formatDisplayDate, formatPKR, getTodayISODate } from '../lib/formatters';
-import { saleRepo } from '../repositories';
-import type { ComputedSaleStatus } from '../types/models';
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { C01_MobileShell } from "../components/C01_MobileShell";
+import { C02_BottomNav } from "../components/C02_BottomNav";
+import { C03_Header } from "../components/C03_Header";
+import { C04_SearchInput } from "../components/C04_SearchInput";
+import { C05_FilterChip } from "../components/C05_FilterChip";
+import { C06_SectionHeader } from "../components/C06_SectionHeader";
+import { C09_RecordCard } from "../components/C09_RecordCard";
+import { C12_FabButton } from "../components/C12_FabButton";
+import {
+  C13_PickerModal,
+  type PickerOption,
+} from "../components/C13_PickerModal";
+import { C16_EmptyState } from "../components/C16_EmptyState";
+import { C17_SkeletonList } from "../components/C17_SkeletonList";
+import { useAsyncData } from "../hooks/useAsyncData";
+import {
+  addDaysISODate,
+  formatDisplayDate,
+  formatPKR,
+  getTodayISODate,
+} from "../lib/formatters";
+import { saleRepo } from "../repositories";
+import type { ComputedSaleStatus } from "../types/models";
 
-type PeriodFilter = 'this_week' | 'this_month' | 'all';
-type StatusFilter = 'all' | ComputedSaleStatus;
+type PeriodFilter = "this_week" | "this_month" | "all";
+type StatusFilter = "all" | ComputedSaleStatus;
 
 const PERIOD_OPTIONS: PickerOption[] = [
-  { value: 'this_week', label: 'This week' },
-  { value: 'this_month', label: 'This month' },
-  { value: 'all', label: 'All time' },
+  { value: "this_week", label: "This week" },
+  { value: "this_month", label: "This month" },
+  { value: "all", label: "All time" },
 ];
 
 export function S10_SalesListScreen() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
-  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('this_month');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [query, setQuery] = useState("");
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("this_month");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
   const { data: sales, loading } = useAsyncData(() => saleRepo.getAll(), []);
 
@@ -41,9 +49,11 @@ export function S10_SalesListScreen() {
     const q = query.trim().toLowerCase();
 
     return sales.filter((s) => {
-      if (periodFilter === 'this_week' && s.bill_date < weekStart) return false;
-      if (periodFilter === 'this_month' && !s.bill_date.startsWith(monthPrefix)) return false;
-      if (statusFilter !== 'all' && s.computed_status !== statusFilter) return false;
+      if (periodFilter === "this_week" && s.bill_date < weekStart) return false;
+      if (periodFilter === "this_month" && !s.bill_date.startsWith(monthPrefix))
+        return false;
+      if (statusFilter !== "all" && s.computed_status !== statusFilter)
+        return false;
       if (!q) return true;
       return (
         s.customer_name.toLowerCase().includes(q) ||
@@ -54,17 +64,18 @@ export function S10_SalesListScreen() {
 
   const totalAmount = useMemo(
     () => filtered.reduce((sum, s) => sum + s.total_amount, 0),
-    [filtered]
+    [filtered],
   );
 
-  const periodLabel = PERIOD_OPTIONS.find((o) => o.value === periodFilter)?.label ?? 'This month';
+  const periodLabel =
+    PERIOD_OPTIONS.find((o) => o.value === periodFilter)?.label ?? "This month";
 
   return (
     <C01_MobileShell>
       <C03_Header
         title="Sales"
         variant="list"
-        onRightClick={() => navigate('/settings')}
+        onRightClick={() => navigate("/settings")}
         rightAriaLabel="Settings"
       />
 
@@ -75,20 +86,26 @@ export function S10_SalesListScreen() {
           <C05_FilterChip
             label={periodLabel}
             icon="calendar"
-            active={periodFilter !== 'all'}
+            active={periodFilter !== "all"}
             onClick={() => setPeriodPickerOpen(true)}
           />
-          {(['all', 'paid', 'partial', 'unpaid', 'overdue'] as StatusFilter[]).map((st) => (
+          {(
+            ["all", "paid", "partial", "unpaid", "overdue"] as StatusFilter[]
+          ).map((st) => (
             <C05_FilterChip
               key={st}
-              label={st === 'all' ? 'All status' : st.charAt(0).toUpperCase() + st.slice(1)}
+              label={
+                st === "all"
+                  ? "All status"
+                  : st.charAt(0).toUpperCase() + st.slice(1)
+              }
               active={statusFilter === st}
               dotColor={
-                st === 'overdue' || st === 'unpaid'
-                  ? 'danger'
-                  : st === 'partial'
-                    ? 'warning'
-                    : 'primary'
+                st === "overdue" || st === "unpaid"
+                  ? "danger"
+                  : st === "partial"
+                    ? "warning"
+                    : "primary"
               }
               onClick={() => setStatusFilter(st)}
             />
@@ -98,7 +115,7 @@ export function S10_SalesListScreen() {
         <C06_SectionHeader title="Records" />
 
         <p className="text-[12px] text-muted -mt-1">
-          {filtered.length} {filtered.length === 1 ? 'sale' : 'sales'}{' '}
+          {filtered.length} {filtered.length === 1 ? "sale" : "sales"}{" "}
           {periodLabel.toLowerCase()} - {formatPKR(totalAmount)}
         </p>
 
@@ -109,7 +126,7 @@ export function S10_SalesListScreen() {
             title="No sales found"
             description="Record your first egg sale bill to track stock and customer credit."
             actionLabel="New Sale"
-            onAction={() => navigate('/sales/new')}
+            onAction={() => navigate("/sales/new")}
           />
         ) : (
           <div className="flex flex-col gap-3">
@@ -122,11 +139,12 @@ export function S10_SalesListScreen() {
                 status={sale.computed_status}
                 icon="sale"
                 tint={
-                  sale.computed_status === 'overdue' || sale.computed_status === 'unpaid'
-                    ? 'danger'
-                    : sale.computed_status === 'partial'
-                      ? 'warning'
-                      : 'success'
+                  sale.computed_status === "overdue" ||
+                  sale.computed_status === "unpaid"
+                    ? "danger"
+                    : sale.computed_status === "partial"
+                      ? "warning"
+                      : "success"
                 }
                 onClick={() => navigate(`/sales/${sale.id}`)}
               />
@@ -135,7 +153,10 @@ export function S10_SalesListScreen() {
         )}
       </div>
 
-      <C12_FabButton onClick={() => navigate('/sales/new')} ariaLabel="Create new sale" />
+      <C12_FabButton
+        onClick={() => navigate("/sales/new")}
+        ariaLabel="Create new sale"
+      />
       <C02_BottomNav active="sale" />
 
       <C13_PickerModal
