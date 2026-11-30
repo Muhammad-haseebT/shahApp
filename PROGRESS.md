@@ -62,10 +62,22 @@
 | S29 | Expenses List | `/expenses` | ✅ Done |
 | S30 | Add Expense | `/expenses/new` | ✅ Done |
 | S31 | Expense Detail | `/expenses/:id` | ✅ Done |
-| S32 | Ledger – Customers (unified `[Customers \| Suppliers \| Sales \| Profit]` tabs) | `/ledger` | ✅ Done (Sales/Profit provisional) |
+| S32 | Ledger – Customers (unified `[Customers \| Suppliers \| Sales \| Profit]` tabs) | `/ledger` | ✅ Done |
 | S33 | Ledger – Suppliers (renders unified Ledger on `suppliers` tab) | `/ledger/suppliers` | ✅ Done |
-| –   | Settings | `/settings` | ✅ Done |
-| S34–S40 | Deferred (S34/S35 provisional panels in S32) | — | ⏳ Awaiting updated spec |
+| S34 | Ledger – Sales panel | `/ledger?tab=sales` | ✅ Done |
+| S35 | Ledger – Net Profit panel | `/ledger?tab=profit` | ✅ Done |
+| S36 | Reports | `/reports` | ✅ Done |
+| S37 | Report Ready | `/reports/ready` | ✅ Done |
+| S38 | Month-End Summary | `/reports/month-end` | ✅ Done |
+| S39 | Global Search | `/search` | ✅ Done |
+| S40 | Search No Results | `/search` (empty state) | ✅ Done |
+| S41 | Settings (profile, account, business, data & backup, logout) | `/settings` | ✅ Done |
+| S42 | Change Password | `/settings/change-password` | ✅ Done |
+| S43 | Delete Customer/Supplier Modal | Modal in S21/S26 | ✅ Done |
+| S44 | Delete Expense Modal | Modal in S31 | ✅ Done |
+| S45 | Logout Confirmation Modal | Modal in S41 | ✅ Done |
+| S46–S49 | Success Modals (Sale, Purchase, Payment, Changes Saved) | Modals in S11/S14/S23/S28/S21/S26/S42 | ✅ Done |
+| S50–S52 | Spec not finished | — | ⏳ TODO |
 
 ---
 

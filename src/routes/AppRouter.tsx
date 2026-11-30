@@ -48,8 +48,20 @@ import { S31_ExpenseDetailScreen } from "../screens/S31_ExpenseDetailScreen";
 import { S32_LedgerCustomersScreen } from "../screens/S32_LedgerCustomersScreen";
 import { S33_LedgerSuppliersScreen } from "../screens/S33_LedgerSuppliersScreen";
 
-// Settings
-import { SettingsScreen } from "../screens/SettingsScreen";
+// Reports (S36-S38)
+import { S36_ReportsScreen } from "../screens/S36_ReportsScreen";
+import { S37_ReportReadyScreen } from "../screens/S37_ReportReadyScreen";
+import { S38_MonthEndSummaryScreen } from "../screens/S38_MonthEndSummaryScreen";
+
+// Search (S39)
+import { S39_SearchScreen } from "../screens/S39_SearchScreen";
+
+// Settings (S41-S42)
+import { S41_SettingsScreen } from "../screens/S41_SettingsScreen";
+import { S42_ChangePasswordScreen } from "../screens/S42_ChangePasswordScreen";
+
+// Legacy Settings (kept for backward compat — alias to S41)
+// SettingsScreen is no longer mounted but kept as a file reference
 
 export function AppRouter() {
   return (
@@ -129,8 +141,17 @@ export function AppRouter() {
           element={<S33_LedgerSuppliersScreen />}
         />
 
-        {/* Settings */}
-        <Route path="/settings" element={<SettingsScreen />} />
+        {/* Reports */}
+        <Route path="/reports" element={<S36_ReportsScreen />} />
+        <Route path="/reports/ready" element={<S37_ReportReadyScreen />} />
+        <Route path="/reports/month-end" element={<S38_MonthEndSummaryScreen />} />
+
+        {/* Search */}
+        <Route path="/search" element={<S39_SearchScreen />} />
+
+        {/* Settings — S41 replaces old SettingsScreen; /settings still works */}
+        <Route path="/settings" element={<S41_SettingsScreen />} />
+        <Route path="/settings/change-password" element={<S42_ChangePasswordScreen />} />
 
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/splash" replace />} />

@@ -14,6 +14,7 @@ import { formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { productRepo, purchaseRepo, supplierRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import { EGG_PRODUCT_ID, getEggsPerTray, type EggBillUnit } from '../lib/eggUnits';
+import { SuccessModal } from './SuccessModal';
 
 interface PurchaseLineDraft {
   productId: string;
@@ -40,6 +41,8 @@ export function S14_NewPurchaseScreen() {
   const [paidAmount, setPaidAmount] = useState('0');
   const [billDate, setBillDate] = useState(getTodayISODate());
   const [saving, setSaving] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [successBillNo, setSuccessBillNo] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pickerState, setPickerState] = useState<
     { type: 'supplier' } | { type: 'product'; lineIndex: number } | null
@@ -165,8 +168,8 @@ export function S14_NewPurchaseScreen() {
         navigate(`/purchases/${id}`, { replace: true });
       } else {
         const created = await purchaseRepo.createPurchase(payload, user);
-        showToast(`Purchase ${created.bill_no} saved.`);
-        navigate(`/purchases/${created.id}`, { replace: true });
+        setSuccessBillNo(created.bill_no);
+        setShowSuccess(true);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save purchase.');
@@ -294,6 +297,13 @@ export function S14_NewPurchaseScreen() {
           });
         }}
         onClose={() => setPickerState(null)}
+      />
+      <SuccessModal
+        open={showSuccess}
+        title="Purchase saved"
+        body={`Purchase ${successBillNo} was recorded and stock was updated automatically.`}
+        buttonLabel="Back to purchases"
+        onAction={() => navigate('/purchases', { replace: true })}
       />
     </C01_MobileShell>
   );

@@ -21,17 +21,20 @@ Items marked `[UNCLEAR]` or `[NOT AVAILABLE]` in `egg-business-ui-spec.txt`, alo
 7. **Egg Business Units vs Spec Demo Data:** Spec demo data shows Rice/Cooking Oil (`kg`/`L`), whereas business context is egg trading.  
    - *Phase 1 behavior:* Seeded realistic egg products (`tray`, `dozen`, `crate`) while keeping `kg`/`L`/`pcs` in the unit enum.
    - *Phase 1 (Egg-Only Mode):* Replaced with single locked "Egg" product. Stock stored in pieces. Display via `formatStock`. Units on bill form are Tray (pack_size eggs) | Piece. `eggs_per_tray` stored in localStorage (default 30) — changing it only affects new bills, not old ones.
-8. **PROVISIONAL — Ledger `Sales` and `Profit` Panels (`S32` segments, `S34`/`S35` spec pending):**  
-   - *Phase 1 behavior:* `S32_LedgerCustomersScreen` switches `[Customers | Suppliers | Sales | Profit]` in place on `/ledger` (`?tab=...`). The `Sales` panel (Total Sales, Total Received, Outstanding, sales list) and `Profit` panel (Total Sales − Purchases − Expenses breakdown) are **PROVISIONAL** implementations using existing `C08`/`C09`/`C14` components until the `S34`/`S35` spec is provided. No separate routes were created.
+8. **S38 Month-End Summary — Breakdown number formatting:** Spec design shows `PKR 286400` without comma grouping; app uses standard `formatPKR` (comma-grouped, e.g., `PKR 286,400`) for consistency across screens.
+9. **S49 Changes Saved — "Done" button target:** Spec marks destination as `[UNCLEAR]`.  
+   - *Phase 3 behavior:* Returns to customer profile (`/customers/:id`) from S21, supplier profile (`/suppliers/:id`) from S26, and `/settings` from S42.
+10. **S36 Reports — Header-right circular button:** Spec marks `[UNCLEAR]`. Left as non-functional.
+11. **S39 Search — "Clear" link behavior:** Clears search query and restores default populated results.
+12. **S42 Change Password — Current password check:** Spec notes `"current must match login"`; mock/local only in Phase 3 (no backend auth).
 
 ---
 
-## Missing Features (Out of Scope / Not Yet Implemented, excluding S34–S40)
+## Missing Features (Out of Scope / Not Yet Implemented)
 
-1. **PDF Generation (`S12`, `S15`, `S22`, `S27`):** "PDF" / "Bill as PDF" buttons currently show a toast placeholder (`PDF generation will be available in a future update`). No PDF library is installed in Phase 1.
-2. **OS Share Sheet (`S12`, `S15`):** "Share" buttons currently show a toast placeholder (`Share will be available in a future update`).
-3. **Dedicated Confirmation / Success Screens (`S43`–`S49`):** Spec references `S43` (Delete Customer Confirmation), `S44` (Delete Expense Confirmation), `S46`–`S49` (Success screens). Phase 1 uses browser `confirm()` dialogs for deletes and toast notifications + direct navigation after saves.
-4. **Search Screen (`S39`–`S40`) & Full Settings/Change Password (`S41`–`S42`):** Only minimal `/settings` (Export/Import JSON, Reset demo data, Log out) is implemented in Phase 1.
-5. **Dashboard Date-Range Picker (`S09`):** Tapping the top-left date pill (`TUE - 24 NOV`) is read-only (`[NOT AVAILABLE]` in spec).
-6. **Payment Overpayment / Credit Limit Enforcement (`S23`, `S28`):** Payments are not hard-blocked if they exceed current balance (or customer credit limit), pending business-rule confirmation.
-7. **Backend Sync (`src/sync/`):** `sync_queue` outbox records all mutations locally; actual Supabase push/pull sync is deferred to Phase 2.
+1. **PDF Generation (`S12`, `S15`, `S22`, `S27`, `S36`, `S37`):** "PDF" / "Download PDF" / "Share" buttons show `S37_ReportReadyScreen` ("No file is created in this prototype") or a toast placeholder. No PDF library is installed.
+2. **OS Share Sheet (`S12`, `S15`, `S36`):** Share actions are stubbed / route to S37.
+3. **Dashboard Date-Range Picker (`S09`):** Tapping the top-left date pill (`TUE - 24 NOV`) is read-only (`[NOT AVAILABLE]` in spec).
+4. **Payment Overpayment / Credit Limit Enforcement (`S23`, `S28`):** Payments are not hard-blocked if they exceed current balance (or customer credit limit), pending business-rule confirmation.
+5. **Backend Sync (`src/sync/`):** `sync_queue` outbox records all mutations locally; actual Supabase push/pull sync is deferred.
+6. **S50–S52:** Spec not finished (`BATCH COVERAGE: S01..S49 = 49/52`). Deferred until spec is completed.

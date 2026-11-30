@@ -9,14 +9,15 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import { toIntegerPKR } from '../lib/formatters';
 import { validatePakistanPhone } from '../lib/validators';
 import { supplierRepo } from '../repositories';
-import { useUIStore } from '../store/uiStore';
+import { S43_DeleteCustomerModal } from './S43_DeleteCustomerModal';
+import { SuccessModal } from './SuccessModal';
 
 export function S26_EditSupplierScreen() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const user = useCurrentUser();
-  const showToast = useUIStore((s) => s.showToast);
   const { data: profile } = useAsyncData(() => supplierRepo.getByIdWithProfile(id!), [id]);
+
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -24,12 +25,17 @@ export function S26_EditSupplierScreen() {
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
 
   useEffect(() => {
     if (profile?.supplier) {
       const s = profile.supplier;
-      setName(s.name); setPhone(s.phone); setAddress(s.address);
-      setOpeningBalance(String(s.opening_balance)); setNotes(s.notes);
+      setName(s.name);
+      setPhone(s.phone);
+      setAddress(s.address);
+      setOpeningBalance(String(s.opening_balance));
+      setNotes(s.notes);
     }
   }, [profile]);
 
@@ -44,19 +50,18 @@ export function S26_EditSupplierScreen() {
     setSaving(true);
     try {
       await supplierRepo.update(id!, { name, phone, address, opening_balance: toIntegerPKR(openingBalance), notes }, user);
-      showToast('Supplier updated.');
-      navigate(`/suppliers/${id}`, { replace: true });
+      setShowSuccess(true);
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Failed to update.' });
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async () => {
-    if (!confirm(`Delete ${name}?`)) return;
     setSaving(true);
     try {
       await supplierRepo.softDelete(id!, user);
-      showToast('Supplier deleted.');
       navigate('/suppliers', { replace: true });
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Failed to delete.' });
@@ -75,10 +80,27 @@ export function S26_EditSupplierScreen() {
         <C10_FormField label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
         {errors.form && <p className="text-[12px] text-danger">{errors.form}</p>}
         <div className="mt-auto grid grid-cols-5 gap-3 pt-2">
-          <C11_Button type="button" variant="danger" fullWidth className="col-span-2 !text-[13px]" disabled={saving} onClick={handleDelete}>Delete record</C11_Button>
-          <C11_Button type="submit" fullWidth className="col-span-3" disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</C11_Button>
+          <C11_Button type="button" variant="danger" fullWidth className="col-span-2 !text-[13px]" disabled={saving} onClick={() => setShowDeleteModal(true)}>
+            Delete record
+          </C11_Button>
+          <C11_Button type="submit" fullWidth className="col-span-3" disabled={saving}>
+            {saving ? 'Saving...' : 'Save changes'}
+          </C11_Button>
         </div>
       </form>
+      <S43_DeleteCustomerModal
+        open={showDeleteModal}
+        entityName={name}
+        onConfirm={handleDelete}
+        onClose={() => setShowDeleteModal(false)}
+      />
+      <SuccessModal
+        open={showSuccess}
+        title="Changes saved"
+        body="Your record was updated successfully."
+        buttonLabel="Done"
+        onAction={() => navigate(`/suppliers/${id}`, { replace: true })}
+      />
     </C01_MobileShell>
   );
 }

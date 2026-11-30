@@ -13,6 +13,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import { addDaysISODate, formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { customerRepo, productRepo, saleRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
+import { SuccessModal } from './SuccessModal';
 import {
   EGG_PRODUCT_ID,
   getEggsPerTray,
@@ -45,6 +46,8 @@ export function S11_NewSaleScreen() {
   const [paidAmount, setPaidAmount] = useState('0');
   const [dueDate, setDueDate] = useState(addDaysISODate(getTodayISODate(), 7));
   const [saving, setSaving] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [successBillNo, setSuccessBillNo] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [pickerState, setPickerState] = useState<
@@ -198,8 +201,8 @@ export function S11_NewSaleScreen() {
         navigate(`/sales/${id}`, { replace: true });
       } else {
         const created = await saleRepo.createSale(payload, user);
-        showToast(`Sale ${created.bill_no} saved.`);
-        navigate(`/sales/${created.id}`, { replace: true });
+        setSuccessBillNo(created.bill_no);
+        setShowSuccess(true);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save sale.');
@@ -395,6 +398,14 @@ export function S11_NewSaleScreen() {
         }}
         onClose={() => setPickerState(null)}
       />
+      <SuccessModal
+        open={showSuccess}
+        title="Sale saved"
+        body={`Sale ${successBillNo} was recorded and stock was updated automatically.`}
+        buttonLabel="Back to sales"
+        onAction={() => navigate('/sales', { replace: true })}
+      />
     </C01_MobileShell>
   );
 }
+

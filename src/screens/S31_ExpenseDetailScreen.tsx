@@ -13,6 +13,7 @@ import { toIntegerPKR } from '../lib/formatters';
 import { expenseRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import type { ExpenseCategory } from '../types/models';
+import { S44_DeleteExpenseModal } from './S44_DeleteExpenseModal';
 
 const CATEGORY_OPTIONS: PickerOption[] = EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c }));
 
@@ -29,6 +30,7 @@ export function S31_ExpenseDetailScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   useEffect(() => {
     if (expense) {
@@ -54,7 +56,6 @@ export function S31_ExpenseDetailScreen() {
   };
 
   const handleDelete = async () => {
-    if (!confirm('Delete this expense?')) return;
     setSaving(true);
     try {
       await expenseRepo.softDelete(id!, user);
@@ -83,11 +84,17 @@ export function S31_ExpenseDetailScreen() {
         <C10_FormField label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
         {errors.form && <p className="text-[12px] text-danger">{errors.form}</p>}
         <div className="mt-auto grid grid-cols-5 gap-3 pt-2">
-          <C11_Button type="button" variant="danger" fullWidth className="col-span-2 !text-[13px]" disabled={saving} onClick={handleDelete}>Delete record</C11_Button>
+          <C11_Button type="button" variant="danger" fullWidth className="col-span-2 !text-[13px]" disabled={saving} onClick={() => setShowDeleteModal(true)}>Delete record</C11_Button>
           <C11_Button type="submit" fullWidth className="col-span-3" disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</C11_Button>
         </div>
       </form>
       <C13_PickerModal open={pickerOpen} title="Expense Category" options={CATEGORY_OPTIONS} selectedValue={category} onSelect={(o) => setCategory(o.value as ExpenseCategory)} onClose={() => setPickerOpen(false)} />
+      <S44_DeleteExpenseModal
+        open={showDeleteModal}
+        expenseCategory={category}
+        onConfirm={handleDelete}
+        onClose={() => setShowDeleteModal(false)}
+      />
     </C01_MobileShell>
   );
 }

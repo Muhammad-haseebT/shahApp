@@ -105,7 +105,7 @@ export function S32_LedgerCustomersScreen({
   }, [suppliers, supplierFilter]);
   const totalPayable = suppliers?.reduce((sum, s) => sum + s.balance_payable, 0) ?? 0;
 
-  // Sales panel data (PROVISIONAL)
+  // Sales panel data (S34)
   const periodSales = useMemo(
     () => (sales ?? []).filter((s) => matchesPeriod(s.bill_date, periodFilter)),
     [sales, periodFilter]
@@ -114,7 +114,7 @@ export function S32_LedgerCustomersScreen({
   const totalReceivedAmt = periodSales.reduce((sum, s) => sum + s.paid_amount, 0);
   const totalOutstandingAmt = periodSales.reduce((sum, s) => sum + s.balance_amount, 0);
 
-  // Profit panel data (PROVISIONAL)
+  // Profit panel data (S35)
   const periodPurchases = useMemo(
     () => (purchases ?? []).filter((p) => matchesPeriod(p.bill_date, periodFilter)),
     [purchases, periodFilter]
@@ -297,7 +297,7 @@ export function S32_LedgerCustomersScreen({
           </>
         )}
 
-        {/* SALES PANEL (PROVISIONAL — S34 spec pending) */}
+        {/* SALES PANEL (S34) */}
         {activeSegment === 'sales' && (
           <>
             <div className="flex items-center justify-between gap-2">
@@ -371,7 +371,7 @@ export function S32_LedgerCustomersScreen({
           </>
         )}
 
-        {/* PROFIT PANEL (PROVISIONAL — S35 spec pending) */}
+        {/* PROFIT PANEL (S35) */}
         {activeSegment === 'profit' && (
           <>
             <div className="flex items-center justify-between gap-2">

@@ -10,6 +10,8 @@ import { toIntegerPKR } from '../lib/formatters';
 import { validatePakistanPhone } from '../lib/validators';
 import { customerRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
+import { S43_DeleteCustomerModal } from './S43_DeleteCustomerModal';
+import { SuccessModal } from './SuccessModal';
 
 export function S21_EditCustomerScreen() {
   const { id } = useParams<{ id: string }>();
@@ -26,6 +28,8 @@ export function S21_EditCustomerScreen() {
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
 
   useEffect(() => {
     if (profile?.customer) {
@@ -50,7 +54,7 @@ export function S21_EditCustomerScreen() {
     try {
       await customerRepo.update(id!, { name, phone, address, opening_balance: toIntegerPKR(openingBalance), notes }, user);
       showToast('Customer updated.');
-      navigate(`/customers/${id}`, { replace: true });
+      setShowSuccess(true);
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Failed to update.' });
     } finally {
@@ -59,11 +63,9 @@ export function S21_EditCustomerScreen() {
   };
 
   const handleDelete = async () => {
-    if (!confirm(`Delete ${name}? This cannot be undone.`)) return;
     setSaving(true);
     try {
       await customerRepo.softDelete(id!, user);
-      showToast('Customer deleted.');
       navigate('/customers', { replace: true });
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Failed to delete.' });
@@ -82,7 +84,7 @@ export function S21_EditCustomerScreen() {
         <C10_FormField label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
         {errors.form && <p className="text-[12px] text-danger">{errors.form}</p>}
         <div className="mt-auto grid grid-cols-5 gap-3 pt-2">
-          <C11_Button type="button" variant="danger" fullWidth className="col-span-2 !text-[13px]" disabled={saving} onClick={handleDelete}>
+          <C11_Button type="button" variant="danger" fullWidth className="col-span-2 !text-[13px]" disabled={saving} onClick={() => setShowDeleteModal(true)}>
             Delete record
           </C11_Button>
           <C11_Button type="submit" fullWidth className="col-span-3" disabled={saving}>
@@ -90,6 +92,19 @@ export function S21_EditCustomerScreen() {
           </C11_Button>
         </div>
       </form>
+      <S43_DeleteCustomerModal
+        open={showDeleteModal}
+        entityName={name}
+        onConfirm={handleDelete}
+        onClose={() => setShowDeleteModal(false)}
+      />
+      <SuccessModal
+        open={showSuccess}
+        title="Changes saved"
+        body="Your record was updated successfully."
+        buttonLabel="Done"
+        onAction={() => navigate(`/customers/${id}`, { replace: true })}
+      />
     </C01_MobileShell>
   );
 }

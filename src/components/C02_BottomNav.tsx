@@ -1,5 +1,4 @@
 import { useNavigate } from 'react-router-dom';
-import { useUIStore } from '../store/uiStore';
 import { Icon, type IconName } from './Icon';
 
 export type NavTab = 'home' | 'sale' | 'stock' | 'ledger' | 'reports';
@@ -13,18 +12,15 @@ const NAV_ITEMS: { key: NavTab; label: string; icon: IconName; route: string | n
   { key: 'sale', label: 'Sale', icon: 'sale', route: '/sales' },
   { key: 'stock', label: 'Stock', icon: 'stock', route: '/stock' },
   { key: 'ledger', label: 'Ledger', icon: 'ledger', route: '/ledger' },
-  { key: 'reports', label: 'Reports', icon: 'reports', route: null },
+  { key: 'reports', label: 'Reports', icon: 'reports', route: '/reports' },
 ];
 
 export function C02_BottomNav({ active }: BottomNavProps) {
   const navigate = useNavigate();
-  const showToast = useUIStore((s) => s.showToast);
 
   const handleNav = (item: (typeof NAV_ITEMS)[number]) => {
     if (item.route) {
       navigate(item.route);
-    } else {
-      showToast('Reports (S36-S40) will be added in the next spec batch.');
     }
   };
 

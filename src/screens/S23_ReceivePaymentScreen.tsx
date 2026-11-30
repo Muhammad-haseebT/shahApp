@@ -13,6 +13,7 @@ import { formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { customerRepo, paymentRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import type { PaymentMethod } from '../types/models';
+import { SuccessModal } from './SuccessModal';
 
 const METHOD_OPTIONS: PickerOption[] = PAYMENT_METHODS.map((m) => ({
   value: m,
@@ -33,6 +34,7 @@ export function S23_ReceivePaymentScreen() {
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const outstanding = profile?.customer.balance_receivable ?? 0;
@@ -51,7 +53,7 @@ export function S23_ReceivePaymentScreen() {
     try {
       await paymentRepo.recordCustomerPayment({ party_id: id!, amount: amtNum, payment_date: date, method, note }, user);
       showToast('Payment recorded.');
-      navigate(`/customers/${id}`, { replace: true });
+      setShowSuccess(true);
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Failed to record payment.' });
     } finally {
@@ -86,6 +88,13 @@ export function S23_ReceivePaymentScreen() {
         </div>
       </form>
       <C13_PickerModal open={pickerOpen} title="Payment Method" options={METHOD_OPTIONS} selectedValue={method} onSelect={(o) => setMethod(o.value as PaymentMethod)} onClose={() => setPickerOpen(false)} />
+      <SuccessModal
+        open={showSuccess}
+        title="Payment recorded"
+        body="The payment was added and the balance was updated."
+        buttonLabel="Back to profile"
+        onAction={() => navigate(`/customers/${id}`, { replace: true })}
+      />
     </C01_MobileShell>
   );
 }
