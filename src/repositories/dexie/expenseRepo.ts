@@ -10,6 +10,15 @@ export class DexieExpenseRepo implements IExpenseRepo {
     return rows.sort((a, b) => b.expense_date.localeCompare(a.expense_date) || b.created_at.localeCompare(a.created_at));
   }
 
+  async getByDateRange(startDate: string, endDate: string): Promise<ExpenseRecord[]> {
+    const rows = await db.expenses
+      .where('expense_date')
+      .between(startDate, endDate, true, true)
+      .filter((e) => e.deleted_at === null)
+      .toArray();
+    return rows.sort((a, b) => b.expense_date.localeCompare(a.expense_date) || b.created_at.localeCompare(a.created_at));
+  }
+
   async getById(id: string): Promise<ExpenseRecord | null> {
     const row = await db.expenses.get(id);
     if (!row || row.deleted_at !== null) return null;

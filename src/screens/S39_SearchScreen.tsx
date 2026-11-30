@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatDisplayDate, formatPKR } from '../lib/formatters';
 import { formatStock, getEggsPerTray } from '../lib/eggUnits';
-import { customerRepo, productRepo, saleRepo } from '../repositories';
+import { customerRepo, estimateRepo, productRepo, saleRepo } from '../repositories';
 
 function useDebounce<T>(value: T, delay = 300): T {
   const [debounced, setDebounced] = useState(value);
@@ -26,6 +26,7 @@ export function S39_SearchScreen() {
 
   const { data: customers } = useAsyncData(() => customerRepo.getAllWithBalances(), []);
   const { data: sales } = useAsyncData(() => saleRepo.getAll(), []);
+  const { data: estimates } = useAsyncData(() => estimateRepo.getAll(), []);
   const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
 
   const q = debouncedQuery.toLowerCase().trim();
@@ -47,13 +48,26 @@ export function S39_SearchScreen() {
     );
   }, [sales, q]);
 
+  const filteredEstimates = useMemo(() => {
+    if (!q) return estimates?.slice(0, 3) ?? [];
+    return (estimates ?? []).filter(
+      (e) =>
+        e.estimate_no.toLowerCase().includes(q) ||
+        e.customer_name.toLowerCase().includes(q) ||
+        e.estimate_date.includes(q)
+    );
+  }, [estimates, q]);
+
   const filteredProducts = useMemo(() => {
     if (!q) return products?.slice(0, 3) ?? [];
     return (products ?? []).filter((p) => p.name.toLowerCase().includes(q));
   }, [products, q]);
 
   const hasResults =
-    filteredCustomers.length > 0 || filteredSales.length > 0 || filteredProducts.length > 0;
+    filteredCustomers.length > 0 ||
+    filteredSales.length > 0 ||
+    filteredEstimates.length > 0 ||
+    filteredProducts.length > 0;
   const showNoResults = q.length > 0 && !hasResults;
 
   const handleClear = useCallback(() => setQuery(''), []);
@@ -165,6 +179,40 @@ export function S39_SearchScreen() {
                     <div className="shrink-0 flex flex-col items-end gap-1">
                       <span className="text-[14px] font-semibold text-ink">{formatPKR(s.total_amount)}</span>
                       <C07_StatusChip status={s.computed_status} />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Estimates section */}
+            {filteredEstimates.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-1 h-4 bg-primary rounded-full" />
+                  <span className="text-[14px] font-semibold text-primary">Estimates</span>
+                </div>
+                {filteredEstimates.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    onClick={() => navigate(`/estimates/${e.id}`)}
+                    className="bg-surface rounded-2xl p-3 flex items-center gap-3 text-left min-h-[62px] w-full"
+                  >
+                    <div className="w-9 h-9 rounded-full bg-warning-bg flex items-center justify-center shrink-0">
+                      <Icon name="sale" size={18} className="text-warning" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[14px] font-semibold text-ink truncate">
+                        {e.estimate_no} — {e.customer_name}
+                      </p>
+                      <p className="text-[12px] text-muted truncate">Estimate — {formatDisplayDate(e.estimate_date)}</p>
+                    </div>
+                    <div className="shrink-0 flex flex-col items-end gap-1">
+                      <span className="text-[14px] font-semibold text-ink">{formatPKR(e.total_amount)}</span>
+                      <span className="text-[11px] font-semibold uppercase text-muted bg-soft px-2 py-0.5 rounded-full">
+                        {e.status}
+                      </span>
                     </div>
                   </button>
                 ))}

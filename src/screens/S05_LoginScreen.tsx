@@ -15,9 +15,9 @@ export function S05_LoginScreen({ initialErrorMode = false }: LoginScreenProps) 
   const setLoggedIn = useUIStore((s) => s.setLoggedIn);
 
   const [phoneOrEmail, setPhoneOrEmail] = useState(
-    initialErrorMode ? 'ahmed@' : '0300-0000000'
+    initialErrorMode ? 'invalid-user' : ''
   );
-  const [password, setPassword] = useState(initialErrorMode ? '1234' : '12345678');
+  const [password, setPassword] = useState(initialErrorMode ? '1234' : '');
   const [errors, setErrors] = useState<{ phoneOrEmail?: string; password?: string }>(
     initialErrorMode
       ? {

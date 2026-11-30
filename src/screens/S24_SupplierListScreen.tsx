@@ -10,24 +10,26 @@ import { C09_RecordCard } from '../components/C09_RecordCard';
 import { C12_FabButton } from '../components/C12_FabButton';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { useDebounce } from '../hooks/useDebounce';
 import { formatPKR } from '../lib/formatters';
 import { supplierRepo } from '../repositories';
 
 export function S24_SupplierListScreen() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 200);
   const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'partial'>('all');
   const { data: suppliers, loading } = useAsyncData(() => supplierRepo.getAllWithBalances(), []);
 
   const filtered = useMemo(() => {
     if (!suppliers) return [];
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return suppliers.filter((s) => {
       if (statusFilter !== 'all' && s.computed_status !== statusFilter) return false;
       if (!q) return true;
-      return s.name.toLowerCase().includes(q) || s.phone.includes(q);
+      return s.name.toLowerCase().includes(q) || s.phone.toLowerCase().includes(q);
     });
-  }, [suppliers, query, statusFilter]);
+  }, [suppliers, debouncedQuery, statusFilter]);
 
   const totalPayable = useMemo(() => filtered.reduce((sum, s) => sum + s.balance_payable, 0), [filtered]);
 

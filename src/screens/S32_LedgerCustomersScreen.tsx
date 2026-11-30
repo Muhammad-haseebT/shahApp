@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C02_BottomNav } from '../components/C02_BottomNav';
 import { C03_Header } from '../components/C03_Header';
+import { C04_SearchInput } from '../components/C04_SearchInput';
 import { C05_FilterChip } from '../components/C05_FilterChip';
 import { C06_SectionHeader } from '../components/C06_SectionHeader';
 import { C08_KpiCard } from '../components/C08_KpiCard';
@@ -11,6 +12,7 @@ import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModa
 import { C14_SummaryCard } from '../components/C14_SummaryCard';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { useDebounce } from '../hooks/useDebounce';
 import { addDaysISODate, formatDisplayDate, formatPKR, getTodayISODate } from '../lib/formatters';
 import { customerRepo, expenseRepo, purchaseRepo, saleRepo, supplierRepo } from '../repositories';
 
@@ -61,6 +63,8 @@ export function S32_LedgerCustomersScreen({
   const [customerFilter, setCustomerFilter] = useState<CustomerFilter>('all_due');
   const [supplierFilter, setSupplierFilter] = useState<SupplierFilter>('all_due');
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('this_month');
+  const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 200);
   const [pickerType, setPickerType] = useState<'customer' | 'supplier' | 'period' | null>(null);
 
   const { data: customers, loading: loadingCustomers } = useAsyncData(
@@ -85,30 +89,39 @@ export function S32_LedgerCustomersScreen({
     setSearchParams({ tab: next }, { replace: true });
   };
 
+  const q = debouncedQuery.trim().toLowerCase();
+
   // Customers panel data
   const filteredCustomers = useMemo(() => {
     return (customers ?? []).filter((c) => {
-      if (customerFilter === 'overdue') return c.computed_status === 'overdue';
-      if (customerFilter === 'all_due') return c.balance_receivable > 0;
+      if (customerFilter === 'overdue' && c.computed_status !== 'overdue') return false;
+      if (customerFilter === 'all_due' && c.balance_receivable <= 0) return false;
+      if (q && !c.name.toLowerCase().includes(q) && !c.phone.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [customers, customerFilter]);
+  }, [customers, customerFilter, q]);
   const totalReceivable = customers?.reduce((sum, c) => sum + c.balance_receivable, 0) ?? 0;
 
   // Suppliers panel data
   const filteredSuppliers = useMemo(() => {
     return (suppliers ?? []).filter((s) => {
-      if (supplierFilter === 'unpaid') return s.computed_status === 'unpaid';
-      if (supplierFilter === 'all_due') return s.balance_payable > 0;
+      if (supplierFilter === 'unpaid' && s.computed_status !== 'unpaid') return false;
+      if (supplierFilter === 'all_due' && s.balance_payable <= 0) return false;
+      if (q && !s.name.toLowerCase().includes(q) && !s.phone.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [suppliers, supplierFilter]);
+  }, [suppliers, supplierFilter, q]);
   const totalPayable = suppliers?.reduce((sum, s) => sum + s.balance_payable, 0) ?? 0;
 
   // Sales panel data (S34)
   const periodSales = useMemo(
-    () => (sales ?? []).filter((s) => matchesPeriod(s.bill_date, periodFilter)),
-    [sales, periodFilter]
+    () =>
+      (sales ?? []).filter((s) => {
+        if (!matchesPeriod(s.bill_date, periodFilter)) return false;
+        if (q && !s.bill_no.toLowerCase().includes(q) && !s.customer_name.toLowerCase().includes(q)) return false;
+        return true;
+      }),
+    [sales, periodFilter, q]
   );
   const totalSalesAmt = periodSales.reduce((sum, s) => sum + s.total_amount, 0);
   const totalReceivedAmt = periodSales.reduce((sum, s) => sum + s.paid_amount, 0);
@@ -164,6 +177,20 @@ export function S32_LedgerCustomersScreen({
             );
           })}
         </div>
+
+        {activeSegment !== 'profit' && (
+          <C04_SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder={
+              activeSegment === 'customers'
+                ? 'Search customers...'
+                : activeSegment === 'suppliers'
+                  ? 'Search suppliers...'
+                  : 'Search sales...'
+            }
+          />
+        )}
 
         {/* CUSTOMERS PANEL */}
         {activeSegment === 'customers' && (

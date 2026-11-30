@@ -194,8 +194,36 @@ export interface ExpenseRecord extends BaseRecord {
   note: string;
 }
 
+export type EstimateStatus = 'open' | 'converted' | 'cancelled';
+
+export interface EstimateRecord extends BaseRecord {
+  estimate_no: string;
+  customer_id: string | null;
+  customer_name: string;
+  customer_phone: string;
+  customer_address: string;
+  estimate_date: string; // YYYY-MM-DD
+  valid_until: string; // YYYY-MM-DD
+  total_amount: number; // integer PKR
+  notes: string;
+  status: EstimateStatus;
+  converted_sale_id: string | null;
+}
+
+export interface EstimateItemRecord extends BaseRecord {
+  estimate_id: string;
+  product_id: string;
+  product_name: string;
+  unit: EggUnit;
+  quantity: number;
+  pack_size?: number;
+  quantity_base?: number;
+  rate: number; // integer PKR
+  line_total: number; // integer PKR
+}
+
 export interface CounterRecord extends BaseRecord {
-  key: 'sale' | 'purchase';
+  key: 'sale' | 'purchase' | 'estimate';
   prefix: string;
   next_seq: number;
 }

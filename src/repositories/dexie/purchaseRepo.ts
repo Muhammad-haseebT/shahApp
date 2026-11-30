@@ -24,6 +24,15 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
     return rows.sort((a, b) => b.bill_date.localeCompare(a.bill_date) || b.created_at.localeCompare(a.created_at));
   }
 
+  async getByDateRange(startDate: string, endDate: string): Promise<PurchaseRecord[]> {
+    const rows = await db.purchases
+      .where('bill_date')
+      .between(startDate, endDate, true, true)
+      .filter((p) => p.deleted_at === null)
+      .toArray();
+    return rows.sort((a, b) => b.bill_date.localeCompare(a.bill_date) || b.created_at.localeCompare(a.created_at));
+  }
+
   async getByIdWithItems(id: string): Promise<PurchaseDetailData | null> {
     const purchase = await db.purchases.get(id);
     if (!purchase || purchase.deleted_at !== null) return null;
@@ -67,8 +76,14 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
           if (!product || product.deleted_at !== null) {
             throw new Error('Product not found');
           }
-          const qty = Math.max(1, Math.round(line.quantity));
-          const rate = Math.max(0, Math.round(line.rate));
+          if (!Number.isInteger(line.quantity) || line.quantity < 1) {
+            throw new Error('Quantity must be a positive integer.');
+          }
+          if (!Number.isInteger(line.rate) || line.rate < 0) {
+            throw new Error('Rate must be a non-negative integer.');
+          }
+          const qty = line.quantity;
+          const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
           const unit = line.unit ?? product.unit;
           const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
@@ -105,7 +120,11 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
           });
         }
 
-        const paidAmount = Math.max(0, Math.min(totalAmount, Math.round(input.paid_amount)));
+        const paidRaw = Math.round(input.paid_amount);
+        if (paidRaw < 0 || paidRaw > totalAmount) {
+          throw new Error(`Paid amount cannot exceed bill total (PKR ${totalAmount})`);
+        }
+        const paidAmount = paidRaw;
         const balanceAmount = totalAmount - paidAmount;
 
         const purchaseRecord: PurchaseRecord = {
@@ -198,8 +217,14 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
           if (!product || product.deleted_at !== null) {
             throw new Error('Product not found');
           }
-          const qty = Math.max(1, Math.round(line.quantity));
-          const rate = Math.max(0, Math.round(line.rate));
+          if (!Number.isInteger(line.quantity) || line.quantity < 1) {
+            throw new Error('Quantity must be a positive integer.');
+          }
+          if (!Number.isInteger(line.rate) || line.rate < 0) {
+            throw new Error('Rate must be a non-negative integer.');
+          }
+          const qty = line.quantity;
+          const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
           const unit = line.unit ?? product.unit;
           const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
@@ -235,7 +260,11 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
           });
         }
 
-        const paidAmount = Math.max(0, Math.min(totalAmount, Math.round(input.paid_amount)));
+        const paidRaw2 = Math.round(input.paid_amount);
+        if (paidRaw2 < 0 || paidRaw2 > totalAmount) {
+          throw new Error(`Paid amount cannot exceed bill total (PKR ${totalAmount})`);
+        }
+        const paidAmount = paidRaw2;
         const balanceAmount = totalAmount - paidAmount;
 
         const patch = {

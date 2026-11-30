@@ -28,6 +28,17 @@ export class DexieSaleRepo implements ISaleRepo {
       .sort((a, b) => b.bill_date.localeCompare(a.bill_date) || b.created_at.localeCompare(a.created_at));
   }
 
+  async getByDateRange(startDate: string, endDate: string): Promise<SaleWithComputedStatus[]> {
+    const rows = await db.sales
+      .where('bill_date')
+      .between(startDate, endDate, true, true)
+      .filter((s) => s.deleted_at === null)
+      .toArray();
+    return rows
+      .map((s) => ({ ...s, computed_status: computeSaleStatus(s) }))
+      .sort((a, b) => b.bill_date.localeCompare(a.bill_date) || b.created_at.localeCompare(a.created_at));
+  }
+
   async getByIdWithItems(id: string): Promise<SaleDetailData | null> {
     const sale = await db.sales.get(id);
     if (!sale || sale.deleted_at !== null) return null;
@@ -44,6 +55,15 @@ export class DexieSaleRepo implements ISaleRepo {
     };
   }
 
+  async getSaleMovementPieces(saleId: string): Promise<number> {
+    const movs = await db.stock_movements
+      .where('reference_id')
+      .equals(saleId)
+      .filter((m) => m.deleted_at === null && m.reference_type === 'sale')
+      .toArray();
+    return movs.reduce((sum, m) => sum + Math.abs(m.quantity), 0);
+  }
+
   async createSale(input: CreateSaleInput, user: CurrentUser): Promise<SaleRecord> {
     assertPermission(user, 'sale:create');
     if (input.items.length === 0) {
@@ -55,7 +75,7 @@ export class DexieSaleRepo implements ISaleRepo {
 
     return db.transaction(
       'rw',
-      [db.sales, db.sale_items, db.stock_movements, db.customers, db.products, db.counters, db.sync_queue],
+      [db.sales, db.sale_items, db.stock_movements, db.customers, db.products, db.counters, db.estimates, db.sync_queue],
       async () => {
         const customer = await db.customers.get(input.customer_id);
         if (!customer || customer.deleted_at !== null) {
@@ -75,8 +95,14 @@ export class DexieSaleRepo implements ISaleRepo {
           if (!product || product.deleted_at !== null) {
             throw new Error('Product not found');
           }
-          const qty = Math.max(1, Math.round(line.quantity));
-          const rate = Math.max(0, Math.round(line.rate));
+          if (!Number.isInteger(line.quantity) || line.quantity < 1) {
+            throw new Error('Quantity must be a positive integer.');
+          }
+          if (!Number.isInteger(line.rate) || line.rate < 0) {
+            throw new Error('Rate must be a non-negative integer.');
+          }
+          const qty = line.quantity;
+          const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
           const unit = line.unit ?? product.unit;
           const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
@@ -115,7 +141,11 @@ export class DexieSaleRepo implements ISaleRepo {
           stockMovements.push(movement);
         }
 
-        const paidAmount = Math.max(0, Math.min(totalAmount, Math.round(input.paid_amount)));
+        const paidRaw = Math.round(input.paid_amount);
+        if (paidRaw < 0 || paidRaw > totalAmount) {
+          throw new Error(`Paid amount cannot exceed bill total (PKR ${totalAmount})`);
+        }
+        const paidAmount = paidRaw;
         const balanceAmount = totalAmount - paidAmount;
 
         const saleRecord: SaleRecord = {
@@ -143,6 +173,25 @@ export class DexieSaleRepo implements ISaleRepo {
         }
         for (const m of stockMovements) {
           await enqueueSync('stock_movements', m.id, 'create', m as unknown as Record<string, unknown>, user);
+        }
+
+        if (input.from_estimate_id) {
+          const est = await db.estimates.get(input.from_estimate_id);
+          if (est && est.deleted_at === null) {
+            const estPatch = {
+              status: 'converted' as const,
+              converted_sale_id: saleRecord.id,
+              ...buildUpdateMeta(),
+            };
+            await db.estimates.update(est.id, estPatch);
+            await enqueueSync(
+              'estimates',
+              est.id,
+              'update',
+              { ...est, ...estPatch } as unknown as Record<string, unknown>,
+              user
+            );
+          }
         }
 
         return saleRecord;
@@ -208,8 +257,14 @@ export class DexieSaleRepo implements ISaleRepo {
           if (!product || product.deleted_at !== null) {
             throw new Error('Product not found');
           }
-          const qty = Math.max(1, Math.round(line.quantity));
-          const rate = Math.max(0, Math.round(line.rate));
+          if (!Number.isInteger(line.quantity) || line.quantity < 1) {
+            throw new Error('Quantity must be a positive integer.');
+          }
+          if (!Number.isInteger(line.rate) || line.rate < 0) {
+            throw new Error('Rate must be a non-negative integer.');
+          }
+          const qty = line.quantity;
+          const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
           const unit = line.unit ?? product.unit;
           const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
@@ -245,7 +300,11 @@ export class DexieSaleRepo implements ISaleRepo {
           });
         }
 
-        const paidAmount = Math.max(0, Math.min(totalAmount, Math.round(input.paid_amount)));
+        const paidRaw2 = Math.round(input.paid_amount);
+        if (paidRaw2 < 0 || paidRaw2 > totalAmount) {
+          throw new Error(`Paid amount cannot exceed bill total (PKR ${totalAmount})`);
+        }
+        const paidAmount = paidRaw2;
         const balanceAmount = totalAmount - paidAmount;
 
         const patch = {

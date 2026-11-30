@@ -2,9 +2,9 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/database';
 import {
+  eraseAllLocalData,
   exportDatabaseJSON,
   importDatabaseJSON,
-  resetDemoData,
   seedDatabaseIfEmpty,
 } from '../../db/seed';
 import { addDaysISODate, getTodayISODate } from '../../lib/formatters';
@@ -35,6 +35,25 @@ describe('Egg Khata Repository Business Logic', () => {
     await db.delete();
     await db.open();
     await seedDatabaseIfEmpty();
+    await customerRepo.create(
+      { name: 'Customer A', phone: '0300-1111111', address: 'Chakwal', opening_balance: 1000 },
+      TEST_USER
+    );
+    await supplierRepo.create(
+      { name: 'Supplier A', phone: '0300-2222222', address: 'Chakwal', opening_balance: 500 },
+      TEST_USER
+    );
+    await productRepo.addStockMovement(
+      {
+        product_id: 'prod_egg',
+        type: 'in',
+        quantity: 100,
+        reason: 'opening',
+        party_name: 'Opening Stock',
+        movement_date: getTodayISODate(),
+      },
+      TEST_USER
+    );
   });
 
   it('creates a sale -> decreases stock, increases customer balance, increments bill_no', async () => {
@@ -52,7 +71,7 @@ describe('Egg Khata Repository Business Logic', () => {
       TEST_USER
     );
 
-    expect(sale.bill_no).toBe('SL-1043');
+    expect(sale.bill_no).toBe('INV-0001');
     expect(sale.total_amount).toBe(4250);
     expect(sale.paid_amount).toBe(1000);
     expect(sale.balance_amount).toBe(3250);
@@ -66,7 +85,7 @@ describe('Egg Khata Repository Business Logic', () => {
       },
       TEST_USER
     );
-    expect(sale2.bill_no).toBe('SL-1044');
+    expect(sale2.bill_no).toBe('INV-0002');
 
     const updatedProduct = await productRepo.getByIdWithStock(targetProduct.id);
     expect(updatedProduct?.stock_qty).toBe(targetProduct.stock_qty - 7);
@@ -136,7 +155,7 @@ describe('Egg Khata Repository Business Logic', () => {
       },
       TEST_USER
     );
-    expect(created.bill_no).toBe('PU-319');
+    expect(created.bill_no).toBe('PU-0001');
     // Egg-Only: prodA === prodB (single product), so total stock delta = +(8+5) = +13
     expect(created.total_amount).toBe(7600);
     expect((await productRepo.getByIdWithStock(prodA.id))?.stock_qty).toBe(prodA.stock_qty + 13);
@@ -169,27 +188,27 @@ describe('Egg Khata Repository Business Logic', () => {
       { customer_id: cust.id, paid_amount: 0, items: [{ product_id: prod.id, quantity: 2, rate: 800 }] },
       TEST_USER
     );
-    expect(s1.bill_no).toBe('SL-1043');
+    expect(s1.bill_no).toBe('INV-0001');
     await saleRepo.softDelete(s1.id, TEST_USER);
 
     const s2 = await saleRepo.createSale(
       { customer_id: cust.id, paid_amount: 0, items: [{ product_id: prod.id, quantity: 1, rate: 800 }] },
       TEST_USER
     );
-    expect(s2.bill_no).toBe('SL-1044');
+    expect(s2.bill_no).toBe('INV-0002');
 
     const p1 = await purchaseRepo.createPurchase(
       { supplier_id: sup.id, paid_amount: 0, items: [{ product_id: prod.id, quantity: 3, rate: 700 }] },
       TEST_USER
     );
-    expect(p1.bill_no).toBe('PU-319');
+    expect(p1.bill_no).toBe('PU-0001');
     await purchaseRepo.softDelete(p1.id, TEST_USER);
 
     const p2 = await purchaseRepo.createPurchase(
       { supplier_id: sup.id, paid_amount: 0, items: [{ product_id: prod.id, quantity: 3, rate: 700 }] },
       TEST_USER
     );
-    expect(p2.bill_no).toBe('PU-320');
+    expect(p2.bill_no).toBe('PU-0002');
   });
 
   it('does NOT clamp customer/supplier balance on overpayment and restores balance on payment soft-delete', async () => {
@@ -350,15 +369,24 @@ describe('Egg Khata Repository Business Logic', () => {
   });
 
   it('computes overdue status from due_date without storing overdue in DB', async () => {
+    const customers = await customerRepo.getAllWithBalances();
+    const products = await productRepo.getAllWithStock();
+    const pastSale = await saleRepo.createSale(
+      {
+        customer_id: customers[0].id,
+        bill_date: addDaysISODate(getTodayISODate(), -10),
+        due_date: addDaysISODate(getTodayISODate(), -2),
+        paid_amount: 0,
+        items: [{ product_id: products[0].id, quantity: 1, rate: 500 }],
+      },
+      TEST_USER
+    );
     const sales = await saleRepo.getAll();
-    const overdueSale = sales.find((s) => s.bill_no === 'SL-1040');
+    const overdueSale = sales.find((s) => s.id === pastSale.id);
     expect(overdueSale).toBeDefined();
     expect(overdueSale?.status).toBe('unpaid');
     expect(overdueSale?.computed_status).toBe('overdue');
     expect(overdueSale?.due_date && overdueSale.due_date < getTodayISODate()).toBe(true);
-
-    const customers = await customerRepo.getAllWithBalances();
-    const products = await productRepo.getAllWithStock();
     const futureSale = await saleRepo.createSale(
       {
         customer_id: customers[0].id,
@@ -408,12 +436,14 @@ describe('Egg Khata Repository Business Logic', () => {
     await db.delete();
     await db.open();
     await settingsRepo.initializeWorkspace();
-
-    const customers = await customerRepo.getAllWithBalances();
+    const cust = await customerRepo.create(
+      { name: 'Export Cust', phone: '0300-3333333', address: 'Chakwal', opening_balance: 0 },
+      TEST_USER
+    );
     const products = await productRepo.getAllWithStock();
     const customSale = await saleRepo.createSale(
       {
-        customer_id: customers[0].id,
+        customer_id: cust.id,
         paid_amount: 100,
         items: [{ product_id: products[0].id, quantity: 1, rate: 999 }],
       },
@@ -421,7 +451,7 @@ describe('Egg Khata Repository Business Logic', () => {
     );
 
     const exported = await exportDatabaseJSON();
-    await resetDemoData();
+    await eraseAllLocalData();
     expect(await saleRepo.getByIdWithItems(customSale.id)).toBeNull();
 
     await importDatabaseJSON(exported);

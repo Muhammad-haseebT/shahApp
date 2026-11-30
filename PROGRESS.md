@@ -28,6 +28,12 @@
 **PWA:** ✅ Service worker generated, offline-ready  
 **Routes:** ✅ All screens wired in AppRouter  
 
+## Step 1–3 (Form Fixes, Standalone Estimates & PDF Visual Redesign): ✅ COMPLETE
+
+- **Step 1:** Paid > total inline error & repo rejection (`saleRepo`, `purchaseRepo`), positive-integer qty/rate validation, live stock banner on S11 (tray/piece/mixed + edit-mode own-movement adjustment), `OPEN_QUESTIONS.md` updated.
+- **Step 2:** Standalone Estimates module (`estimates`, `estimate_items`, Dexie v3, `002_estimates_walkin_fields.sql` applied), S10 in-place `Sales | Estimates` segmented control, S11 `Sale | Estimate` create toggle with walk-in fields + `Save and share PDF`, atomic `from_estimate_id` conversion in `saleRepo.createSale`, S39 Estimates search group, Settings > Invoices `Estimate prefix` & validity days.
+- **Step 3:** Shared `buildPeriodSummary(range)` (`src/lib/periodSummary.ts`) used by S36/S37/S38 & PDFs, Ref/Date baseline rule fix & pure-white footer swoosh (`letterheadLayout.ts`), Sales & Expense Report PDF (`reportTemplate.ts`), Month-End Summary PDF (`monthEndTemplate.ts`), sample PDFs + 3x PNG previews in `docs/samples/`, `SUGGESTIONS.md` updated.
+
 ---
 
 ## Screens
@@ -85,13 +91,14 @@
 
 | Item | Status |
 |------|--------|
-| Dexie schema (14 tables, versioned) | ✅ |
-| Seed data (5 products, 3 customers, 2 suppliers, 4 sales, 3 purchases) | ✅ |
+| Dexie schema (16 tables, v3 versioned) | ✅ |
+| Seed data (1 locked "Egg" product, 3 roles, 1 owner user, 3 counters; dummy records removed) | ✅ |
 | Repository layer (interface + Dexie impl) | ✅ |
+| Auth (`S05` mock login only; no Supabase Auth yet) | ⚠️ Mock |
 | `useCurrentUser()` hook | ✅ |
 | `can()` permissions helper | ✅ |
 | `sync_queue` outbox table | ✅ |
-| `src/sync/` placeholder with TODO | ✅ |
+| `src/sync/` placeholder with TODO (no Supabase client or sync engine yet) | ⚠️ Placeholder |
 | Zustand UI store (toast, login state) | ✅ |
 | PWA (vite-plugin-pwa, offline cache) | ✅ |
 | Tailwind design tokens | ✅ |
@@ -116,5 +123,5 @@
 ## Next Steps
 
 1. Run `npm run dev` and manually execute `TESTING_CHECKLIST.md`
-2. Provide updated spec for S34–S40 when ready
-3. Phase 2: Supabase backend + real auth + multi-user sync
+2. Diagnose dashboard, sync, and advance display issues
+3. Implement Supabase backend + real auth + multi-user sync, backdated records, and remaining features

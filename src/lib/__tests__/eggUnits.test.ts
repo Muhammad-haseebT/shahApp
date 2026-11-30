@@ -8,8 +8,7 @@ import {
   toBasePieces,
 } from '../eggUnits';
 import { db } from '../../db/database';
-import { saleRepo } from '../../repositories';
-import { settingsRepo } from '../../repositories';
+import { customerRepo, saleRepo, settingsRepo } from '../../repositories';
 import type { CurrentUser } from '../../types/models';
 
 const TEST_USER: CurrentUser = {
@@ -39,12 +38,15 @@ describe('eggUnits & Egg-Only Mode', () => {
   describe('saleRepo Egg-Only ledger & pack_size immutability', () => {
     beforeEach(async () => {
       setEggsPerTray(DEFAULT_EGGS_PER_TRAY);
-      await settingsRepo.resetDemoData();
+      await settingsRepo.eraseAllLocalData();
     });
 
     it('tray sale deducts -30 pieces and changing eggs_per_tray never alters old bills', async () => {
-      const customers = await db.customers.toArray();
-      const customerId = customers[0].id;
+      const customer = await customerRepo.create(
+        { name: 'Test Customer', phone: '0300-1111111', address: 'Chakwal', opening_balance: 0 },
+        TEST_USER
+      );
+      const customerId = customer.id;
 
       const sale = await saleRepo.createSale(
         {

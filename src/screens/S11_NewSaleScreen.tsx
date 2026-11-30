@@ -11,12 +11,16 @@ import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { addDaysISODate, formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
-import { customerRepo, productRepo, saleRepo } from '../repositories';
+import { customerRepo, estimateRepo, productRepo, saleRepo } from '../repositories';
+import { getInvoiceSettings } from '../lib/invoiceSettings';
+import { generateEstimatePdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
 import { useUIStore } from '../store/uiStore';
 import { SuccessModal } from './SuccessModal';
 import {
   EGG_PRODUCT_ID,
+  formatStock,
   getEggsPerTray,
+  toBasePieces,
   type EggBillUnit,
 } from '../lib/eggUnits';
 
@@ -38,7 +42,20 @@ export function S11_NewSaleScreen() {
   const { data: customers } = useAsyncData(() => customerRepo.getAllWithBalances(), []);
   const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
 
+  const fromEstimateId = searchParams.get('fromEstimate') ?? searchParams.get('fromEstimateId');
+  const [entryMode, setEntryMode] = useState<'sale' | 'estimate'>(() =>
+    !isEdit && !fromEstimateId && searchParams.get('type') === 'estimate' ? 'estimate' : 'sale'
+  );
+  const isEstimateMode = entryMode === 'estimate' && !isEdit && !fromEstimateId;
+
   const [customerId, setCustomerId] = useState('');
+  const [walkInName, setWalkInName] = useState('');
+  const [walkInPhone, setWalkInPhone] = useState('');
+  const [walkInAddress, setWalkInAddress] = useState('');
+  const [validUntil, setValidUntil] = useState(() =>
+    addDaysISODate(getTodayISODate(), getInvoiceSettings().estimate_valid_days)
+  );
+  const [notes, setNotes] = useState('');
   const eggsPerTray = getEggsPerTray();
   const [lines, setLines] = useState<SaleLineDraft[]>([
     { productId: searchParams.get('productId') ?? EGG_PRODUCT_ID, unit: 'tray', quantity: '1', rate: '0' },
@@ -49,12 +66,14 @@ export function S11_NewSaleScreen() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [successBillNo, setSuccessBillNo] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Own sale's original stock movements in pieces (edit-mode: not double-counted in available)
+  const [ownSaleMovementPieces, setOwnSaleMovementPieces] = useState(0);
 
   const [pickerState, setPickerState] = useState<
     { type: 'customer' } | { type: 'product'; lineIndex: number } | null
   >(null);
 
-  // Prefill edit data
+  // Prefill edit data or estimate conversion
   useEffect(() => {
     if (isEdit && id) {
       void saleRepo.getByIdWithItems(id).then((detail) => {
@@ -73,14 +92,33 @@ export function S11_NewSaleScreen() {
           );
         }
       });
+      // Fetch this sale's own movements so we don't double-count in available stock
+      void saleRepo.getSaleMovementPieces(id).then(setOwnSaleMovementPieces);
+    } else if (!isEdit && fromEstimateId) {
+      void estimateRepo.getByIdWithItems(fromEstimateId).then((detail) => {
+        if (!detail) return;
+        if (detail.estimate.customer_id) {
+          setCustomerId(detail.estimate.customer_id);
+        }
+        if (detail.items.length > 0) {
+          setLines(
+            detail.items.map((item) => ({
+              productId: item.product_id,
+              unit: item.unit === 'piece' || item.unit === 'pcs' ? 'piece' : 'tray',
+              quantity: String(item.quantity),
+              rate: String(item.rate),
+            }))
+          );
+        }
+      });
     }
-  }, [id, isEdit]);
+  }, [id, isEdit, fromEstimateId]);
 
   useEffect(() => {
-    if (!isEdit && customers && customers.length > 0 && !customerId) {
+    if (!isEdit && !isEstimateMode && customers && customers.length > 0 && !customerId) {
       setCustomerId(customers[0].id);
     }
-  }, [customers, customerId, isEdit]);
+  }, [customers, customerId, isEdit, isEstimateMode]);
 
   useEffect(() => {
     if (!isEdit && products && products.length > 0) {
@@ -114,8 +152,24 @@ export function S11_NewSaleScreen() {
   });
 
   const totalAmount = computedLines.reduce((sum, l) => sum + l.lineTotal, 0);
-  const paidNum = Math.max(0, Math.min(totalAmount, toIntegerPKR(paidAmount)));
-  const balanceAmount = totalAmount - paidNum;
+  const paidNum = Math.max(0, toIntegerPKR(paidAmount));
+  const paidError = paidNum > totalAmount
+    ? `Paid amount cannot exceed bill total (PKR ${totalAmount.toLocaleString('en-PK')})`
+    : null;
+  const balanceAmount = totalAmount - Math.min(paidNum, totalAmount);
+
+  // Stock banner: egg product's current stock + edit-mode own-movement correction
+  const eggProduct = products?.find((p) => p.id === EGG_PRODUCT_ID);
+  const currentStockPieces = (eggProduct?.stock_qty ?? 0) + ownSaleMovementPieces;
+  // Pieces this form would take out
+  const requestedPieces = computedLines
+    .filter((l) => l.productId === EGG_PRODUCT_ID)
+    .reduce((sum, l) => sum + toBasePieces(l.qtyNum, l.unit, eggsPerTray), 0);
+  const afterSalePieces = currentStockPieces - requestedPieces;
+  const stockBannerMsg = requestedPieces > 0
+    ? `Available: ${formatStock(currentStockPieces, eggsPerTray)}  •  After this sale: ${formatStock(afterSalePieces, eggsPerTray)}`
+    : `Available: ${formatStock(currentStockPieces, eggsPerTray)}`;
+  const stockWarning = requestedPieces > 0 && afterSalePieces < 0;
 
   const customerOptions: PickerOption[] = (customers ?? []).map((c) => ({
     value: c.id,
@@ -150,7 +204,72 @@ export function S11_NewSaleScreen() {
     setLines((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const handleSaveEstimate = async (andSharePdf: boolean) => {
+    if (computedLines.length === 0 || computedLines.some((l) => !l.productId)) {
+      setErrorMsg('Please select an egg product for every row.');
+      return;
+    }
+    if (computedLines.some((l) => l.qtyNum < 1)) {
+      setErrorMsg('Quantity must be at least 1 for every item.');
+      return;
+    }
+
+    setErrorMsg(null);
+    setSaving(true);
+    try {
+      const custName = selectedCustomer?.name ?? (walkInName.trim() || 'Walk-in Customer');
+      const custPhone = selectedCustomer?.phone ?? walkInPhone.trim();
+      const custAddr = selectedCustomer?.address ?? walkInAddress.trim();
+      const created = await estimateRepo.createEstimate(
+        {
+          customer_id: selectedCustomer ? selectedCustomer.id : null,
+          customer_name: custName,
+          customer_phone: custPhone,
+          customer_address: custAddr,
+          valid_until: validUntil,
+          notes: notes.trim(),
+          items: computedLines.map((l) => ({
+            product_id: l.productId || EGG_PRODUCT_ID,
+            quantity: l.qtyNum,
+            rate: l.rateNum,
+            unit: l.unit,
+            pack_size: l.unit === 'tray' ? eggsPerTray : 1,
+          })),
+        },
+        user
+      );
+
+      if (andSharePdf) {
+        const detail = await estimateRepo.getByIdWithItems(created.id);
+        if (detail) {
+          const res = await generateEstimatePdf({
+            estimateNo: created.estimate_no,
+            estimateDate: created.estimate_date,
+            validUntil: created.valid_until,
+            customerName: created.customer_name,
+            customerPhone: created.customer_phone,
+            customerAddress: created.customer_address,
+            totalAmount: created.total_amount,
+            notes: created.notes,
+            items: detail.items,
+          });
+          await shareOrDownloadPdf(res, true);
+        }
+      }
+      showToast(`Estimate ${created.estimate_no} saved.`);
+      navigate(`/estimates/${created.id}`, { replace: true });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save estimate.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSave = async () => {
+    if (isEstimateMode) {
+      await handleSaveEstimate(false);
+      return;
+    }
     if (!customerId) {
       setErrorMsg('Please select a customer.');
       return;
@@ -186,6 +305,7 @@ export function S11_NewSaleScreen() {
         customer_id: customerId,
         due_date: dueDate,
         paid_amount: paidNum,
+        from_estimate_id: fromEstimateId ?? undefined,
         items: computedLines.map((l) => ({
           product_id: l.productId || EGG_PRODUCT_ID,
           quantity: l.qtyNum,
@@ -228,16 +348,85 @@ export function S11_NewSaleScreen() {
   return (
     <C01_MobileShell showTopAccent={false}>
       <C03_Header
-        title={isEdit ? 'Edit Sale' : 'New Sale'}
+        title={isEdit ? 'Edit Sale' : isEstimateMode ? 'New Estimate' : 'New Sale'}
         backTo={isEdit && id ? `/sales/${id}` : '/sales'}
       />
 
       <div className="flex-1 px-4 pb-8 flex flex-col gap-4">
-        <C10_FormField
-          label="Customer"
-          value={selectedCustomer?.name ?? 'Select customer...'}
-          onTapSelect={() => setPickerState({ type: 'customer' })}
-        />
+        {!isEdit && !fromEstimateId && (
+          <div role="tablist" aria-label="Entry type" className="grid grid-cols-2 bg-soft p-1 rounded-xl">
+            {(
+              [
+                { key: 'sale', label: 'Sale' },
+                { key: 'estimate', label: 'Estimate' },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                role="tab"
+                aria-selected={entryMode === m.key}
+                onClick={() => {
+                  setEntryMode(m.key);
+                  if (m.key === 'estimate') setCustomerId('');
+                }}
+                className={`min-h-[38px] rounded-lg text-[13px] font-semibold transition-colors ${
+                  entryMode === m.key ? 'bg-surface text-primary shadow-card' : 'text-muted'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {isEstimateMode ? (
+          <div className="flex flex-col gap-3">
+            <C10_FormField
+              label="Customer (optional — tap to pick or leave walk-in)"
+              value={selectedCustomer?.name ?? 'Walk-in / Custom customer'}
+              onTapSelect={() => setPickerState({ type: 'customer' })}
+            />
+            {selectedCustomer ? (
+              <button
+                type="button"
+                onClick={() => setCustomerId('')}
+                className="text-left text-[12px] font-semibold text-primary -mt-1"
+              >
+                Clear selected customer (use walk-in text)
+              </button>
+            ) : (
+              <div className="grid grid-cols-1 gap-2.5">
+                <C10_FormField
+                  label="Walk-in name"
+                  value={walkInName}
+                  placeholder="Walk-in Customer"
+                  onChange={(e) => setWalkInName(e.target.value)}
+                />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <C10_FormField
+                    label="Phone (optional)"
+                    value={walkInPhone}
+                    placeholder="03xx-xxxxxxx"
+                    onChange={(e) => setWalkInPhone(e.target.value)}
+                  />
+                  <C10_FormField
+                    label="Address (optional)"
+                    value={walkInAddress}
+                    placeholder="City / area"
+                    onChange={(e) => setWalkInAddress(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <C10_FormField
+            label="Customer"
+            value={selectedCustomer?.name ?? 'Select customer...'}
+            onTapSelect={() => setPickerState({ type: 'customer' })}
+          />
+        )}
 
         {computedLines.map((line, index) => (
           <div key={index} className="flex flex-col gap-3 bg-surface/60 rounded-2xl p-3 border border-border-subtle">
@@ -304,40 +493,80 @@ export function S11_NewSaleScreen() {
           + Add another item
         </C11_Button>
 
-        <div className="grid grid-cols-2 gap-3">
-          <C10_FormField
-            label="Paid amount (PKR)"
-            type="number"
-            min={0}
-            max={totalAmount}
-            value={paidAmount}
-            onChange={(e) => setPaidAmount(e.target.value)}
-          />
-          <C10_FormField
-            label="Due date"
-            type="date"
-            value={dueDate}
-            onChange={(e) => setDueDate(e.target.value)}
-          />
-        </div>
+        {/* Stock banner — live as quantities/units change */}
+        <C15_InfoBanner
+          message={
+            isEstimateMode
+              ? `${stockBannerMsg} (Estimate does not deduct stock)`
+              : stockBannerMsg
+          }
+          variant={stockWarning && !isEstimateMode ? 'warning' : 'info'}
+        />
 
-        {/* Bill Summary */}
-        <div className="flex flex-col gap-2.5 mt-1">
-          <C06_SectionHeader title="Bill summary" />
-          <C14_SummaryCard
-            rows={[
-              { label: 'Total amount', value: formatPKR(totalAmount), tone: 'primary' },
-              { label: 'Paid amount', value: formatPKR(paidNum), tone: 'primary' },
-              {
-                label: 'Balance / credit',
-                value: formatPKR(balanceAmount),
-                tone: balanceAmount > 0 ? 'warning' : 'primary',
-              },
-            ]}
-          />
-        </div>
+        {isEstimateMode ? (
+          <>
+            <C10_FormField
+              label="Valid until"
+              type="date"
+              value={validUntil}
+              onChange={(e) => setValidUntil(e.target.value)}
+            />
+            <C10_FormField
+              label="Notes (optional)"
+              value={notes}
+              placeholder="Any delivery or rate notes..."
+              onChange={(e) => setNotes(e.target.value)}
+            />
+            <div className="flex flex-col gap-2.5 mt-1">
+              <C06_SectionHeader title="Estimate summary" />
+              <C14_SummaryCard
+                rows={[
+                  { label: 'Estimated total', value: formatPKR(totalAmount), tone: 'primary' },
+                ]}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <C10_FormField
+                label="Paid amount (PKR)"
+                type="number"
+                min={0}
+                value={paidAmount}
+                onChange={(e) => setPaidAmount(e.target.value)}
+              />
+              <C10_FormField
+                label="Due date"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+              />
+            </div>
 
-        <C15_InfoBanner message="Stock will decrease only after this sale is saved." />
+            {paidError && (
+              <p className="text-[12px] text-danger font-medium -mt-1">{paidError}</p>
+            )}
+
+            {/* Bill Summary */}
+            <div className="flex flex-col gap-2.5 mt-1">
+              <C06_SectionHeader title="Bill summary" />
+              <C14_SummaryCard
+                rows={[
+                  { label: 'Total amount', value: formatPKR(totalAmount), tone: 'primary' },
+                  { label: 'Paid amount', value: formatPKR(paidNum), tone: 'primary' },
+                  {
+                    label: 'Balance / credit',
+                    value: formatPKR(balanceAmount),
+                    tone: balanceAmount > 0 ? 'warning' : 'primary',
+                  },
+                ]}
+              />
+            </div>
+
+            <C15_InfoBanner message="Stock will decrease only after this sale is saved." />
+          </>
+        )}
 
         {errorMsg && <p className="text-[12px] text-danger font-medium">{errorMsg}</p>}
 
@@ -358,14 +587,34 @@ export function S11_NewSaleScreen() {
               fullWidth
               className="col-span-3"
               onClick={handleSave}
-              disabled={saving}
+              disabled={saving || Boolean(paidError)}
             >
               {saving ? 'Saving...' : 'Update Sale'}
             </C11_Button>
           </div>
+        ) : isEstimateMode ? (
+          <div className="mt-auto grid grid-cols-2 gap-3 pt-2">
+            <C11_Button
+              type="button"
+              variant="soft"
+              fullWidth
+              onClick={() => handleSaveEstimate(false)}
+              disabled={saving}
+            >
+              {saving ? 'Saving...' : 'Save estimate'}
+            </C11_Button>
+            <C11_Button
+              type="button"
+              fullWidth
+              onClick={() => handleSaveEstimate(true)}
+              disabled={saving}
+            >
+              {saving ? 'Saving...' : 'Save and share PDF'}
+            </C11_Button>
+          </div>
         ) : (
           <div className="mt-auto pt-2">
-            <C11_Button onClick={handleSave} disabled={saving}>
+            <C11_Button onClick={handleSave} disabled={saving || Boolean(paidError)}>
               {saving ? 'Saving...' : 'Save Sale'}
             </C11_Button>
           </div>

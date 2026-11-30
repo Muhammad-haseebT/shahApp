@@ -10,6 +10,7 @@ import { C09_RecordCard } from '../components/C09_RecordCard';
 import { C12_FabButton } from '../components/C12_FabButton';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { useDebounce } from '../hooks/useDebounce';
 import { productRepo } from '../repositories';
 import { formatStock, getEggsPerTray } from '../lib/eggUnits';
 import type { ProductWithStock } from '../types/models';
@@ -17,18 +18,19 @@ import type { ProductWithStock } from '../types/models';
 export function S16_StockManagementScreen() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 200);
   const [showLowOnly, setShowLowOnly] = useState(false);
   const { data: products, loading } = useAsyncData(() => productRepo.getAllWithStock(), []);
 
   const filtered = useMemo(() => {
     if (!products) return [];
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return products.filter((p) => {
       if (showLowOnly && !p.is_low_stock) return false;
       if (q && !p.name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [products, query, showLowOnly]);
+  }, [products, debouncedQuery, showLowOnly]);
 
   const totalItems = products?.length ?? 0;
   const lowStockCount = products?.filter((p) => p.is_low_stock).length ?? 0;

@@ -12,7 +12,10 @@ import {
   purchaseRepo,
   saleRepo,
   settingsRepo,
+  supplierRepo,
 } from '../../repositories';
+import { EGG_PRODUCT_ID } from '../../lib/eggUnits';
+import { getTodayISODate } from '../../lib/formatters';
 import { S10_SalesListScreen } from '../S10_SalesListScreen';
 import { S23_ReceivePaymentScreen } from '../S23_ReceivePaymentScreen';
 import { S32_LedgerCustomersScreen } from '../S32_LedgerCustomersScreen';
@@ -40,6 +43,38 @@ describe('Phase 4 — Integration & Behavioral Tests', () => {
     await db.delete();
     await db.open();
     await seedDatabaseIfEmpty();
+    const c1 = await customerRepo.create(
+      { name: 'Cust One', phone: '0300-1111111', address: 'Chakwal', opening_balance: 0 },
+      TEST_USER
+    );
+    await customerRepo.create(
+      { name: 'Cust Two', phone: '0300-2222222', address: 'Chakwal', opening_balance: 0 },
+      TEST_USER
+    );
+    const s1 = await supplierRepo.create(
+      { name: 'Supp One', phone: '0300-3333333', address: 'Chakwal', opening_balance: 0 },
+      TEST_USER
+    );
+    await saleRepo.createSale(
+      {
+        customer_id: c1.id,
+        paid_amount: 500,
+        items: [{ product_id: EGG_PRODUCT_ID, quantity: 2, rate: 850 }],
+      },
+      TEST_USER
+    );
+    await purchaseRepo.createPurchase(
+      {
+        supplier_id: s1.id,
+        paid_amount: 500,
+        items: [{ product_id: EGG_PRODUCT_ID, quantity: 1, rate: 780 }],
+      },
+      TEST_USER
+    );
+    await expenseRepo.create(
+      { category: 'Rent', amount: 300, expense_date: getTodayISODate(), note: 'Shop' },
+      TEST_USER
+    );
   });
 
   afterEach(() => {
@@ -57,20 +92,20 @@ describe('Phase 4 — Integration & Behavioral Tests', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/SL-1042/)).toBeTruthy();
+      expect(screen.getByText(/INV-0001/)).toBeTruthy();
     });
 
     // Click "Paid" chip — only paid sales should remain, URL stays /sales
     fireEvent.click(screen.getByRole('button', { name: 'Paid' }));
     expect(screen.getByTestId('location-pathname').textContent).toBe('/sales');
     await waitFor(() => {
-      expect(screen.queryByText(/SL-1042/)).toBeNull();
+      expect(screen.queryByText(/INV-0001/)).toBeNull();
     });
 
     // Switch back to All status
     fireEvent.click(screen.getByRole('button', { name: 'All status' }));
     await waitFor(() => {
-      expect(screen.getByText(/SL-1042/)).toBeTruthy();
+      expect(screen.getByText(/INV-0001/)).toBeTruthy();
     });
 
     cleanup();
@@ -289,7 +324,7 @@ describe('Phase 4 — Integration & Behavioral Tests', () => {
     expect(exportedJson).toContain('Export Test Customer');
 
     // Reset removes custom customer
-    await settingsRepo.resetDemoData();
+    await settingsRepo.eraseAllLocalData();
     const afterReset = await customerRepo.getAllWithBalances();
     expect(afterReset.some((c) => c.id === created.id)).toBe(false);
 

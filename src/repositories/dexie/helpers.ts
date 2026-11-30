@@ -1,5 +1,6 @@
 import { db } from '../../db/database';
 import { getTodayISODate } from '../../lib/formatters';
+import { formatBillNumber, getInvoiceSettings } from '../../lib/invoiceSettings';
 import { can, type Permission } from '../../lib/permissions';
 import { generateUUID } from '../../lib/uuid';
 import type {
@@ -56,26 +57,34 @@ export async function enqueueSync(
 }
 
 export async function getNextBillNumber(
-  key: 'sale' | 'purchase',
+  key: 'sale' | 'purchase' | 'estimate',
   user: CurrentUser
 ): Promise<string> {
+  const invSettings = getInvoiceSettings();
+  const padding = key === 'sale' || key === 'estimate' ? invSettings.sale_padding : 4;
+  const fallbackPrefix =
+    key === 'sale'
+      ? invSettings.sale_prefix
+      : key === 'estimate'
+        ? invSettings.estimate_prefix
+        : invSettings.purchase_prefix;
   const counter = await db.counters.where('key').equals(key).first();
   if (!counter) {
-    const defaultPrefix = key === 'sale' ? 'SL-' : 'PU-';
-    const defaultStart = key === 'sale' ? 1001 : 101;
+    const defaultStart = 1;
     const newCounter = {
       id: generateUUID(),
       key,
-      prefix: defaultPrefix,
+      prefix: fallbackPrefix,
       next_seq: defaultStart + 1,
       ...buildCreateMeta(user),
     };
     await db.counters.add(newCounter);
     await enqueueSync('counters', newCounter.id, 'create', newCounter as unknown as Record<string, unknown>, user);
-    return `${defaultPrefix}${defaultStart}`;
+    return formatBillNumber(fallbackPrefix, defaultStart, padding);
   }
 
-  const billNo = `${counter.prefix}${counter.next_seq}`;
+  const prefix = counter.prefix || fallbackPrefix;
+  const billNo = formatBillNumber(prefix, counter.next_seq, padding);
   const updated = {
     next_seq: counter.next_seq + 1,
     ...buildUpdateMeta(),

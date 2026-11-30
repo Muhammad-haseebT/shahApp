@@ -104,8 +104,11 @@ export function S14_NewPurchaseScreen() {
   });
 
   const totalAmount = computedLines.reduce((sum, l) => sum + l.lineTotal, 0);
-  const paidNum = Math.max(0, Math.min(totalAmount, toIntegerPKR(paidAmount)));
-  const balanceAmount = totalAmount - paidNum;
+  const paidNum = Math.max(0, toIntegerPKR(paidAmount));
+  const paidError = paidNum > totalAmount
+    ? `Paid amount cannot exceed bill total (PKR ${totalAmount.toLocaleString('en-PK')})`
+    : null;
+  const balanceAmount = totalAmount - Math.min(paidNum, totalAmount);
 
   const supplierOptions: PickerOption[] = (suppliers ?? []).map((s) => ({
     value: s.id,
@@ -264,19 +267,22 @@ export function S14_NewPurchaseScreen() {
           ]} />
         </div>
         <C15_InfoBanner message="Stock will increase only after this purchase is saved." />
+        {paidError && (
+          <p className="text-[12px] text-danger font-medium -mt-1">{paidError}</p>
+        )}
         {errorMsg && <p className="text-[12px] text-danger font-medium">{errorMsg}</p>}
         {isEdit ? (
           <div className="mt-auto grid grid-cols-5 gap-3 pt-2">
             <C11_Button type="button" variant="danger" fullWidth className="col-span-2 !text-[13px]" disabled={saving} onClick={handleDelete}>
               Delete record
             </C11_Button>
-            <C11_Button type="button" fullWidth className="col-span-3" onClick={handleSave} disabled={saving}>
+            <C11_Button type="button" fullWidth className="col-span-3" onClick={handleSave} disabled={saving || Boolean(paidError)}>
               {saving ? 'Saving...' : 'Update Purchase'}
             </C11_Button>
           </div>
         ) : (
           <div className="mt-auto pt-2">
-            <C11_Button onClick={handleSave} disabled={saving}>
+            <C11_Button onClick={handleSave} disabled={saving || Boolean(paidError)}>
               {saving ? 'Saving...' : 'Save Purchase'}
             </C11_Button>
           </div>

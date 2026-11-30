@@ -1,12 +1,24 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
 import { C06_SectionHeader } from '../components/C06_SectionHeader';
+import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { Icon } from '../components/Icon';
 import { useCurrentUser } from '../hooks/useCurrentUser';
-import { getTodayISODate } from '../lib/formatters';
+import {
+  getBusinessProfile,
+  setBusinessProfile,
+  type BusinessProfile,
+} from '../lib/businessProfile';
+import {
+  formatBillNumber,
+  getInvoiceSettings,
+  setInvoiceSettings,
+  type InvoiceSettings,
+} from '../lib/invoiceSettings';
+import { getInitials, getTodayISODate } from '../lib/formatters';
 import { settingsRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import { S45_LogoutConfirmModal } from './S45_LogoutConfirmModal';
@@ -19,12 +31,24 @@ export function S41_SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
-  const initials = user.name
-    .split(' ')
-    .map((w) => w[0] ?? '')
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  // Business profile state (A2)
+  const [profile, setProfile] = useState<BusinessProfile>(() => getBusinessProfile());
+  const [showBusinessModal, setShowBusinessModal] = useState(false);
+  const [draftProfile, setDraftProfile] = useState<BusinessProfile>(() => getBusinessProfile());
+
+  // Invoice numbering settings (B4)
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [invSettings, setInvSettingsState] = useState<InvoiceSettings>(() => getInvoiceSettings());
+  const [draftInv, setDraftInv] = useState<InvoiceSettings>(() => getInvoiceSettings());
+  const [saleNextSeq, setSaleNextSeq] = useState('1');
+  const [hasSales, setHasSales] = useState(false);
+  const [invError, setInvError] = useState('');
+
+  // Erase all local data typed-confirmation modal (A1)
+  const [showEraseModal, setShowEraseModal] = useState(false);
+  const [eraseConfirmText, setEraseConfirmText] = useState('');
+
+  const initials = getInitials(profile.owner_name || user.name);
 
   const handleExport = async () => {
     setBusy(true);
@@ -61,15 +85,69 @@ export function S41_SettingsScreen() {
     }
   };
 
-  const handleReset = async () => {
+  const handleEraseAll = async () => {
+    if (eraseConfirmText.trim().toUpperCase() !== 'ERASE') return;
     setBusy(true);
     try {
-      await settingsRepo.resetDemoData();
-      showToast('Demo egg business data reset.');
+      await settingsRepo.eraseAllLocalData();
+      setProfile(getBusinessProfile());
+      setShowEraseModal(false);
+      setEraseConfirmText('');
+      showToast('All local data erased.');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Reset failed.');
+      showToast(err instanceof Error ? err.message : 'Erase failed.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSaveBusiness = (e: FormEvent) => {
+    e.preventDefault();
+    setBusinessProfile(draftProfile);
+    setProfile(getBusinessProfile());
+    setShowBusinessModal(false);
+    showToast('Business details updated.');
+  };
+
+  const openInvoiceSettings = async () => {
+    setInvError('');
+    setDraftInv(getInvoiceSettings());
+    try {
+      const info = await settingsRepo.getInvoiceCounterInfo();
+      setDraftInv((prev) => ({
+        ...prev,
+        sale_prefix: info.sale_prefix,
+        purchase_prefix: info.purchase_prefix,
+        estimate_prefix: info.estimate_prefix,
+      }));
+      setSaleNextSeq(String(info.sale_next_seq));
+      setHasSales(info.has_sales);
+    } catch {
+      // keep defaults
+    }
+    setShowInvoiceModal(true);
+  };
+
+  const handleSaveInvoices = async (e: FormEvent) => {
+    e.preventDefault();
+    setInvError('');
+    const nextNum = Math.max(1, Number.parseInt(saleNextSeq, 10) || 1);
+    try {
+      await settingsRepo.updateInvoiceCounterInfo(
+        {
+          sale_prefix: draftInv.sale_prefix,
+          sale_next_seq: nextNum,
+          purchase_prefix: draftInv.purchase_prefix,
+          estimate_prefix: draftInv.estimate_prefix,
+        },
+        user
+      );
+      setInvoiceSettings(draftInv);
+      setInvSettingsState(getInvoiceSettings());
+      setShowInvoiceModal(false);
+      showToast('Invoice settings saved.');
+    } catch (err) {
+      setInvError(err instanceof Error ? err.message : 'Failed to save invoice settings.');
     }
   };
 
@@ -79,13 +157,15 @@ export function S41_SettingsScreen() {
 
       <div className="flex-1 px-4 pb-8 flex flex-col gap-5">
         {/* Profile card */}
-        <div className="bg-surface rounded-2xl p-4 flex flex-col items-center gap-2 shadow-card">
+        <div className="bg-surface rounded-2xl p-4 flex flex-col items-center gap-1.5 shadow-card">
           <div className="w-14 h-14 rounded-full bg-soft flex items-center justify-center">
             <span className="text-[20px] font-bold text-primary">{initials}</span>
           </div>
-          <p className="text-[16px] font-semibold text-ink">{user.name}</p>
-          <p className="text-[12px] text-muted">{user.business_name}</p>
-          <p className="text-[12px] text-muted">{user.business_name} — Retail</p>
+          <p className="text-[16px] font-semibold text-ink">{profile.business_name}</p>
+          <p className="text-[14px] text-primary font-medium" dir="rtl">
+            {profile.name_urdu}
+          </p>
+          <p className="text-[12px] text-muted">{profile.owner_name}</p>
         </div>
 
         {/* Account section */}
@@ -113,7 +193,6 @@ export function S41_SettingsScreen() {
               <p className="text-[14px] font-medium text-ink">Language</p>
               <p className="text-[12px] text-muted">English</p>
             </div>
-            {/* Language picker [NA in spec] */}
             <Icon name="back" size={18} className="text-muted rotate-180 opacity-40" />
           </div>
         </div>
@@ -126,14 +205,36 @@ export function S41_SettingsScreen() {
               <span className="text-[14px] font-semibold text-primary">Business</span>
             </div>
           </div>
-          <div className="px-4 py-4 flex items-center justify-between min-h-[56px]">
-            <div>
+          <button
+            type="button"
+            onClick={() => {
+              setDraftProfile(getBusinessProfile());
+              setShowBusinessModal(true);
+            }}
+            className="w-full px-4 py-4 flex items-center justify-between min-h-[56px] text-left hover:bg-soft transition-colors"
+          >
+            <div className="min-w-0 pr-3">
               <p className="text-[14px] font-medium text-ink">Business details</p>
-              <p className="text-[12px] text-muted">{user.business_name} — Retail</p>
+              <p className="text-[12px] text-muted truncate">
+                {profile.business_name} — {profile.phone_1}
+              </p>
             </div>
-            {/* Business details screen [NA in spec] */}
-            <Icon name="back" size={18} className="text-muted rotate-180 opacity-40" />
-          </div>
+            <Icon name="back" size={18} className="text-muted rotate-180 shrink-0" />
+          </button>
+          <div className="h-px bg-soft mx-4" />
+          <button
+            type="button"
+            onClick={openInvoiceSettings}
+            className="w-full px-4 py-4 flex items-center justify-between min-h-[56px] text-left hover:bg-soft transition-colors"
+          >
+            <div className="min-w-0 pr-3">
+              <p className="text-[14px] font-medium text-ink">Invoices</p>
+              <p className="text-[12px] text-muted truncate">
+                Format: {formatBillNumber(invSettings.sale_prefix, 1, invSettings.sale_padding)} • Purchases: {invSettings.purchase_prefix}
+              </p>
+            </div>
+            <Icon name="back" size={18} className="text-muted rotate-180 shrink-0" />
+          </button>
         </div>
 
         {/* Data and backup section */}
@@ -157,8 +258,16 @@ export function S41_SettingsScreen() {
             onChange={handleImportFile}
             className="hidden"
           />
-          <C11_Button variant="danger" size="md" disabled={busy} onClick={handleReset}>
-            Reset Demo Data
+          <C11_Button
+            variant="danger"
+            size="md"
+            disabled={busy}
+            onClick={() => {
+              setEraseConfirmText('');
+              setShowEraseModal(true);
+            }}
+          >
+            Erase all local data
           </C11_Button>
         </div>
 
@@ -174,8 +283,224 @@ export function S41_SettingsScreen() {
         </div>
       </div>
 
+      {/* Business Details Modal */}
+      {showBusinessModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Business details"
+        >
+          <form
+            onSubmit={handleSaveBusiness}
+            className="bg-surface w-full max-w-[400px] rounded-2xl p-5 shadow-xl flex flex-col gap-3 max-h-[90vh] overflow-y-auto"
+          >
+            <h2 className="text-[18px] font-bold text-deep">Business details</h2>
+            <C10_FormField
+              label="Business name"
+              value={draftProfile.business_name}
+              onChange={(e) => setDraftProfile((p) => ({ ...p, business_name: e.target.value }))}
+            />
+            <C10_FormField
+              label="Business name (Urdu)"
+              value={draftProfile.name_urdu}
+              dir="rtl"
+              onChange={(e) => setDraftProfile((p) => ({ ...p, name_urdu: e.target.value }))}
+            />
+            <C10_FormField
+              label="Owner name"
+              value={draftProfile.owner_name}
+              onChange={(e) => setDraftProfile((p) => ({ ...p, owner_name: e.target.value }))}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <C10_FormField
+                label="Phone 1"
+                value={draftProfile.phone_1}
+                onChange={(e) => setDraftProfile((p) => ({ ...p, phone_1: e.target.value }))}
+              />
+              <C10_FormField
+                label="Phone 2"
+                value={draftProfile.phone_2}
+                onChange={(e) => setDraftProfile((p) => ({ ...p, phone_2: e.target.value }))}
+              />
+            </div>
+            <C10_FormField
+              label="Address"
+              value={draftProfile.address}
+              onChange={(e) => setDraftProfile((p) => ({ ...p, address: e.target.value }))}
+            />
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <C11_Button
+                type="button"
+                variant="soft"
+                size="md"
+                onClick={() => setShowBusinessModal(false)}
+              >
+                Cancel
+              </C11_Button>
+              <C11_Button type="submit" size="md">
+                Save
+              </C11_Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Erase All Local Data Confirmation Modal */}
+      {showEraseModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Erase all local data"
+        >
+          <div className="bg-surface w-full max-w-[380px] rounded-2xl p-5 shadow-xl flex flex-col gap-3">
+            <h2 className="text-[18px] font-bold text-danger">Erase all local data?</h2>
+            <p className="text-[13px] text-muted">
+              This will permanently delete all customers, suppliers, bills, payments, expenses, and
+              stock movements from this device. Type <strong className="text-ink">ERASE</strong> to
+              confirm.
+            </p>
+            <C10_FormField
+              label="Confirmation"
+              value={eraseConfirmText}
+              onChange={(e) => setEraseConfirmText(e.target.value)}
+              placeholder="Type ERASE"
+            />
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <C11_Button
+                type="button"
+                variant="soft"
+                size="md"
+                onClick={() => setShowEraseModal(false)}
+              >
+                Cancel
+              </C11_Button>
+              <C11_Button
+                type="button"
+                variant="danger"
+                size="md"
+                disabled={busy || eraseConfirmText.trim().toUpperCase() !== 'ERASE'}
+                onClick={handleEraseAll}
+              >
+                {busy ? 'Erasing...' : 'Erase'}
+              </C11_Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Invoices Modal (B4) */}
+      {showInvoiceModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Invoice settings"
+        >
+          <form
+            onSubmit={handleSaveInvoices}
+            className="bg-surface w-full max-w-[400px] rounded-2xl p-5 shadow-xl flex flex-col gap-3 max-h-[90vh] overflow-y-auto"
+          >
+            <h2 className="text-[18px] font-bold text-deep">Invoices &amp; Numbering</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <C10_FormField
+                label="Sale prefix"
+                value={draftInv.sale_prefix}
+                onChange={(e) => setDraftInv((p) => ({ ...p, sale_prefix: e.target.value }))}
+              />
+              <C10_FormField
+                label="Padding digits"
+                type="number"
+                min={1}
+                max={8}
+                value={String(draftInv.sale_padding)}
+                onChange={(e) =>
+                  setDraftInv((p) => ({
+                    ...p,
+                    sale_padding: Number.parseInt(e.target.value, 10) || 4,
+                  }))
+                }
+              />
+            </div>
+            <C10_FormField
+              label="Next invoice number"
+              type="number"
+              min={1}
+              value={saleNextSeq}
+              onChange={(e) => setSaleNextSeq(e.target.value)}
+            />
+            {hasSales && (
+              <p className="text-[11px] text-muted -mt-1">
+                Invoices already exist; next number can only be increased.
+              </p>
+            )}
+            <C10_FormField
+              label="Purchase prefix"
+              value={draftInv.purchase_prefix}
+              onChange={(e) => setDraftInv((p) => ({ ...p, purchase_prefix: e.target.value }))}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <C10_FormField
+                label="Estimate prefix"
+                value={draftInv.estimate_prefix}
+                onChange={(e) => setDraftInv((p) => ({ ...p, estimate_prefix: e.target.value }))}
+              />
+              <C10_FormField
+                label="Estimate validity (days)"
+                type="number"
+                min={1}
+                value={String(draftInv.estimate_valid_days)}
+                onChange={(e) =>
+                  setDraftInv((p) => ({
+                    ...p,
+                    estimate_valid_days: Number.parseInt(e.target.value, 10) || 7,
+                  }))
+                }
+              />
+            </div>
+            <label className="flex items-center justify-between py-2 cursor-pointer">
+              <span className="text-[13px] font-medium text-ink">
+                Show previous balance on invoice PDF
+              </span>
+              <input
+                type="checkbox"
+                checked={draftInv.show_previous_balance}
+                onChange={(e) =>
+                  setDraftInv((p) => ({ ...p, show_previous_balance: e.target.checked }))
+                }
+                className="w-5 h-5 accent-primary"
+              />
+            </label>
+            <p className="text-[12px] text-primary bg-soft rounded-lg px-3 py-2">
+              Preview:{' '}
+              <strong>
+                {formatBillNumber(
+                  draftInv.sale_prefix || 'INV-',
+                  Number.parseInt(saleNextSeq, 10) || 1,
+                  draftInv.sale_padding
+                )}
+              </strong>
+            </p>
+            {invError && <p className="text-[12px] text-danger">{invError}</p>}
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <C11_Button
+                type="button"
+                variant="soft"
+                size="md"
+                onClick={() => setShowInvoiceModal(false)}
+              >
+                Cancel
+              </C11_Button>
+              <C11_Button type="submit" size="md">
+                Save
+              </C11_Button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <S45_LogoutConfirmModal open={showLogoutModal} onClose={() => setShowLogoutModal(false)} />
     </C01_MobileShell>
   );
 }
-

@@ -11,6 +11,7 @@ import { C12_FabButton } from '../components/C12_FabButton';
 import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { useDebounce } from '../hooks/useDebounce';
 import { EXPENSE_CATEGORIES } from '../lib/constants';
 import { addDaysISODate, formatDisplayDate, formatPKR, getTodayISODate } from '../lib/formatters';
 import { expenseRepo } from '../repositories';
@@ -32,6 +33,7 @@ const CATEGORY_FILTER_OPTIONS: PickerOption[] = [
 export function S29_ExpensesListScreen() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 200);
   const [categoryFilter, setCategoryFilter] = useState<ExpenseCategory | 'all'>('all');
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('this_month');
   const [pickerType, setPickerType] = useState<'period' | 'category' | null>(null);
@@ -42,7 +44,7 @@ export function S29_ExpensesListScreen() {
     const today = getTodayISODate();
     const weekStart = addDaysISODate(today, -6);
     const monthPrefix = today.slice(0, 7);
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return expenses.filter((e) => {
       if (periodFilter === 'this_week' && e.expense_date < weekStart) return false;
       if (periodFilter === 'this_month' && !e.expense_date.startsWith(monthPrefix)) return false;
@@ -50,7 +52,7 @@ export function S29_ExpensesListScreen() {
       if (q && !e.category.toLowerCase().includes(q) && !e.note.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [expenses, query, categoryFilter, periodFilter]);
+  }, [expenses, debouncedQuery, categoryFilter, periodFilter]);
 
   const totalAmount = useMemo(() => filtered.reduce((s, e) => s + e.amount, 0), [filtered]);
   const periodLabel = PERIOD_OPTIONS.find((o) => o.value === periodFilter)?.label ?? 'This month';

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
@@ -6,7 +6,9 @@ import { C08_KpiCard } from '../components/C08_KpiCard';
 import { C11_Button } from '../components/C11_Button';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatPKR } from '../lib/formatters';
-import { expenseRepo, purchaseRepo, saleRepo } from '../repositories';
+import { buildPeriodSummary } from '../lib/periodSummary';
+import { generateMonthEndPdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
+import { useUIStore } from '../store/uiStore';
 
 // OPEN_QUESTIONS: S38 breakdown uses no comma grouping in the design mockup.
 // We use the app's standard formatPKR (comma-grouped) and note the discrepancy.
@@ -14,37 +16,33 @@ import { expenseRepo, purchaseRepo, saleRepo } from '../repositories';
 type MonthKey = 'Sep 2026' | 'Oct 2026' | 'Nov 2026';
 const MONTHS: MonthKey[] = ['Sep 2026', 'Oct 2026', 'Nov 2026'];
 
-function monthPrefix(label: MonthKey): string {
+function monthRange(label: MonthKey): { startDate: string; endDate: string } {
   const [mon, yr] = label.split(' ');
-  const monthIdx = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(mon);
-  if (monthIdx < 0) return '';
-  return `${yr}-${String(monthIdx + 1).padStart(2, '0')}`;
+  const monthIdx = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(mon);
+  if (monthIdx < 0) return { startDate: '2026-11-01', endDate: '2026-11-30' };
+  const yearNum = Number(yr);
+  const lastDay = new Date(yearNum, monthIdx + 1, 0).getDate();
+  const ym = `${yr}-${String(monthIdx + 1).padStart(2, '0')}`;
+  return { startDate: `${ym}-01`, endDate: `${ym}-${String(lastDay).padStart(2, '0')}` };
 }
 
 export function S38_MonthEndSummaryScreen() {
   const navigate = useNavigate();
+  const showToast = useUIStore((s) => s.showToast);
+  const [pdfBusy, setPdfBusy] = useState(false);
   // Default to the last chip (most recent)
   const [activeMonth, setActiveMonth] = useState<MonthKey>('Nov 2026');
 
-  const { data: allSales } = useAsyncData(() => saleRepo.getAll(), []);
-  const { data: allPurchases } = useAsyncData(() => purchaseRepo.getAll(), []);
-  const { data: allExpenses } = useAsyncData(() => expenseRepo.getAll(), []);
+  const bounds = monthRange(activeMonth);
+  const { data: summary } = useAsyncData(
+    () => buildPeriodSummary({ ...bounds, label: activeMonth, period: 'month' }),
+    [bounds.startDate, bounds.endDate, activeMonth]
+  );
 
-  const prefix = monthPrefix(activeMonth);
-
-  const totalSale = useMemo(
-    () => (allSales ?? []).filter((s) => s.bill_date.startsWith(prefix)).reduce((sum, s) => sum + s.total_amount, 0),
-    [allSales, prefix]
-  );
-  const totalPurchase = useMemo(
-    () => (allPurchases ?? []).filter((p) => p.bill_date.startsWith(prefix)).reduce((sum, p) => sum + p.total_amount, 0),
-    [allPurchases, prefix]
-  );
-  const totalExpense = useMemo(
-    () => (allExpenses ?? []).filter((e) => e.expense_date.startsWith(prefix)).reduce((sum, e) => sum + e.amount, 0),
-    [allExpenses, prefix]
-  );
-  const netProfit = totalSale - totalPurchase - totalExpense;
+  const totalSale = summary?.totalSale ?? 0;
+  const totalPurchase = summary?.totalPurchase ?? 0;
+  const totalExpense = summary?.totalExpense ?? 0;
+  const netProfit = summary?.netProfit ?? 0;
 
   const maxBar = Math.max(totalSale, 1);
 
@@ -115,9 +113,53 @@ export function S38_MonthEndSummaryScreen() {
           <p className="text-[12px] text-muted mt-1">Net profit = Sale − Purchase − Expense</p>
         </div>
 
-        {/* Back button */}
-        <div className="mt-auto">
-          <C11_Button variant="primary" onClick={() => navigate('/reports')}>
+        {/* Action & Back buttons */}
+        <div className="mt-auto flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            <C11_Button
+              variant="primary"
+              disabled={pdfBusy}
+              onClick={async () => {
+                setPdfBusy(true);
+                try {
+                  const latest =
+                    summary ??
+                    (await buildPeriodSummary({ ...bounds, label: activeMonth, period: 'month' }));
+                  const res = await generateMonthEndPdf(latest);
+                  const outcome = await shareOrDownloadPdf(res, false);
+                  showToast(outcome === 'shared' ? 'Summary shared.' : `Downloaded ${res.filename}`);
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'PDF failed.');
+                } finally {
+                  setPdfBusy(false);
+                }
+              }}
+            >
+              {pdfBusy ? 'Generating...' : 'Download PDF'}
+            </C11_Button>
+            <C11_Button
+              variant="soft"
+              disabled={pdfBusy}
+              onClick={async () => {
+                setPdfBusy(true);
+                try {
+                  const latest =
+                    summary ??
+                    (await buildPeriodSummary({ ...bounds, label: activeMonth, period: 'month' }));
+                  const res = await generateMonthEndPdf(latest);
+                  const outcome = await shareOrDownloadPdf(res, true);
+                  showToast(outcome === 'shared' ? 'Summary shared.' : `Downloaded ${res.filename}`);
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Share failed.');
+                } finally {
+                  setPdfBusy(false);
+                }
+              }}
+            >
+              Share
+            </C11_Button>
+          </div>
+          <C11_Button variant="soft" onClick={() => navigate('/reports')}>
             Back to reports
           </C11_Button>
         </div>

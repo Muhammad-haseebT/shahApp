@@ -16,6 +16,11 @@ import { S10_SalesListScreen } from "../screens/S10_SalesListScreen";
 import { S11_NewSaleScreen } from "../screens/S11_NewSaleScreen";
 import { S12_SaleBillDetailScreen } from "../screens/S12_SaleBillDetailScreen";
 
+// Estimates
+import { EstimatesListScreen } from "../screens/EstimatesListScreen";
+import { NewEstimateScreen } from "../screens/NewEstimateScreen";
+import { EstimateDetailScreen } from "../screens/EstimateDetailScreen";
+
 // Purchases
 import { S13_PurchasesListScreen } from "../screens/S13_PurchasesListScreen";
 import { S14_NewPurchaseScreen } from "../screens/S14_NewPurchaseScreen";
@@ -98,6 +103,12 @@ export function AppRouter() {
         <Route path="/sales/new" element={<S11_NewSaleScreen />} />
         <Route path="/sales/:id/edit" element={<S11_NewSaleScreen />} />
         <Route path="/sales/:id" element={<S12_SaleBillDetailScreen />} />
+
+        {/* Estimates */}
+        <Route path="/estimates" element={<EstimatesListScreen />} />
+        <Route path="/estimates/new" element={<NewEstimateScreen />} />
+        <Route path="/estimates/:id/edit" element={<NewEstimateScreen />} />
+        <Route path="/estimates/:id" element={<EstimateDetailScreen />} />
 
         {/* Purchases — /new before /:id */}
         <Route path="/purchases" element={<S13_PurchasesListScreen />} />

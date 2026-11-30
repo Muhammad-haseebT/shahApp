@@ -27,6 +27,8 @@ Items marked `[UNCLEAR]` or `[NOT AVAILABLE]` in `egg-business-ui-spec.txt`, alo
 10. **S36 Reports — Header-right circular button:** Spec marks `[UNCLEAR]`. Left as non-functional.
 11. **S39 Search — "Clear" link behavior:** Clears search query and restores default populated results.
 12. **S42 Change Password — Current password check:** Spec notes `"current must match login"`; mock/local only in Phase 3 (no backend auth).
+13. **List Screen Search Fields (Owner-Approved):** Added debounced `C04_SearchInput` to `S10`, `S13`, `S16`/`S17` (movements), `S19`, `S24`, `S29`, and `S32` Ledger panels (`Customers`, `Suppliers`, `Sales`), combined with existing chip filters.
+14. **Empty States & S50–S52:** Built simple `C16_EmptyState` empty states on all list screens and movement history; S50–S52 spec is not ready.
 
 ---
 
@@ -38,3 +40,4 @@ Items marked `[UNCLEAR]` or `[NOT AVAILABLE]` in `egg-business-ui-spec.txt`, alo
 4. **Payment Overpayment / Credit Limit Enforcement (`S23`, `S28`):** Payments are not hard-blocked if they exceed current balance (or customer credit limit), pending business-rule confirmation.
 5. **Backend Sync (`src/sync/`):** `sync_queue` outbox records all mutations locally; actual Supabase push/pull sync is deferred.
 6. **S50–S52:** Spec not finished (`BATCH COVERAGE: S01..S49 = 49/52`). Deferred until spec is completed.
+7. **Advance / Overpayment Handling (S11, S14, S23, S28):** Current rule — paid amount is capped at bill total, so overpayments and advance deposits are not supported. Business decision needed: should a customer be able to pay more than the bill total to build a credit balance? If yes, the validation rule in `saleRepo` / `purchaseRepo` and the UI inline error must be relaxed, and balance math must handle negative `balance_amount`. Deferred until business confirms.

@@ -1,11 +1,14 @@
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
+import { C04_SearchInput } from '../components/C04_SearchInput';
 import { C07_StatusChip } from '../components/C07_StatusChip';
 import { C06_SectionHeader } from '../components/C06_SectionHeader';
 import { C11_Button } from '../components/C11_Button';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { useDebounce } from '../hooks/useDebounce';
 import { formatDisplayDate } from '../lib/formatters';
 import { productRepo } from '../repositories';
 import { formatStock, getEggsPerTray } from '../lib/eggUnits';
@@ -13,9 +16,23 @@ import { formatStock, getEggsPerTray } from '../lib/eggUnits';
 export function S17_ItemStockHistoryScreen() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 200);
 
   const { data: product, loading: loadingProd } = useAsyncData(() => productRepo.getByIdWithStock(id!), [id]);
   const { data: movements, loading: loadingMov } = useAsyncData(() => productRepo.getMovementsByProduct(id!), [id]);
+
+  const filteredMovements = useMemo(() => {
+    if (!movements) return [];
+    const q = debouncedQuery.trim().toLowerCase();
+    if (!q) return movements;
+    return movements.filter(
+      (m) =>
+        m.party_name.toLowerCase().includes(q) ||
+        m.note.toLowerCase().includes(q) ||
+        m.reason.toLowerCase().includes(q)
+    );
+  }, [movements, debouncedQuery]);
 
   const loading = loadingProd || loadingMov;
 
@@ -49,11 +66,16 @@ export function S17_ItemStockHistoryScreen() {
 
         {/* Movement History */}
         <C06_SectionHeader title="Stock history" />
-        {!movements || movements.length === 0 ? (
-          <div className="bg-surface rounded-2xl p-4 text-sm text-muted text-center">No movements recorded.</div>
+        <C04_SearchInput value={query} onChange={setQuery} placeholder="Search movements..." />
+        {filteredMovements.length === 0 ? (
+          <C16_EmptyState
+            title="No movements found"
+            description="Stock movements from sales, purchases, and manual adjustments will appear here."
+            icon="item"
+          />
         ) : (
           <div className="flex flex-col gap-3">
-            {movements.map((m) => {
+            {filteredMovements.map((m) => {
               const isIn = m.quantity > 0;
               return (
                 <button

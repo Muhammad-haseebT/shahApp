@@ -322,6 +322,12 @@
 - [ ] **S48** Recording payment (S23 / S28) shows "Payment recorded" modal; `Back to profile` navigates to customer/supplier profile
 - [ ] **S49** Updating customer (S21), supplier (S26), or password (S42) shows "Changes saved" modal and `Done` routes to the profile/settings screen
 
+### Form Validation, Estimates & PDF Visuals (Steps 1–3)
+- [ ] **S11 / S14 Paid Validation** — Entering Paid > Total shows `"Paid amount cannot exceed bill total (PKR X)"`, disables Save, and `saleRepo`/`purchaseRepo` reject bypass attempts
+- [ ] **S11 Live Stock Banner** — Displays `Available: X trays + Y eggs` and live `After this sale: ...` summed across all lines; edit mode adds back this sale's own movements
+- [ ] **S10 / S11 / S39 Estimates** — `Sales | Estimates` switches in place on S10; S11 `Estimate` mode hides Paid/Due Date and supports walk-in fields; `Convert to sale` marks estimate converted in the same transaction; S39 shows Estimates group
+- [ ] **PDF Visuals** — Invoice Ref/Date rule sits cleanly below text baseline; footer swoosh has pure white background; Sales Report & Month-End PDFs match in-app `buildPeriodSummary` numbers and render full-width charts & tables
+
 ---
 
-*Last updated: Phase 4 complete — S04–S49*
+*Last updated: Steps 1–3 complete*

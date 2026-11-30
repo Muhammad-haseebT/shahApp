@@ -19,6 +19,7 @@ export function S20_AddCustomerScreen() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [openingBalance, setOpeningBalance] = useState('0');
+  const [balanceDirection, setBalanceDirection] = useState<'owes_me' | 'i_owe'>('owes_me');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -37,7 +38,9 @@ export function S20_AddCustomerScreen() {
     if (Object.keys(e2).length) { setErrors(e2); return; }
     setSaving(true);
     try {
-      await customerRepo.create({ name, phone, address, opening_balance: toIntegerPKR(openingBalance), notes }, user);
+      const absAmt = Math.abs(toIntegerPKR(openingBalance));
+      const signedOpening = absAmt === 0 ? 0 : balanceDirection === 'owes_me' ? absAmt : -absAmt;
+      await customerRepo.create({ name, phone, address, opening_balance: signedOpening, notes }, user);
       showToast('Customer saved.');
       navigate('/customers', { replace: true });
     } catch (err) {
@@ -51,11 +54,46 @@ export function S20_AddCustomerScreen() {
     <C01_MobileShell showTopAccent={false}>
       <C03_Header title="Add Customer" backTo="/customers" />
       <form onSubmit={handleSave} className="flex-1 px-4 pb-8 flex flex-col gap-4">
-        <C10_FormField label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ahmed Traders" error={errors.name} />
-        <C10_FormField label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0300-1234567" error={errors.phone} />
-        <C10_FormField label="Address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Main Bazaar, Lahore" />
-        <C10_FormField label="Opening balance (PKR)" type="number" min={0} value={openingBalance} onChange={(e) => setOpeningBalance(e.target.value)} />
-        <C10_FormField label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Regular retail customer" />
+        <C10_FormField label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Customer name" error={errors.name} />
+        <C10_FormField label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="03XX-XXXXXXX" error={errors.phone} />
+        <C10_FormField label="Address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Address" />
+        <div className="flex flex-col gap-1.5">
+          <C10_FormField
+            label="Opening balance"
+            type="number"
+            min={0}
+            value={openingBalance}
+            onChange={(e) => setOpeningBalance(e.target.value)}
+          />
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Opening balance direction">
+            <button
+              type="button"
+              onClick={() => setBalanceDirection('owes_me')}
+              className={`min-h-[40px] rounded-xl text-[12px] font-semibold border transition-colors ${
+                balanceDirection === 'owes_me'
+                  ? 'bg-soft border-primary text-primary'
+                  : 'bg-surface border-border-subtle text-muted'
+              }`}
+            >
+              Customer owes me
+            </button>
+            <button
+              type="button"
+              onClick={() => setBalanceDirection('i_owe')}
+              className={`min-h-[40px] rounded-xl text-[12px] font-semibold border transition-colors ${
+                balanceDirection === 'i_owe'
+                  ? 'bg-soft border-primary text-primary'
+                  : 'bg-surface border-border-subtle text-muted'
+              }`}
+            >
+              I owe (Advance)
+            </button>
+          </div>
+          <p className="text-[11px] text-muted">
+            Amount already pending before you started using this app. Leave 0 for a new party.
+          </p>
+        </div>
+        <C10_FormField label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes" />
         {errors.form && <p className="text-[12px] text-danger">{errors.form}</p>}
         <div className="mt-auto pt-2">
           <C11_Button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save customer'}</C11_Button>

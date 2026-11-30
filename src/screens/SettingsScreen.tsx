@@ -56,10 +56,10 @@ export function SettingsScreen() {
   const handleReset = async () => {
     setBusy(true);
     try {
-      await settingsRepo.resetDemoData();
-      showToast('Demo egg business data reset.');
+      await settingsRepo.eraseAllLocalData();
+      showToast('All local data erased.');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Reset failed.');
+      showToast(err instanceof Error ? err.message : 'Erase failed.');
     } finally {
       setBusy(false);
     }
@@ -104,7 +104,7 @@ export function SettingsScreen() {
             className="hidden"
           />
           <C11_Button variant="danger" size="md" disabled={busy} onClick={handleReset}>
-            Reset Demo Data
+            Erase all local data
           </C11_Button>
         </div>
 

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
@@ -7,8 +8,11 @@ import { C08_KpiCard } from '../components/C08_KpiCard';
 import { C09_RecordCard } from '../components/C09_RecordCard';
 import { C11_Button } from '../components/C11_Button';
 import { C16_EmptyState } from '../components/C16_EmptyState';
+import { StatementRangeModal } from '../components/StatementRangeModal';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatDisplayDate, formatPKR, getInitials } from '../lib/formatters';
+import { generateStatementPdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
+import { buildPartyStatement } from '../lib/statementBuilder';
 import { customerRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 
@@ -16,6 +20,8 @@ export function S22_CustomerProfileScreen() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const showToast = useUIStore((s) => s.showToast);
+  const [stmtOpen, setStmtOpen] = useState(false);
+  const [stmtBusy, setStmtBusy] = useState(false);
   const { data: profile, loading } = useAsyncData(() => customerRepo.getByIdWithProfile(id!), [id]);
 
   if (loading) return (
@@ -56,8 +62,20 @@ export function S22_CustomerProfileScreen() {
 
         {/* Receivable Card */}
         <div className="bg-surface rounded-2xl p-4 shadow-card">
-          <p className="text-[12px] text-muted">Receivable — money owed to you</p>
-          <p className="text-[28px] font-bold text-primary mt-1">{formatPKR(balance_receivable)}</p>
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-subtle text-[12px]">
+            <span className="text-muted">Opening balance</span>
+            <span className="font-semibold text-ink">
+              {customer.opening_balance < 0
+                ? `${formatPKR(Math.abs(customer.opening_balance))} (Advance)`
+                : formatPKR(customer.opening_balance)}
+            </span>
+          </div>
+          <p className="text-[12px] text-muted">
+            {balance_receivable < 0 ? 'Advance held — you owe customer' : 'Receivable — money owed to you'}
+          </p>
+          <p className="text-[28px] font-bold text-primary mt-1">
+            {balance_receivable < 0 ? formatPKR(Math.abs(balance_receivable)) : formatPKR(balance_receivable)}
+          </p>
           {totalBilled > 0 && (
             <div className="mt-2 w-full h-2 rounded-full bg-border-subtle overflow-hidden">
               <div className="h-full rounded-full bg-primary" style={{ width: `${paidPercent}%` }} />
@@ -73,8 +91,8 @@ export function S22_CustomerProfileScreen() {
           <C11_Button size="md" fullWidth className="col-span-3" onClick={() => navigate(`/customers/${id}/receive-payment`)}>
             Receive payment
           </C11_Button>
-          <C11_Button size="md" variant="soft" fullWidth className="col-span-2" onClick={() => showToast('PDF coming soon.')}>
-            Bill as PDF
+          <C11_Button size="md" variant="soft" fullWidth className="col-span-2" onClick={() => setStmtOpen(true)}>
+            Statement PDF
           </C11_Button>
         </div>
 
@@ -98,6 +116,36 @@ export function S22_CustomerProfileScreen() {
           </div>
         )}
       </div>
+
+      <StatementRangeModal
+        open={stmtOpen}
+        partyName={customer.name}
+        busy={stmtBusy}
+        onClose={() => setStmtOpen(false)}
+        onGenerate={async (startDate, endDate, preferShare) => {
+          setStmtBusy(true);
+          try {
+            const stmt = buildPartyStatement({
+              party_name: customer.name,
+              party_phone: customer.phone,
+              party_type: 'customer',
+              opening_balance: customer.opening_balance,
+              bills: profile.recent_bills,
+              payments: profile.payments,
+              start_date: startDate,
+              end_date: endDate,
+            });
+            const res = await generateStatementPdf(stmt);
+            const outcome = await shareOrDownloadPdf(res, preferShare);
+            showToast(outcome === 'shared' ? 'Statement shared.' : `Downloaded ${res.filename}`);
+            setStmtOpen(false);
+          } catch (err) {
+            showToast(err instanceof Error ? err.message : 'Statement PDF failed.');
+          } finally {
+            setStmtBusy(false);
+          }
+        }}
+      />
     </C01_MobileShell>
   );
 }

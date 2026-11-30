@@ -11,6 +11,7 @@ import { C12_FabButton } from '../components/C12_FabButton';
 import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { useDebounce } from '../hooks/useDebounce';
 import { addDaysISODate, formatDisplayDate, formatPKR, getTodayISODate } from '../lib/formatters';
 import { purchaseRepo } from '../repositories';
 import type { StoredBillStatus } from '../types/models';
@@ -29,6 +30,7 @@ const PERIOD_OPTIONS: PickerOption[] = [
 export function S13_PurchasesListScreen() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 200);
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('this_month');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
@@ -39,7 +41,7 @@ export function S13_PurchasesListScreen() {
     const today = getTodayISODate();
     const weekStart = addDaysISODate(today, -6);
     const monthPrefix = today.slice(0, 7);
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
 
     return purchases.filter((p) => {
       if (periodFilter === 'this_week' && p.bill_date < weekStart) return false;
@@ -48,7 +50,7 @@ export function S13_PurchasesListScreen() {
       if (!q) return true;
       return p.supplier_name.toLowerCase().includes(q) || p.bill_no.toLowerCase().includes(q);
     });
-  }, [purchases, query, periodFilter, statusFilter]);
+  }, [purchases, debouncedQuery, periodFilter, statusFilter]);
 
   const totalAmount = useMemo(() => filtered.reduce((s, p) => s + p.total_amount, 0), [filtered]);
   const periodLabel = PERIOD_OPTIONS.find((o) => o.value === periodFilter)?.label ?? 'This month';

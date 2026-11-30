@@ -4,6 +4,8 @@ import type {
   CustomerRecord,
   CustomerWithBalance,
   EggUnit,
+  EstimateItemRecord,
+  EstimateRecord,
   ExpenseCategory,
   ExpenseRecord,
   PaymentMethod,
@@ -110,6 +112,7 @@ export interface CreateSaleInput {
   paid_amount: number;
   notes?: string;
   items: BillLineInput[];
+  from_estimate_id?: string;
 }
 
 export interface SaleDetailData {
@@ -119,7 +122,9 @@ export interface SaleDetailData {
 
 export interface ISaleRepo {
   getAll(): Promise<SaleWithComputedStatus[]>;
+  getByDateRange(startDate: string, endDate: string): Promise<SaleWithComputedStatus[]>;
   getByIdWithItems(id: string): Promise<SaleDetailData | null>;
+  getSaleMovementPieces(saleId: string): Promise<number>;
   createSale(input: CreateSaleInput, user: CurrentUser): Promise<SaleRecord>;
   updateSale(id: string, input: CreateSaleInput, user: CurrentUser): Promise<SaleRecord>;
   softDelete(id: string, user: CurrentUser): Promise<void>;
@@ -140,6 +145,7 @@ export interface PurchaseDetailData {
 
 export interface IPurchaseRepo {
   getAll(): Promise<PurchaseRecord[]>;
+  getByDateRange(startDate: string, endDate: string): Promise<PurchaseRecord[]>;
   getByIdWithItems(id: string): Promise<PurchaseDetailData | null>;
   createPurchase(input: CreatePurchaseInput, user: CurrentUser): Promise<PurchaseRecord>;
   updatePurchase(id: string, input: CreatePurchaseInput, user: CurrentUser): Promise<PurchaseRecord>;
@@ -169,6 +175,7 @@ export interface ExpenseInput {
 
 export interface IExpenseRepo {
   getAll(): Promise<ExpenseRecord[]>;
+  getByDateRange(startDate: string, endDate: string): Promise<ExpenseRecord[]>;
   getById(id: string): Promise<ExpenseRecord | null>;
   create(input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord>;
   update(id: string, input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord>;
@@ -199,9 +206,47 @@ export interface IDashboardRepo {
   getSummary(): Promise<DashboardSummary>;
 }
 
+export interface CreateEstimateInput {
+  customer_id: string | null;
+  customer_name: string;
+  customer_phone?: string;
+  customer_address?: string;
+  estimate_date?: string;
+  valid_until?: string;
+  notes?: string;
+  items: BillLineInput[];
+}
+
+export interface EstimateDetailData {
+  estimate: EstimateRecord;
+  items: EstimateItemRecord[];
+}
+
+export interface IEstimateRepo {
+  getAll(): Promise<EstimateRecord[]>;
+  getByIdWithItems(id: string): Promise<EstimateDetailData | null>;
+  createEstimate(input: CreateEstimateInput, user: CurrentUser): Promise<EstimateRecord>;
+  updateEstimate(id: string, input: CreateEstimateInput, user: CurrentUser): Promise<EstimateRecord>;
+  markConverted(id: string, saleId: string, user: CurrentUser): Promise<void>;
+  softDelete(id: string, user: CurrentUser): Promise<void>;
+}
+
+export interface InvoiceCounterInfo {
+  sale_prefix: string;
+  sale_next_seq: number;
+  purchase_prefix: string;
+  estimate_prefix: string;
+  has_sales: boolean;
+}
+
 export interface ISettingsRepo {
   initializeWorkspace(): Promise<void>;
   exportJSON(): Promise<string>;
   importJSON(rawJson: string): Promise<void>;
-  resetDemoData(): Promise<void>;
+  eraseAllLocalData(): Promise<void>;
+  getInvoiceCounterInfo(): Promise<InvoiceCounterInfo>;
+  updateInvoiceCounterInfo(
+    input: { sale_prefix: string; sale_next_seq: number; purchase_prefix: string; estimate_prefix?: string },
+    user: CurrentUser
+  ): Promise<void>;
 }

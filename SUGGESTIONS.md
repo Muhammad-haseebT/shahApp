@@ -67,6 +67,7 @@
 23. **Skeleton Reuse** — `C17_SkeletonList` is wired on `S10_SalesListScreen`; reuse it across `S13`, `S16`, `S19`, `S24`, `S29`, and `S32` to replace plain `Loading...` text.
 24. **Legacy `SettingsScreen.tsx` Removal** — `src/screens/SettingsScreen.tsx` is superseded by `S41_SettingsScreen.tsx` and can be removed once verified no external links reference it.
 25. **Consistent Sticky Action Bar** — Extract a shared sticky bottom CTA wrapper for form screens (`S11`, `S14`, `S20`, `S21`, `S23`, `S25`, `S26`, `S28`, `S30`, `S31`) with `pb-[env(safe-area-inset-bottom)]`.
+26. **Stock Value Adjustment for True Profit (`S36`, `S38`)** — Currently `Net profit = Sale - Purchase - Expense` is cash/bill-flow based: if you buy 100 trays near month-end and only sell 20, the unsold 80 trays' purchase cost depresses that month's profit. Adding `(Closing Stock Value - Opening Stock Value)` via FIFO or weighted-average cost gives true accrual/COGS profit.
 
 ---
 

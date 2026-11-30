@@ -10,6 +10,7 @@ import { C09_RecordCard } from '../components/C09_RecordCard';
 import { C12_FabButton } from '../components/C12_FabButton';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { useDebounce } from '../hooks/useDebounce';
 import { formatPKR } from '../lib/formatters';
 import { customerRepo } from '../repositories';
 import type { ComputedPartyStatus } from '../types/models';
@@ -21,18 +22,19 @@ const STATUS_TINT: Record<ComputedPartyStatus, 'success' | 'warning' | 'danger' 
 export function S19_CustomerListScreen() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query, 200);
   const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'partial' | 'overdue'>('all');
   const { data: customers, loading } = useAsyncData(() => customerRepo.getAllWithBalances(), []);
 
   const filtered = useMemo(() => {
     if (!customers) return [];
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return customers.filter((c) => {
       if (statusFilter !== 'all' && c.computed_status !== statusFilter) return false;
       if (!q) return true;
-      return c.name.toLowerCase().includes(q) || c.phone.includes(q);
+      return c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q);
     });
-  }, [customers, query, statusFilter]);
+  }, [customers, debouncedQuery, statusFilter]);
 
   const totalReceivable = useMemo(() => filtered.reduce((s, c) => s + c.balance_receivable, 0), [filtered]);
 

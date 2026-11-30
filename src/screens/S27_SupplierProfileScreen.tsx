@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
@@ -7,8 +8,11 @@ import { C08_KpiCard } from '../components/C08_KpiCard';
 import { C09_RecordCard } from '../components/C09_RecordCard';
 import { C11_Button } from '../components/C11_Button';
 import { C16_EmptyState } from '../components/C16_EmptyState';
+import { StatementRangeModal } from '../components/StatementRangeModal';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatDisplayDate, formatPKR, getInitials } from '../lib/formatters';
+import { generateStatementPdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
+import { buildPartyStatement } from '../lib/statementBuilder';
 import { supplierRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 
@@ -16,6 +20,8 @@ export function S27_SupplierProfileScreen() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const showToast = useUIStore((s) => s.showToast);
+  const [stmtOpen, setStmtOpen] = useState(false);
+  const [stmtBusy, setStmtBusy] = useState(false);
   const { data: profile, loading } = useAsyncData(() => supplierRepo.getByIdWithProfile(id!), [id]);
 
   if (loading) return (
@@ -55,8 +61,20 @@ export function S27_SupplierProfileScreen() {
 
         {/* Payable Card */}
         <div className="bg-surface rounded-2xl p-4 shadow-card">
-          <p className="text-[12px] text-muted">Payable — money you owe</p>
-          <p className="text-[28px] font-bold text-danger mt-1">{formatPKR(balance_payable)}</p>
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-subtle text-[12px]">
+            <span className="text-muted">Opening balance</span>
+            <span className="font-semibold text-ink">
+              {supplier.opening_balance < 0
+                ? `${formatPKR(Math.abs(supplier.opening_balance))} (Supplier owes me)`
+                : formatPKR(supplier.opening_balance)}
+            </span>
+          </div>
+          <p className="text-[12px] text-muted">
+            {balance_payable < 0 ? 'Advance — supplier owes you' : 'Payable — money you owe'}
+          </p>
+          <p className="text-[28px] font-bold text-danger mt-1">
+            {balance_payable < 0 ? formatPKR(Math.abs(balance_payable)) : formatPKR(balance_payable)}
+          </p>
           {totalBilled > 0 && (
             <div className="mt-2 w-full h-2 rounded-full bg-border-subtle overflow-hidden">
               <div className="h-full rounded-full bg-danger" style={{ width: `${paidPercent}%` }} />
@@ -67,7 +85,7 @@ export function S27_SupplierProfileScreen() {
 
         <div className="grid grid-cols-5 gap-3">
           <C11_Button size="md" fullWidth className="col-span-3" onClick={() => navigate(`/suppliers/${id}/make-payment`)}>Make payment</C11_Button>
-          <C11_Button size="md" variant="soft" fullWidth className="col-span-2" onClick={() => showToast('PDF coming soon.')}>Bill as PDF</C11_Button>
+          <C11_Button size="md" variant="soft" fullWidth className="col-span-2" onClick={() => setStmtOpen(true)}>Statement PDF</C11_Button>
         </div>
 
         <C06_SectionHeader title="Recent bills" />
@@ -89,6 +107,36 @@ export function S27_SupplierProfileScreen() {
           </div>
         )}
       </div>
+
+      <StatementRangeModal
+        open={stmtOpen}
+        partyName={supplier.name}
+        busy={stmtBusy}
+        onClose={() => setStmtOpen(false)}
+        onGenerate={async (startDate, endDate, preferShare) => {
+          setStmtBusy(true);
+          try {
+            const stmt = buildPartyStatement({
+              party_name: supplier.name,
+              party_phone: supplier.phone,
+              party_type: 'supplier',
+              opening_balance: supplier.opening_balance,
+              bills: profile.recent_bills,
+              payments: profile.payments,
+              start_date: startDate,
+              end_date: endDate,
+            });
+            const res = await generateStatementPdf(stmt);
+            const outcome = await shareOrDownloadPdf(res, preferShare);
+            showToast(outcome === 'shared' ? 'Statement shared.' : `Downloaded ${res.filename}`);
+            setStmtOpen(false);
+          } catch (err) {
+            showToast(err instanceof Error ? err.message : 'Statement PDF failed.');
+          } finally {
+            setStmtBusy(false);
+          }
+        }}
+      />
     </C01_MobileShell>
   );
 }
