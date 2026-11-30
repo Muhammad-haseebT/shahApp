@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 // Auth screens
 import { S04_SplashScreen } from "../screens/S04_SplashScreen";
@@ -63,9 +64,18 @@ import { S42_ChangePasswordScreen } from "../screens/S42_ChangePasswordScreen";
 // Legacy Settings (kept for backward compat — alias to S41)
 // SettingsScreen is no longer mounted but kept as a file reference
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <Routes>
         {/* Root redirect */}
         <Route path="/" element={<Navigate to="/splash" replace />} />

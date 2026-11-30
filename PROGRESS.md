@@ -107,8 +107,9 @@
 | `PLAN.md` | ✅ |
 | `PROGRESS.md` | ✅ |
 | `OPEN_QUESTIONS.md` | ✅ |
-| `TESTING_CHECKLIST.md` | ✅ |
+| `TESTING_CHECKLIST.md` | ✅ (S04–S49) |
 | `SUGGESTIONS.md` | ✅ |
+| `ANDROID_READINESS.md` | ✅ |
 
 ---
 

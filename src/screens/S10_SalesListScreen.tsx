@@ -10,6 +10,7 @@ import { C09_RecordCard } from '../components/C09_RecordCard';
 import { C12_FabButton } from '../components/C12_FabButton';
 import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
 import { C16_EmptyState } from '../components/C16_EmptyState';
+import { C17_SkeletonList } from '../components/C17_SkeletonList';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { addDaysISODate, formatDisplayDate, formatPKR, getTodayISODate } from '../lib/formatters';
 import { saleRepo } from '../repositories';
@@ -102,7 +103,7 @@ export function S10_SalesListScreen() {
         </p>
 
         {loading ? (
-          <div className="bg-surface rounded-2xl p-4 text-sm text-muted">Loading sales...</div>
+          <C17_SkeletonList rows={4} />
         ) : filtered.length === 0 ? (
           <C16_EmptyState
             title="No sales found"

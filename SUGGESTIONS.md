@@ -60,4 +60,14 @@
 
 ---
 
+## Code Review Minor Findings & Polish
+
+21. **Modal Focus Trapping (`S43`–`S45`, `SuccessModal`, `C13_PickerModal`)** — Trap `Tab` focus inside open modals and restore focus to the trigger button on close.
+22. **List Search Debounce (`S10`, `S13`, `S19`, `S24`, `S29`)** — `S39` debounces search at 300ms; apply the same shared `useDebounce` hook to `C04_SearchInput` if customer/sales lists grow beyond ~500 records.
+23. **Skeleton Reuse** — `C17_SkeletonList` is wired on `S10_SalesListScreen`; reuse it across `S13`, `S16`, `S19`, `S24`, `S29`, and `S32` to replace plain `Loading...` text.
+24. **Legacy `SettingsScreen.tsx` Removal** — `src/screens/SettingsScreen.tsx` is superseded by `S41_SettingsScreen.tsx` and can be removed once verified no external links reference it.
+25. **Consistent Sticky Action Bar** — Extract a shared sticky bottom CTA wrapper for form screens (`S11`, `S14`, `S20`, `S21`, `S23`, `S25`, `S26`, `S28`, `S30`, `S31`) with `pb-[env(safe-area-inset-bottom)]`.
+
+---
+
 *Add new suggestions here with a one-line description. Never implement without spec approval.*

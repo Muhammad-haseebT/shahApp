@@ -1,4 +1,4 @@
-import { useState, type InputHTMLAttributes } from 'react';
+import { useId, useState, type InputHTMLAttributes } from 'react';
 import { Icon, type IconName } from './Icon';
 
 interface FormFieldProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -19,13 +19,18 @@ export function C10_FormField({
   className = '',
   ...rest
 }: FormFieldProps) {
+  const inputId = useId();
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === 'password';
-  const effectiveType = isPassword && showPassword ? 'text' : type;
+  const isPhone = !type && label.toLowerCase().includes('phone');
+  const resolvedType = isPhone ? 'tel' : type;
+  const effectiveType = isPassword && showPassword ? 'text' : resolvedType;
+  const resolvedInputMode =
+    rest.inputMode ?? (resolvedType === 'number' ? 'numeric' : isPhone ? 'tel' : undefined);
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-[12px] text-muted font-medium">{label}</label>
+      <label htmlFor={inputId} className="text-[12px] text-muted font-medium">{label}</label>
       <div
         onClick={onTapSelect}
         className={`relative flex items-center bg-surface h-[52px] rounded-xl border overflow-hidden ${
@@ -36,7 +41,9 @@ export function C10_FormField({
         {leftIcon && <Icon name={leftIcon} size={18} className="text-muted ml-3.5 shrink-0" />}
         <input
           {...rest}
+          id={inputId}
           type={effectiveType}
+          inputMode={resolvedInputMode}
           readOnly={Boolean(onTapSelect) || rest.readOnly}
           className={`w-full h-full bg-transparent ${leftIcon ? 'px-3' : 'px-4'} text-[14px] text-ink placeholder:text-muted/70 focus:outline-none ${
             onTapSelect ? 'cursor-pointer' : ''
@@ -53,7 +60,7 @@ export function C10_FormField({
           </button>
         )}
       </div>
-      {error && <p className="text-[12px] text-danger">{error}</p>}
+      {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
     </div>
   );
 }

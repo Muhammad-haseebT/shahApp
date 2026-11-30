@@ -16,7 +16,9 @@ export function C04_SearchInput({
       <div className="w-1 h-full bg-primary shrink-0" />
       <Icon name="search" size={16} className="text-muted ml-3 shrink-0" />
       <input
-        type="text"
+        type="search"
+        inputMode="search"
+        aria-label={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
