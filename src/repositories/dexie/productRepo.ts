@@ -12,7 +12,7 @@ import type {
   CreateProductInput,
   IProductRepo,
 } from '../interfaces';
-import { assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
+import { assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync, getStockAsOf as getStockAsOfHelper } from './helpers';
 
 function computeProductStock(
   product: ProductRecord,
@@ -149,7 +149,7 @@ export class DexieProductRepo implements IProductRepo {
           reference_id: null,
           reference_type: 'manual',
           party_name: input.note?.trim() || (type === 'in' ? 'Stock In' : 'Stock Adjustment'),
-          movement_date: getTodayISODate(),
+          movement_date: input.movement_date ?? getTodayISODate(),
           note: input.note?.trim() ?? '',
           ...buildCreateMeta(user),
         };
@@ -206,6 +206,10 @@ export class DexieProductRepo implements IProductRepo {
     });
 
     return movement;
+  }
+
+  async getStockAsOf(productId: string, asOfDate: string): Promise<number> {
+    return getStockAsOfHelper(productId, asOfDate);
   }
 
   async softDelete(id: string, user: CurrentUser): Promise<void> {

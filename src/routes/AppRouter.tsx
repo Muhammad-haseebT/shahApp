@@ -106,7 +106,7 @@ export function AppRouter() {
 
         {/* Estimates */}
         <Route path="/estimates" element={<EstimatesListScreen />} />
-        <Route path="/estimates/new" element={<NewEstimateScreen />} />
+        <Route path="/estimates/new" element={<S11_NewSaleScreen fixedMode="estimate" />} />
         <Route path="/estimates/:id/edit" element={<NewEstimateScreen />} />
         <Route path="/estimates/:id" element={<EstimateDetailScreen />} />
 

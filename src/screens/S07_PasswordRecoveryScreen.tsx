@@ -4,20 +4,30 @@ import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
 import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
+import { sendSupabasePasswordReset } from '../lib/authSession';
 
 export function S07_PasswordRecoveryScreen() {
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState('owner@eggtraders.pk');
   const [error, setError] = useState<string | undefined>();
+  const [sending, setSending] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!identifier.trim()) {
-      setError('Enter your registered email or phone.');
+    const email = identifier.trim();
+    if (!email) {
+      setError('Enter your registered email.');
+      return;
+    }
+    setSending(true);
+    const { error: resetErr } = await sendSupabasePasswordReset(email);
+    setSending(false);
+    if (resetErr) {
+      setError(resetErr);
       return;
     }
     setError(undefined);
-    navigate('/recovery-sent', { state: { identifier } });
+    navigate('/recovery-sent', { state: { identifier: email } });
   };
 
   return (
@@ -42,7 +52,9 @@ export function S07_PasswordRecoveryScreen() {
             placeholder="owner@eggtraders.pk"
             error={error}
           />
-          <C11_Button type="submit">Send reset link</C11_Button>
+          <C11_Button type="submit" disabled={sending}>
+            {sending ? 'Sending...' : 'Send reset link'}
+          </C11_Button>
         </form>
       </div>
     </C01_MobileShell>

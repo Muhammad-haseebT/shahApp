@@ -8,6 +8,7 @@ import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModa
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { PAYMENT_METHODS } from '../lib/constants';
 import { formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { customerRepo, paymentRepo } from '../repositories';
@@ -35,6 +36,7 @@ export function S23_ReceivePaymentScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  useUnsavedChanges(!showSuccess && Boolean(amount.trim() || note.trim()));
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const outstanding = profile?.customer.balance_receivable ?? 0;

@@ -6,7 +6,7 @@ import { C07_StatusChip } from '../components/C07_StatusChip';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
-import { formatDisplayDate, formatPKR } from '../lib/formatters';
+import { formatDisplayDate, formatPKR, formatPartyBalance } from '../lib/formatters';
 import { formatStock, getEggsPerTray } from '../lib/eggUnits';
 import { customerRepo, estimateRepo, productRepo, saleRepo } from '../repositories';
 
@@ -141,11 +141,11 @@ export function S39_SearchScreen() {
                     <div className="flex-1 min-w-0">
                       <p className="text-[14px] font-semibold text-ink truncate">{c.name}</p>
                       <p className="text-[12px] text-muted truncate">
-                        Customer — {c.computed_status === 'paid' ? 'Settled' : `Pending ${formatPKR(c.balance_receivable)}`}
+                        Customer — {c.computed_status === 'paid' ? 'Settled' : c.computed_status === 'advance' ? formatPartyBalance(c.balance_receivable) : `Pending ${formatPKR(c.balance_receivable)}`}
                       </p>
                     </div>
                     <div className="shrink-0 flex flex-col items-end gap-1">
-                      <span className="text-[14px] font-semibold text-ink">{formatPKR(c.balance_receivable)}</span>
+                      <span className="text-[14px] font-semibold text-ink">{formatPartyBalance(c.balance_receivable)}</span>
                       <C07_StatusChip status={c.computed_status} />
                     </div>
                   </button>

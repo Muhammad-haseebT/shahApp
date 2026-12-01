@@ -29,7 +29,9 @@ function buildCustomerWithBalance(
 
   const hasOverdue = sales.some((s) => computeSaleStatus(s) === 'overdue');
   let computedStatus: ComputedPartyStatus = 'paid';
-  if (balanceReceivable > 0) {
+  if (balanceReceivable < 0) {
+    computedStatus = 'advance';
+  } else if (balanceReceivable > 0) {
     if (hasOverdue) {
       computedStatus = 'overdue';
     } else if (paymentsSum > 0 || sales.some((s) => s.paid_amount > 0)) {
@@ -109,6 +111,45 @@ export class DexieCustomerRepo implements ICustomerRepo {
       recent_bills: recentBills,
       payments: payments.sort((a, b) => b.payment_date.localeCompare(a.payment_date)),
     };
+  }
+
+  async getBalanceBeforeSale(
+    customerId: string,
+    sale: { id: string; bill_date: string; created_at: string }
+  ): Promise<number> {
+    const customer = await db.customers.get(customerId);
+    if (!customer || customer.deleted_at !== null) return 0;
+
+    const [sales, payments] = await Promise.all([
+      db.sales
+        .where('customer_id')
+        .equals(customerId)
+        .filter((s) => s.deleted_at === null && s.id !== sale.id)
+        .toArray(),
+      db.payments
+        .where('party_id')
+        .equals(customerId)
+        .filter((p) => p.deleted_at === null && p.party_type === 'customer')
+        .toArray(),
+    ]);
+
+    const priorSalesBal = sales
+      .filter(
+        (s) =>
+          s.bill_date < sale.bill_date ||
+          (s.bill_date === sale.bill_date && s.created_at < sale.created_at)
+      )
+      .reduce((sum, s) => sum + s.balance_amount, 0);
+
+    const priorPayments = payments
+      .filter(
+        (p) =>
+          p.payment_date < sale.bill_date ||
+          (p.payment_date === sale.bill_date && p.created_at <= sale.created_at)
+      )
+      .reduce((sum, p) => sum + p.amount, 0);
+
+    return customer.opening_balance + priorSalesBal - priorPayments;
   }
 
   async create(input: CustomerInput, user: CurrentUser): Promise<CustomerRecord> {

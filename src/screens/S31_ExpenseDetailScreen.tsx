@@ -8,6 +8,7 @@ import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModa
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { EXPENSE_CATEGORIES } from '../lib/constants';
 import { toIntegerPKR } from '../lib/formatters';
 import { expenseRepo } from '../repositories';
@@ -31,6 +32,7 @@ export function S31_ExpenseDetailScreen() {
   const [saving, setSaving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  useUnsavedChanges(Boolean(expense && (amount !== String(expense.amount) || note !== expense.note || category !== expense.category)));
 
   useEffect(() => {
     if (expense) {

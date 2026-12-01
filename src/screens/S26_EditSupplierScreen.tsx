@@ -6,6 +6,7 @@ import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { toIntegerPKR } from '../lib/formatters';
 import { validatePakistanPhone } from '../lib/validators';
 import { supplierRepo } from '../repositories';
@@ -29,6 +30,7 @@ export function S26_EditSupplierScreen() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showOpeningConfirm, setShowOpeningConfirm] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  useUnsavedChanges(!showSuccess && Boolean(profile?.supplier && (name !== profile.supplier.name || phone !== profile.supplier.phone || address !== profile.supplier.address || notes !== profile.supplier.notes)));
 
   useEffect(() => {
     if (profile?.supplier) {

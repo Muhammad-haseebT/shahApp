@@ -1,4 +1,4 @@
-export type SyncStatus = 'pending' | 'synced';
+export type SyncStatus = 'pending' | 'synced' | 'failed';
 export type UserRoleName = 'owner' | 'staff' | 'delivery';
 
 export interface BaseRecord {
@@ -83,7 +83,7 @@ export interface CustomerRecord extends BaseRecord {
   status: 'active' | 'inactive';
 }
 
-export type ComputedPartyStatus = 'paid' | 'partial' | 'unpaid' | 'overdue';
+export type ComputedPartyStatus = 'paid' | 'partial' | 'unpaid' | 'overdue' | 'advance';
 
 export interface CustomerWithBalance extends CustomerRecord {
   total_purchases: number;
@@ -104,7 +104,7 @@ export interface SupplierRecord extends BaseRecord {
 export interface SupplierWithBalance extends SupplierRecord {
   total_supplied: number;
   balance_payable: number;
-  computed_status: 'paid' | 'partial' | 'unpaid';
+  computed_status: 'paid' | 'partial' | 'unpaid' | 'advance';
   latest_bill_ref: string;
 }
 
@@ -238,4 +238,11 @@ export interface SyncQueueRecord {
   sync_status: SyncStatus;
   business_id: string;
   created_by: string;
+  error_message?: string;
+  attempts?: number;
+}
+
+export interface SyncMetaRecord {
+  key: string;
+  value: string;
 }

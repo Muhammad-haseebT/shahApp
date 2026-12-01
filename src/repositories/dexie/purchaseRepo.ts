@@ -16,6 +16,7 @@ import {
   deriveStoredBillStatus,
   enqueueSync,
   getNextBillNumber,
+  reserveManualBillNumber,
 } from './helpers';
 
 export class DexiePurchaseRepo implements IPurchaseRepo {
@@ -63,7 +64,9 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
           throw new Error('Supplier not found');
         }
 
-        const billNo = await getNextBillNumber('purchase', user);
+        const billNo = input.manual_number?.trim()
+          ? (await reserveManualBillNumber('purchase', input.manual_number.trim()), input.manual_number.trim())
+          : await getNextBillNumber('purchase', user);
         const purchaseId = generateUUID();
         const meta = buildCreateMeta(user);
 
@@ -185,6 +188,13 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
         const now = new Date().toISOString();
         const billDate = input.bill_date || existing.bill_date;
 
+        // Resolve bill_no: allow changing to a manual number on edit
+        let billNo = existing.bill_no;
+        if (input.manual_number?.trim() && input.manual_number.trim() !== existing.bill_no) {
+          await reserveManualBillNumber('purchase', input.manual_number.trim(), existing.id);
+          billNo = input.manual_number.trim();
+        }
+
         const oldItems = await db.purchase_items
           .where('purchase_id')
           .equals(id)
@@ -268,6 +278,7 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
         const balanceAmount = totalAmount - paidAmount;
 
         const patch = {
+          bill_no: billNo,
           supplier_id: supplier.id,
           supplier_name: supplier.name,
           bill_date: billDate,

@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { signOutSupabaseSession } from '../lib/authSession';
 import { useUIStore } from '../store/uiStore';
 
 interface Props {
@@ -12,7 +13,8 @@ export function S45_LogoutConfirmModal({ open, onClose }: Props) {
 
   if (!open) return null;
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await signOutSupabaseSession();
     setLoggedIn(false);
     navigate('/login', { replace: true });
   };

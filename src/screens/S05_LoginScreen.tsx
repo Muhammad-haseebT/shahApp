@@ -4,7 +4,14 @@ import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { Icon } from '../components/Icon';
+import {
+  adoptLocalBusinessRecords,
+  discardPreLoginLocalRecords,
+  isSupabaseConfigured,
+  signInWithSupabaseEmail,
+} from '../lib/authSession';
 import { useUIStore } from '../store/uiStore';
+import { syncNow } from '../sync';
 
 interface LoginScreenProps {
   initialErrorMode?: boolean;
@@ -27,12 +34,58 @@ export function S05_LoginScreen({ initialErrorMode = false }: LoginScreenProps) 
       : {}
   );
 
-  const handleSubmit = (e: FormEvent) => {
+  const [submitting, setSubmitting] = useState(false);
+  const [adoptionPrompt, setAdoptionPrompt] = useState<{
+    count: number;
+    businessId: string;
+    userId: string;
+  } | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    // Mock login: any input succeeds and logs in as local_owner
+    if (!isSupabaseConfigured()) {
+      setErrors({});
+      setLoggedIn(true);
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+
+    const email = phoneOrEmail.trim();
+    if (!email || !email.includes('@')) {
+      setErrors({ phoneOrEmail: 'Enter your registered email address.' });
+      return;
+    }
+    if (!password) {
+      setErrors({ password: 'Password is required.' });
+      return;
+    }
+
     setErrors({});
-    setLoggedIn(true);
-    navigate('/dashboard', { replace: true });
+    setSubmitting(true);
+    try {
+      const res = await signInWithSupabaseEmail(email, password);
+      if (!res.ok) {
+        setErrors(res.field === 'email' ? { phoneOrEmail: res.message } : { password: res.message });
+        return;
+      }
+      if ((res.pendingAdoptionCount ?? 0) > 0 && res.businessId && res.userId) {
+        setAdoptionPrompt({
+          count: res.pendingAdoptionCount!,
+          businessId: res.businessId,
+          userId: res.userId,
+        });
+        return;
+      }
+      setLoggedIn(true);
+      void syncNow();
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      setErrors({
+        password: err instanceof Error ? err.message : 'Unable to sign in. Check connection.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -74,14 +127,14 @@ export function S05_LoginScreen({ initialErrorMode = false }: LoginScreenProps) 
         {/* Form */}
         <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4">
           <C10_FormField
-            label="Phone or email"
+            label={isSupabaseConfigured() ? 'Email' : 'Phone or email'}
             leftIcon="phone"
             value={phoneOrEmail}
             onChange={(e) => {
               setPhoneOrEmail(e.target.value);
               if (errors.phoneOrEmail) setErrors((prev) => ({ ...prev, phoneOrEmail: undefined }));
             }}
-            placeholder="03XX-XXXXXXX"
+            placeholder={isSupabaseConfigured() ? 'you@example.com' : '03XX-XXXXXXX'}
             error={errors.phoneOrEmail}
           />
 
@@ -105,8 +158,8 @@ export function S05_LoginScreen({ initialErrorMode = false }: LoginScreenProps) 
           </div>
 
           <div className="mt-2">
-            <C11_Button type="submit">
-              {initialErrorMode ? 'Try again' : 'Login'}
+            <C11_Button type="submit" disabled={submitting}>
+              {submitting ? 'Signing in...' : initialErrorMode ? 'Try again' : 'Login'}
             </C11_Button>
           </div>
         </form>
@@ -115,6 +168,53 @@ export function S05_LoginScreen({ initialErrorMode = false }: LoginScreenProps) 
           By continuing you agree to the app terms.
         </p>
       </div>
+
+      {adoptionPrompt && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Local records found"
+        >
+          <div className="bg-surface rounded-2xl p-5 w-full max-w-sm shadow-xl flex flex-col gap-3">
+            <h2 className="text-[17px] font-bold text-deep">
+              Found {adoptionPrompt.count} local {adoptionPrompt.count === 1 ? 'record' : 'records'} from before login
+            </h2>
+            <p className="text-[13px] text-muted">
+              Choose whether to discard these pre-login records (recommended) or upload them to your business account.
+            </p>
+            <div className="grid grid-cols-2 gap-2.5 pt-2">
+              <C11_Button
+                type="button"
+                variant="soft"
+                size="md"
+                onClick={async () => {
+                  await adoptLocalBusinessRecords(adoptionPrompt.businessId, adoptionPrompt.userId);
+                  setAdoptionPrompt(null);
+                  setLoggedIn(true);
+                  void syncNow();
+                  navigate('/dashboard', { replace: true });
+                }}
+              >
+                Upload
+              </C11_Button>
+              <C11_Button
+                type="button"
+                size="md"
+                onClick={async () => {
+                  await discardPreLoginLocalRecords(adoptionPrompt.businessId, adoptionPrompt.userId);
+                  setAdoptionPrompt(null);
+                  setLoggedIn(true);
+                  void syncNow();
+                  navigate('/dashboard', { replace: true });
+                }}
+              >
+                Discard
+              </C11_Button>
+            </div>
+          </div>
+        </div>
+      )}
     </C01_MobileShell>
   );
 }

@@ -116,6 +116,7 @@ export async function importDatabaseJSON(rawJson: string): Promise<void> {
   await db.transaction('rw', db.tables, async () => {
     for (const table of db.tables) {
       await table.clear();
+      if (table.name === 'sync_meta') continue;
       const rows = tablesMap[table.name];
       if (Array.isArray(rows) && rows.length > 0) {
         await table.bulkPut(rows as never[]);

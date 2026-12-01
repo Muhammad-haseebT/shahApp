@@ -33,11 +33,19 @@ export async function generateSaleInvoicePdf(params: {
   items: SaleItemRecord[];
   customer: CustomerWithBalance | null;
   paymentMethod?: string;
+  previousBalance?: number;
 }): Promise<PdfGenerationResult> {
   const { sale, items, customer, paymentMethod } = params;
   const invSettings = getInvoiceSettings();
-  const previousBalance = customer ? customer.balance_receivable - sale.balance_amount : 0;
-  const totalOutstanding = customer ? customer.balance_receivable : sale.balance_amount;
+  const previousBalance =
+    params.previousBalance !== undefined
+      ? params.previousBalance
+      : customer
+        ? customer.balance_receivable - sale.balance_amount
+        : 0;
+  const netOutstanding = sale.balance_amount + previousBalance;
+  const totalOutstanding = Math.max(0, netOutstanding);
+  const advanceRemaining = netOutstanding < 0 ? Math.abs(netOutstanding) : 0;
 
   const statusColor =
     sale.computed_status === 'paid'
@@ -124,13 +132,21 @@ export async function generateSaleInvoicePdf(params: {
               invSettings.show_previous_balance
                 ? `
               <div style="display:flex;justify-content:space-between;font-size:10.5pt;margin-top:6px;padding-top:6px;border-top:1px dashed #D1D5DB;">
-                <span style="color:#4B5563;">Previous balance</span>
-                <span style="color:#111827;">${formatPKR(previousBalance)}</span>
+                <span style="color:${previousBalance < 0 ? '#167A4A' : '#4B5563'};">${previousBalance < 0 ? 'Advance adjusted' : 'Previous balance'}</span>
+                <span style="color:${previousBalance < 0 ? '#167A4A' : '#111827'};font-weight:${previousBalance < 0 ? '600' : '400'};">${formatPKR(Math.abs(previousBalance))}</span>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:12pt;font-weight:800;margin-top:4px;color:#0B193D;">
                 <span>Total outstanding</span>
                 <span>${formatPKR(totalOutstanding)}</span>
               </div>
+              ${
+                advanceRemaining > 0
+                  ? `<div style="display:flex;justify-content:space-between;font-size:10.5pt;font-weight:700;margin-top:3px;color:#167A4A;">
+                      <span>Advance remaining</span>
+                      <span>${formatPKR(advanceRemaining)}</span>
+                    </div>`
+                  : ''
+              }
             `
                 : ''
             }

@@ -3,6 +3,7 @@ import { Icon, type IconName } from './Icon';
 interface KpiCardProps {
   label: string;
   value: string;
+  subtitle?: string;
   accent?: 'primary' | 'warning' | 'danger';
   icon?: IconName;
   progressRatio?: number;
@@ -36,6 +37,7 @@ const ACCENT_STYLES = {
 export function C08_KpiCard({
   label,
   value,
+  subtitle,
   accent = 'primary',
   icon = 'sales',
   progressRatio,
@@ -61,6 +63,12 @@ export function C08_KpiCard({
       <div className={`pl-1.5 mt-1 text-[20px] font-bold leading-tight ${s.text}`}>
         {value}
       </div>
+
+      {subtitle && (
+        <div className="pl-1.5 mt-0.5 text-[11px] text-muted leading-snug">
+          {subtitle}
+        </div>
+      )}
 
       {typeof progressRatio === 'number' && (
         <div className="pl-1.5 mt-2.5">

@@ -74,7 +74,7 @@ export function EstimateDetailScreen() {
     if (!confirm('Delete this estimate? This will not affect stock or balances.')) return;
     await estimateRepo.softDelete(estimate.id, user);
     showToast('Estimate deleted.');
-    navigate('/sales', { replace: true });
+    navigate('/estimates', { replace: true });
   };
 
   return (

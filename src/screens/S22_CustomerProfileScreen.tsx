@@ -57,7 +57,12 @@ export function S22_CustomerProfileScreen() {
         {/* KPI Cards */}
         <div className="grid grid-cols-2 gap-3">
           <C08_KpiCard label="Total purchases" value={formatPKR(total_purchases)} accent="primary" icon="sales" />
-          <C08_KpiCard label="Pending payment" value={formatPKR(balance_receivable)} accent="warning" icon="receivable" />
+          <C08_KpiCard
+            label={balance_receivable < 0 ? 'Advance held' : 'Pending payment'}
+            value={balance_receivable < 0 ? formatPKR(Math.abs(balance_receivable)) : formatPKR(balance_receivable)}
+            accent={balance_receivable < 0 ? 'primary' : 'warning'}
+            icon="receivable"
+          />
         </div>
 
         {/* Receivable Card */}

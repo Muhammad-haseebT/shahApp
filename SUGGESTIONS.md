@@ -29,6 +29,7 @@
 9. **Batch / Expiry Tracking** — Add `batch_no` and `expiry_date` to stock_movements for traceability.
 
 10. **Multiple Payment Methods per Bill** — Allow splitting a payment across Cash + Bank in a single transaction.
+11. **Apply Advance to Bill** — When creating a sale for a customer with an advance balance, automatically or optionally apply the advance against the bill's paid amount.
 
 ---
 

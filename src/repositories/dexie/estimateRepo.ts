@@ -11,6 +11,7 @@ import {
   buildUpdateMeta,
   enqueueSync,
   getNextBillNumber,
+  reserveManualBillNumber,
 } from './helpers';
 
 export class DexieEstimateRepo implements IEstimateRepo {
@@ -66,7 +67,9 @@ export class DexieEstimateRepo implements IEstimateRepo {
           resolvedName = 'Walk-in Customer';
         }
 
-        const estimateNo = await getNextBillNumber('estimate', user);
+        const estimateNo = input.manual_number?.trim()
+          ? (await reserveManualBillNumber('estimate', input.manual_number.trim()), input.manual_number.trim())
+          : await getNextBillNumber('estimate', user);
         const estimateId = generateUUID();
         const meta = buildCreateMeta(user);
 

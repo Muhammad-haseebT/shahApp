@@ -4,14 +4,12 @@ import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
 import { C07_StatusChip } from '../components/C07_StatusChip';
 import { C11_Button } from '../components/C11_Button';
-import { C13_PickerModal } from '../components/C13_PickerModal';
 import { C14_SummaryCard } from '../components/C14_SummaryCard';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatDisplayDateTime, formatPKR } from '../lib/formatters';
 import {
-  generateEstimatePdf,
   generateSaleInvoicePdf,
   shareOrDownloadPdf,
 } from '../lib/pdfGenerator';
@@ -31,43 +29,28 @@ export function S12_SaleBillDetailScreen() {
   const navigate = useNavigate();
   const showToast = useUIStore((s) => s.showToast);
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [templateChoiceAction, setTemplateChoiceAction] = useState<'download' | 'share' | null>(
-    null
-  );
 
   const { data: detail, loading } = useAsyncData(
     () => saleRepo.getByIdWithItems(id!),
     [id]
   );
 
-  const handleExportPdf = async (template: 'invoice' | 'estimate', preferShare: boolean) => {
+  const handleExportPdf = async (preferShare: boolean) => {
     if (!detail) return;
     setPdfBusy(true);
     try {
-      const custProfile = await customerRepo.getByIdWithProfile(detail.sale.customer_id);
-      const res =
-        template === 'estimate'
-          ? await generateEstimatePdf({
-              estimateNo: detail.sale.bill_no,
-              estimateDate: detail.sale.bill_date,
-              customerName: detail.sale.customer_name,
-              customerPhone: custProfile?.customer.phone,
-              customerAddress: custProfile?.customer.address,
-              totalAmount: detail.sale.total_amount,
-              notes: detail.sale.notes,
-              items: detail.items,
-            })
-          : await generateSaleInvoicePdf({
-              sale: detail.sale,
-              items: detail.items,
-              customer: custProfile?.customer ?? null,
-            });
+      const [custProfile, previousBalance] = await Promise.all([
+        customerRepo.getByIdWithProfile(detail.sale.customer_id),
+        customerRepo.getBalanceBeforeSale(detail.sale.customer_id, detail.sale),
+      ]);
+      const res = await generateSaleInvoicePdf({
+        sale: detail.sale,
+        items: detail.items,
+        customer: custProfile?.customer ?? null,
+        previousBalance,
+      });
       const outcome = await shareOrDownloadPdf(res, preferShare);
-      showToast(
-        outcome === 'shared'
-          ? `${template === 'estimate' ? 'Estimate' : 'Invoice'} shared.`
-          : `Downloaded ${res.filename}`
-      );
+      showToast(outcome === 'shared' ? 'Invoice shared.' : `Downloaded ${res.filename}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'PDF generation failed.');
     } finally {
@@ -164,31 +147,16 @@ export function S12_SaleBillDetailScreen() {
             <Icon name="edit" size={15} />
             Edit
           </C11_Button>
-          <C11_Button size="md" variant="primary" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => setTemplateChoiceAction('download')}>
+          <C11_Button size="md" variant="primary" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(false)}>
             <Icon name="pdf" size={15} />
             {pdfBusy ? '...' : 'PDF'}
           </C11_Button>
-          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => setTemplateChoiceAction('share')}>
+          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(true)}>
             <Icon name="share" size={15} />
             Share
           </C11_Button>
         </div>
       </div>
-
-      <C13_PickerModal
-        open={templateChoiceAction !== null}
-        title="Choose PDF Template"
-        options={[
-          { value: 'invoice', label: 'Invoice', subtitle: 'Final bill with payment & balance' },
-          { value: 'estimate', label: 'Estimate', subtitle: 'Estimated invoice - not a final bill' },
-        ]}
-        onSelect={(opt) => {
-          const preferShare = templateChoiceAction === 'share';
-          setTemplateChoiceAction(null);
-          void handleExportPdf(opt.value as 'invoice' | 'estimate', preferShare);
-        }}
-        onClose={() => setTemplateChoiceAction(null)}
-      />
     </C01_MobileShell>
   );
 }

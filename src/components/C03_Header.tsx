@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from './Icon';
+import { SyncStatusBadge } from './SyncStatusBadge';
 
 interface HeaderProps {
   title: string;
@@ -59,18 +60,21 @@ export function C03_Header({
         </h1>
       </div>
 
-      {(rightAction || onRightClick) && (
-        <button
-          type="button"
-          onClick={onRightClick}
-          aria-label={rightAriaLabel}
-          className="min-w-[44px] min-h-[44px] -mr-1 rounded-full flex items-center justify-center text-primary shrink-0 active:scale-95 transition-transform"
-        >
-          <span className="w-10 h-10 rounded-full bg-soft flex items-center justify-center">
-            {rightAction ?? <Icon name={rightIcon} size={18} className="text-primary" />}
-          </span>
-        </button>
-      )}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {variant === 'list' && <SyncStatusBadge />}
+        {(rightAction || onRightClick) && (
+          <button
+            type="button"
+            onClick={onRightClick}
+            aria-label={rightAriaLabel}
+            className="min-w-[44px] min-h-[44px] -mr-1 rounded-full flex items-center justify-center text-primary shrink-0 active:scale-95 transition-transform"
+          >
+            <span className="w-10 h-10 rounded-full bg-soft flex items-center justify-center">
+              {rightAction ?? <Icon name={rightIcon} size={18} className="text-primary" />}
+            </span>
+          </button>
+        )}
+      </div>
     </header>
   );
 }

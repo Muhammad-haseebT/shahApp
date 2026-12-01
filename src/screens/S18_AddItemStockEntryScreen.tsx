@@ -7,16 +7,19 @@ import { C11_Button } from '../components/C11_Button';
 import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import { EGG_PRODUCT_ID } from '../lib/eggUnits';
 import { EGG_UNITS } from '../lib/constants';
 import { toIntegerPKR } from '../lib/formatters';
 import { productRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 
-type EntryType = 'stock_in' | 'stock_out' | 'correction';
+type EntryType = 'purchase' | 'opening' | 'correction' | 'damage';
 const ENTRY_TYPE_OPTIONS: PickerOption[] = [
-  { value: 'stock_in', label: 'Stock In', subtitle: 'Increase stock (e.g. opening, correction)' },
-  { value: 'stock_out', label: 'Stock Out', subtitle: 'Decrease stock (e.g. damage, loss)' },
-  { value: 'correction', label: 'Correction / Adjust', subtitle: 'Signed adjustment (enter negative to reduce)' },
+  { value: 'purchase', label: 'Purchase', subtitle: 'Opens New Purchase (supplier, rate & payment)' },
+  { value: 'opening', label: 'Opening stock', subtitle: 'Initial stock on hand (no money effect)' },
+  { value: 'correction', label: 'Correction (+/-)', subtitle: 'Signed adjustment (no money effect)' },
+  { value: 'damage', label: 'Damage or broken', subtitle: 'Decrease stock for loss (no money effect)' },
 ];
 const UNIT_OPTIONS: PickerOption[] = EGG_UNITS.map((u) => ({ value: u, label: u }));
 
@@ -33,13 +36,14 @@ export function S18_AddItemStockEntryScreen() {
   const [itemName, setItemName] = useState('');
   const [unit, setUnit] = useState<string>('tray');
   const [quantity, setQuantity] = useState('');
-  const [entryType, setEntryType] = useState<EntryType>('stock_in');
+  const [entryType, setEntryType] = useState<EntryType>('opening');
   const [note, setNote] = useState('');
   const [defaultSaleRate, setDefaultSaleRate] = useState('');
   const [defaultPurchaseRate, setDefaultPurchaseRate] = useState('');
   const [reorderLevel, setReorderLevel] = useState('25');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  useUnsavedChanges(Boolean(quantity.trim()) || Boolean(note.trim()));
   const [pickerType, setPickerType] = useState<'unit' | 'entry_type' | 'product' | null>(null);
 
   const selectExistingProduct = (productId: string) => {
@@ -68,14 +72,25 @@ export function S18_AddItemStockEntryScreen() {
   }));
 
   const handleSave = async () => {
+    if (entryType === 'purchase') {
+      const params = new URLSearchParams();
+      params.set('productId', selectedExistingId || EGG_PRODUCT_ID);
+      if (quantity && Number(quantity) > 0) params.set('qty', quantity);
+      params.set('unit', unit === 'tray' ? 'tray' : 'piece');
+      navigate(`/purchases/new?${params.toString()}`);
+      return;
+    }
+
     const qtyNum = Number(quantity);
     if (!itemName.trim()) { setErrorMsg('Item name is required.'); return; }
     if (!unit) { setErrorMsg('Unit is required.'); return; }
     if (!quantity || isNaN(qtyNum) || qtyNum === 0) { setErrorMsg('Enter a valid non-zero quantity.'); return; }
     if (entryType !== 'correction' && qtyNum < 0) {
-      setErrorMsg('Use "Correction / Adjust" for negative quantities.');
+      setErrorMsg('Use "Correction (+/-)" for negative quantities.');
       return;
     }
+    const repoEntryType = entryType === 'damage' ? 'stock_out' : entryType === 'opening' ? 'stock_in' : 'correction';
+    const defaultNote = entryType === 'damage' ? 'Damage or broken' : entryType === 'opening' ? 'Opening stock' : '';
     setErrorMsg(null);
     setSaving(true);
     try {
@@ -83,8 +98,8 @@ export function S18_AddItemStockEntryScreen() {
         name: itemName.trim(),
         unit: unit as Parameters<typeof productRepo.createItemOrStockEntry>[0]['unit'],
         quantity: qtyNum,
-        entry_type: entryType,
-        note: note.trim(),
+        entry_type: repoEntryType,
+        note: note.trim() || defaultNote,
         default_sale_rate: toIntegerPKR(defaultSaleRate),
         default_purchase_rate: toIntegerPKR(defaultPurchaseRate),
         reorder_level: toIntegerPKR(reorderLevel),
@@ -133,6 +148,11 @@ export function S18_AddItemStockEntryScreen() {
         <C10_FormField label="Unit" value={unit} onTapSelect={() => setPickerType('unit')} />
         <C10_FormField label="Quantity" type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="e.g. 50" />
         <C10_FormField label="Entry type" value={ENTRY_TYPE_OPTIONS.find((o) => o.value === entryType)?.label ?? entryType} onTapSelect={() => setPickerType('entry_type')} />
+        <p className="text-[12px] text-muted -mt-2 px-1">
+          {entryType === 'purchase'
+            ? 'Purchase records supplier, rate, and payment through New Purchase.'
+            : 'Changes stock only — there is no money effect (does not affect Purchases or Expenses).'}
+        </p>
         <C10_FormField label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Opening stock" />
         <div className="grid grid-cols-3 gap-2">
           <C10_FormField label="Sale rate" type="number" value={defaultSaleRate} onChange={(e) => setDefaultSaleRate(e.target.value)} placeholder="850" />
@@ -141,7 +161,9 @@ export function S18_AddItemStockEntryScreen() {
         </div>
         {errorMsg && <p className="text-[12px] text-danger font-medium">{errorMsg}</p>}
         <div className="mt-auto pt-2">
-          <C11_Button onClick={handleSave} disabled={saving}>{saving ? 'Saving...' : 'Save stock'}</C11_Button>
+          <C11_Button onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving...' : entryType === 'purchase' ? 'Continue to Purchase' : 'Save stock'}
+          </C11_Button>
         </div>
       </div>
       <C13_PickerModal open={pickerType === 'product'} title="Select Existing Item" options={productOptions} selectedValue={selectedExistingId} onSelect={(o) => selectExistingProduct(o.value)} onClose={() => setPickerType(null)} />

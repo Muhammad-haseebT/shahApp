@@ -3,3 +3,4 @@ dist
 .env.local
 .env.*.local
 supabase/.env.migrations
+supabase/OWNER_LOGIN.txt

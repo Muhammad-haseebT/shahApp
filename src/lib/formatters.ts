@@ -6,6 +6,20 @@ export function formatPKR(amount: number): string {
   return `${CURRENCY} ${safeInt.toLocaleString('en-PK')}`;
 }
 
+/** Format party balance: negative balance displays as "Advance PKR 2,000", never "-2,000" */
+export function formatPartyBalance(balance: number): string {
+  const safeInt = Math.round(Number.isFinite(balance) ? balance : 0);
+  if (safeInt < 0) return `Advance ${formatPKR(Math.abs(safeInt))}`;
+  return formatPKR(safeInt);
+}
+
+/** Format statement balance: negative balance displays as "PKR 2,000 (advance)" */
+export function formatStatementBalance(balance: number): string {
+  const safeInt = Math.round(Number.isFinite(balance) ? balance : 0);
+  if (safeInt < 0) return `${formatPKR(Math.abs(safeInt))} (advance)`;
+  return formatPKR(safeInt);
+}
+
 /** Parse numeric input into integer PKR */
 export function toIntegerPKR(value: string | number): number {
   if (typeof value === 'number') {
@@ -16,22 +30,42 @@ export function toIntegerPKR(value: string | number): number {
   return Number.isFinite(parsed) ? Math.round(parsed) : 0;
 }
 
-/** Today's ISO date string YYYY-MM-DD in local time */
-export function getTodayISODate(): string {
-  const d = new Date();
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+const PKT_TIMEZONE = 'Asia/Karachi';
+
+/** Format a Date as YYYY-MM-DD in Pakistan Standard Time (Asia/Karachi) */
+export function toPKTDateString(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: PKT_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
 }
 
-/** Add days to an ISO date string YYYY-MM-DD */
+/** Today's ISO date string YYYY-MM-DD in Pakistan time */
+export function getTodayISODate(now: Date = new Date()): string {
+  return toPKTDateString(now);
+}
+
+/** Start and end YYYY-MM-DD for a given month (default: current PKT month) */
+export function getMonthRangePKT(now: Date = new Date()): { startDate: string; endDate: string } {
+  const today = toPKTDateString(now);
+  const [y, m] = today.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const ym = `${y}-${String(m).padStart(2, '0')}`;
+  return {
+    startDate: `${ym}-01`,
+    endDate: `${ym}-${String(lastDay).padStart(2, '0')}`,
+  };
+}
+
+/** Add days to an ISO date string YYYY-MM-DD (timezone-independent) */
 export function addDaysISODate(isoDate: string, days: number): string {
-  const d = new Date(`${isoDate}T00:00:00`);
-  d.setDate(d.getDate() + days);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  const year = dt.getUTCFullYear();
+  const month = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(dt.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
@@ -65,16 +99,25 @@ export function formatDisplayDateTime(iso: string): string {
   return `${datePart} - ${timePart}`;
 }
 
-/** Format "TUE - 24 NOV" header pill */
+/** Format "TUE - 24 NOV" header pill in Pakistan time */
 export function formatHeaderDatePill(date = new Date()): string {
-  const weekday = date.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: PKT_TIMEZONE, weekday: 'short' })
+    .format(date)
+    .toUpperCase();
+  const day = new Intl.DateTimeFormat('en-US', { timeZone: PKT_TIMEZONE, day: '2-digit' }).format(date);
+  const month = new Intl.DateTimeFormat('en-US', { timeZone: PKT_TIMEZONE, month: 'short' })
+    .format(date)
+    .toUpperCase();
   return `${weekday} - ${day} ${month}`;
 }
 
 export function getGreeting(date = new Date()): string {
-  const hour = date.getHours();
+  const hourStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: PKT_TIMEZONE,
+    hour: 'numeric',
+    hour12: false,
+  }).format(date);
+  const hour = Number(hourStr) % 24;
   if (hour < 12) return 'Good morning,';
   if (hour < 17) return 'Good afternoon,';
   return 'Good evening,';

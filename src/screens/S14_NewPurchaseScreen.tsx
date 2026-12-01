@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
 import { C06_SectionHeader } from '../components/C06_SectionHeader';
@@ -10,7 +10,8 @@ import { C14_SummaryCard } from '../components/C14_SummaryCard';
 import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
-import { formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import { formatPKR, formatPartyBalance, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { productRepo, purchaseRepo, supplierRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import { EGG_PRODUCT_ID, getEggsPerTray, type EggBillUnit } from '../lib/eggUnits';
@@ -25,6 +26,7 @@ interface PurchaseLineDraft {
 
 export function S14_NewPurchaseScreen() {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const user = useCurrentUser();
@@ -35,8 +37,11 @@ export function S14_NewPurchaseScreen() {
 
   const [supplierId, setSupplierId] = useState('');
   const eggsPerTray = getEggsPerTray();
+  const prefillProductId = !isEdit ? (searchParams.get('productId') || EGG_PRODUCT_ID) : EGG_PRODUCT_ID;
+  const prefillUnit: EggBillUnit = !isEdit && searchParams.get('unit') === 'piece' ? 'piece' : 'tray';
+  const prefillQty = !isEdit && searchParams.get('qty') ? String(Math.max(1, Math.round(Number(searchParams.get('qty')) || 1))) : '1';
   const [lines, setLines] = useState<PurchaseLineDraft[]>([
-    { productId: EGG_PRODUCT_ID, unit: 'tray', quantity: '1', rate: '0' },
+    { productId: prefillProductId, unit: prefillUnit, quantity: prefillQty, rate: '0' },
   ]);
   const [paidAmount, setPaidAmount] = useState('0');
   const [billDate, setBillDate] = useState(getTodayISODate());
@@ -44,6 +49,10 @@ export function S14_NewPurchaseScreen() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [successBillNo, setSuccessBillNo] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  useUnsavedChanges(
+    !showSuccess &&
+      (lines.some((l) => Number(l.rate) > 0 || Number(l.quantity) > 1) || Number(paidAmount) > 0)
+  );
   const [pickerState, setPickerState] = useState<
     { type: 'supplier' } | { type: 'product'; lineIndex: number } | null
   >(null);
@@ -113,7 +122,7 @@ export function S14_NewPurchaseScreen() {
   const supplierOptions: PickerOption[] = (suppliers ?? []).map((s) => ({
     value: s.id,
     label: s.name,
-    subtitle: `${s.phone} • Payable: ${formatPKR(s.balance_payable)}`,
+    subtitle: `${s.phone} • ${formatPartyBalance(s.balance_payable)}`,
   }));
   const productOptions: PickerOption[] = (products ?? []).map((p) => ({
     value: p.id,

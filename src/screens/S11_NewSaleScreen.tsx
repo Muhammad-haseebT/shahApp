@@ -10,7 +10,8 @@ import { C14_SummaryCard } from '../components/C14_SummaryCard';
 import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
-import { addDaysISODate, formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import { addDaysISODate, formatDisplayDate, formatPKR, formatPartyBalance, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { customerRepo, estimateRepo, productRepo, saleRepo } from '../repositories';
 import { getInvoiceSettings } from '../lib/invoiceSettings';
 import { generateEstimatePdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
@@ -31,7 +32,7 @@ interface SaleLineDraft {
   rate: string;
 }
 
-export function S11_NewSaleScreen() {
+export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' | 'estimate' } = {}) {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const isEdit = Boolean(id);
@@ -43,10 +44,7 @@ export function S11_NewSaleScreen() {
   const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
 
   const fromEstimateId = searchParams.get('fromEstimate') ?? searchParams.get('fromEstimateId');
-  const [entryMode, setEntryMode] = useState<'sale' | 'estimate'>(() =>
-    !isEdit && !fromEstimateId && searchParams.get('type') === 'estimate' ? 'estimate' : 'sale'
-  );
-  const isEstimateMode = entryMode === 'estimate' && !isEdit && !fromEstimateId;
+  const isEstimateMode = fixedMode === 'estimate' && !isEdit && !fromEstimateId;
 
   const [customerId, setCustomerId] = useState('');
   const [walkInName, setWalkInName] = useState('');
@@ -62,10 +60,19 @@ export function S11_NewSaleScreen() {
   ]);
   const [paidAmount, setPaidAmount] = useState('0');
   const [dueDate, setDueDate] = useState(addDaysISODate(getTodayISODate(), 7));
+  const [billDate, setBillDate] = useState(getTodayISODate());
+  const [manualNumber, setManualNumber] = useState('');
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successBillNo, setSuccessBillNo] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  useUnsavedChanges(
+    !showSuccess &&
+      (Boolean(customerId) ||
+        Boolean(walkInName.trim()) ||
+        Boolean(notes.trim()) ||
+        lines.some((l) => Number(l.rate) > 0 || Number(l.quantity) > 1))
+  );
   // Own sale's original stock movements in pieces (edit-mode: not double-counted in available)
   const [ownSaleMovementPieces, setOwnSaleMovementPieces] = useState(0);
 
@@ -80,6 +87,7 @@ export function S11_NewSaleScreen() {
         if (!detail) return;
         setCustomerId(detail.sale.customer_id);
         setDueDate(detail.sale.due_date);
+        setBillDate(detail.sale.bill_date);
         setPaidAmount(String(detail.sale.paid_amount));
         if (detail.items.length > 0) {
           setLines(
@@ -174,7 +182,7 @@ export function S11_NewSaleScreen() {
   const customerOptions: PickerOption[] = (customers ?? []).map((c) => ({
     value: c.id,
     label: c.name,
-    subtitle: `${c.phone} • Bal: ${formatPKR(c.balance_receivable)}`,
+    subtitle: `${c.phone} • ${formatPartyBalance(c.balance_receivable)}`,
   }));
 
   const productOptions: PickerOption[] = (products ?? []).map((p) => ({
@@ -303,9 +311,11 @@ export function S11_NewSaleScreen() {
     try {
       const payload = {
         customer_id: customerId,
+        bill_date: billDate,
         due_date: dueDate,
         paid_amount: paidNum,
         from_estimate_id: fromEstimateId ?? undefined,
+        manual_number: manualNumber.trim() || undefined,
         items: computedLines.map((l) => ({
           product_id: l.productId || EGG_PRODUCT_ID,
           quantity: l.qtyNum,
@@ -349,37 +359,10 @@ export function S11_NewSaleScreen() {
     <C01_MobileShell showTopAccent={false}>
       <C03_Header
         title={isEdit ? 'Edit Sale' : isEstimateMode ? 'New Estimate' : 'New Sale'}
-        backTo={isEdit && id ? `/sales/${id}` : '/sales'}
+        backTo={isEdit && id ? `/sales/${id}` : isEstimateMode ? '/estimates' : '/sales'}
       />
 
       <div className="flex-1 px-4 pb-8 flex flex-col gap-4">
-        {!isEdit && !fromEstimateId && (
-          <div role="tablist" aria-label="Entry type" className="grid grid-cols-2 bg-soft p-1 rounded-xl">
-            {(
-              [
-                { key: 'sale', label: 'Sale' },
-                { key: 'estimate', label: 'Estimate' },
-              ] as const
-            ).map((m) => (
-              <button
-                key={m.key}
-                type="button"
-                role="tab"
-                aria-selected={entryMode === m.key}
-                onClick={() => {
-                  setEntryMode(m.key);
-                  if (m.key === 'estimate') setCustomerId('');
-                }}
-                className={`min-h-[38px] rounded-lg text-[13px] font-semibold transition-colors ${
-                  entryMode === m.key ? 'bg-surface text-primary shadow-card' : 'text-muted'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-        )}
-
         {isEstimateMode ? (
           <div className="flex flex-col gap-3">
             <C10_FormField

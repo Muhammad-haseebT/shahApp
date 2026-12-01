@@ -9,6 +9,7 @@ import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModa
 import { C14_SummaryCard } from '../components/C14_SummaryCard';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { EGG_PRODUCT_ID, getEggsPerTray, type EggBillUnit } from '../lib/eggUnits';
 import { addDaysISODate, formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { getInvoiceSettings } from '../lib/invoiceSettings';
@@ -45,6 +46,7 @@ export function NewEstimateScreen() {
   ]);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  useUnsavedChanges(Boolean(customerName.trim() || notes.trim() || lines.some((l) => Number(l.rate) > 0)));
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
 
   useEffect(() => {

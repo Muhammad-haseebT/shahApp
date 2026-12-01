@@ -11,7 +11,7 @@ import { C12_FabButton } from '../components/C12_FabButton';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useDebounce } from '../hooks/useDebounce';
-import { formatPKR } from '../lib/formatters';
+import { formatPKR, formatPartyBalance } from '../lib/formatters';
 import { supplierRepo } from '../repositories';
 
 export function S24_SupplierListScreen() {
@@ -31,7 +31,7 @@ export function S24_SupplierListScreen() {
     });
   }, [suppliers, debouncedQuery, statusFilter]);
 
-  const totalPayable = useMemo(() => filtered.reduce((sum, s) => sum + s.balance_payable, 0), [filtered]);
+  const totalPayable = useMemo(() => filtered.reduce((sum, s) => sum + Math.max(0, s.balance_payable), 0), [filtered]);
 
   return (
     <C01_MobileShell>
@@ -52,7 +52,7 @@ export function S24_SupplierListScreen() {
         ) : (
           <div className="flex flex-col gap-3">
             {filtered.map((s) => (
-              <C09_RecordCard key={s.id} title={s.name} subtitle={s.phone} rightAmount={formatPKR(s.balance_payable)} status={s.computed_status} icon="supplier" tint={s.computed_status === 'paid' ? 'success' : s.computed_status === 'partial' ? 'warning' : 'danger'} onClick={() => navigate(`/suppliers/${s.id}`)} />
+              <C09_RecordCard key={s.id} title={s.name} subtitle={s.phone} rightAmount={formatPartyBalance(s.balance_payable)} status={s.computed_status} icon="supplier" tint={s.computed_status === 'paid' || s.computed_status === 'advance' ? 'success' : s.computed_status === 'partial' ? 'warning' : 'danger'} onClick={() => navigate(`/suppliers/${s.id}`)} />
             ))}
           </div>
         )}

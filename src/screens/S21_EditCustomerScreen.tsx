@@ -6,6 +6,7 @@ import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { toIntegerPKR } from '../lib/formatters';
 import { validatePakistanPhone } from '../lib/validators';
 import { customerRepo } from '../repositories';
@@ -32,6 +33,7 @@ export function S21_EditCustomerScreen() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showOpeningConfirm, setShowOpeningConfirm] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  useUnsavedChanges(!showSuccess && Boolean(profile?.customer && (name !== profile.customer.name || phone !== profile.customer.phone || address !== profile.customer.address || notes !== profile.customer.notes)));
 
   useEffect(() => {
     if (profile?.customer) {

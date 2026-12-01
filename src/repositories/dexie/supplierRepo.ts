@@ -20,8 +20,10 @@ function buildSupplierWithBalance(
   const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
   const balancePayable = supplier.opening_balance + billsBalance - paymentsSum;
 
-  let computedStatus: 'paid' | 'partial' | 'unpaid' = 'paid';
-  if (balancePayable > 0) {
+  let computedStatus: 'paid' | 'partial' | 'unpaid' | 'advance' = 'paid';
+  if (balancePayable < 0) {
+    computedStatus = 'advance';
+  } else if (balancePayable > 0) {
     if (paymentsSum > 0 || purchases.some((p) => p.paid_amount > 0)) {
       computedStatus = 'partial';
     } else {

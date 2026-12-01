@@ -6,6 +6,7 @@ import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { EXPENSE_CATEGORIES } from '../lib/constants';
 import { getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { expenseRepo } from '../repositories';
@@ -24,6 +25,7 @@ export function S30_AddExpenseScreen() {
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  useUnsavedChanges(Boolean(amount.trim() || note.trim()));
   const [pickerOpen, setPickerOpen] = useState(false);
 
   const handleSave = async (e: FormEvent) => {

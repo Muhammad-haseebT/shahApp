@@ -6,7 +6,9 @@ import { C06_SectionHeader } from '../components/C06_SectionHeader';
 import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { Icon } from '../components/Icon';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { getStoredAuthMeta, isSupabaseConfigured } from '../lib/authSession';
 import {
   getBusinessProfile,
   setBusinessProfile,
@@ -21,6 +23,7 @@ import {
 import { getInitials, getTodayISODate } from '../lib/formatters';
 import { settingsRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
+import { getFailedSyncEntries, retryFailedSyncEntry, syncNow } from '../sync';
 import { S45_LogoutConfirmModal } from './S45_LogoutConfirmModal';
 
 export function S41_SettingsScreen() {
@@ -30,6 +33,7 @@ export function S41_SettingsScreen() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const { data: failedSyncs, reload: reloadFailedSyncs } = useAsyncData(() => getFailedSyncEntries(), []);
 
   // Business profile state (A2)
   const [profile, setProfile] = useState<BusinessProfile>(() => getBusinessProfile());
@@ -269,6 +273,74 @@ export function S41_SettingsScreen() {
           >
             Erase all local data
           </C11_Button>
+        </div>
+
+        {/* Sync status & configuration */}
+        <C06_SectionHeader title="Sync" />
+        <div className="bg-surface rounded-2xl p-4 shadow-card flex flex-col gap-2.5">
+          {!isSupabaseConfigured() ? (
+            <div className="bg-warning-bg text-warning rounded-xl px-3 py-2.5 text-[12px] font-medium">
+              Supabase is not configured (<code className="font-mono">VITE_SUPABASE_URL</code> /{' '}
+              <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> missing). Cloud sync is disabled.
+            </div>
+          ) : !getStoredAuthMeta()?.businessId ? (
+            <div className="bg-warning-bg text-warning rounded-xl px-3 py-2.5 text-[12px] font-medium">
+              Your account is not linked to a business yet. Run <code className="font-mono">supabase/bootstrap.sql</code> in Supabase SQL Editor and sign in again.
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold text-ink truncate">
+                  {getStoredAuthMeta()?.email || 'Connected'}
+                </p>
+                <p className="text-[11px] text-muted truncate">
+                  Business: {getStoredAuthMeta()?.businessId}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void syncNow()}
+                className="min-h-[36px] px-3 rounded-lg bg-soft text-primary text-[12px] font-semibold shrink-0"
+              >
+                Sync now
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Sync problems */}
+        <C06_SectionHeader title="Sync problems" />
+        <div id="sync-problems" className="bg-surface rounded-2xl p-4 shadow-card flex flex-col gap-2.5">
+          {!failedSyncs || failedSyncs.length === 0 ? (
+            <p className="text-[12px] text-muted">No failed sync entries.</p>
+          ) : (
+            failedSyncs.map((entry) => (
+              <div
+                key={entry.id}
+                className="flex items-start justify-between gap-2 pb-2 border-b border-border-subtle last:border-b-0 last:pb-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12px] font-semibold text-ink">
+                    {entry.table_name} ({entry.operation})
+                  </p>
+                  <p className="text-[11px] text-danger break-words">
+                    {entry.error_message || 'Sync failed'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await retryFailedSyncEntry(entry.id);
+                    await reloadFailedSyncs();
+                    showToast('Retrying sync entry...');
+                  }}
+                  className="min-h-[34px] px-3 rounded-lg bg-soft text-primary text-[12px] font-semibold shrink-0"
+                >
+                  Retry
+                </button>
+              </div>
+            ))
+          )}
         </div>
 
         {/* Log out button */}

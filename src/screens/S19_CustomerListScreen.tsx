@@ -11,12 +11,12 @@ import { C12_FabButton } from '../components/C12_FabButton';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useDebounce } from '../hooks/useDebounce';
-import { formatPKR } from '../lib/formatters';
+import { formatPKR, formatPartyBalance } from '../lib/formatters';
 import { customerRepo } from '../repositories';
 import type { ComputedPartyStatus } from '../types/models';
 
 const STATUS_TINT: Record<ComputedPartyStatus, 'success' | 'warning' | 'danger' | 'neutral'> = {
-  paid: 'success', partial: 'warning', unpaid: 'danger', overdue: 'danger',
+  paid: 'success', advance: 'success', partial: 'warning', unpaid: 'danger', overdue: 'danger',
 };
 
 export function S19_CustomerListScreen() {
@@ -36,7 +36,7 @@ export function S19_CustomerListScreen() {
     });
   }, [customers, debouncedQuery, statusFilter]);
 
-  const totalReceivable = useMemo(() => filtered.reduce((s, c) => s + c.balance_receivable, 0), [filtered]);
+  const totalReceivable = useMemo(() => filtered.reduce((s, c) => s + Math.max(0, c.balance_receivable), 0), [filtered]);
 
   return (
     <C01_MobileShell>
@@ -74,7 +74,7 @@ export function S19_CustomerListScreen() {
                 key={c.id}
                 title={c.name}
                 subtitle={c.phone}
-                rightAmount={formatPKR(c.balance_receivable)}
+                rightAmount={formatPartyBalance(c.balance_receivable)}
                 status={c.computed_status}
                 icon="customer"
                 tint={STATUS_TINT[c.computed_status]}

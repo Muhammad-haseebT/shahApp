@@ -13,7 +13,7 @@ import { C14_SummaryCard } from '../components/C14_SummaryCard';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useDebounce } from '../hooks/useDebounce';
-import { addDaysISODate, formatDisplayDate, formatPKR, getTodayISODate } from '../lib/formatters';
+import { addDaysISODate, formatDisplayDate, formatPKR, formatPartyBalance, getTodayISODate } from '../lib/formatters';
 import { customerRepo, expenseRepo, purchaseRepo, saleRepo, supplierRepo } from '../repositories';
 
 export type LedgerSegment = 'customers' | 'suppliers' | 'sales' | 'profit';
@@ -100,7 +100,7 @@ export function S32_LedgerCustomersScreen({
       return true;
     });
   }, [customers, customerFilter, q]);
-  const totalReceivable = customers?.reduce((sum, c) => sum + c.balance_receivable, 0) ?? 0;
+  const totalReceivable = customers?.reduce((sum, c) => sum + Math.max(0, c.balance_receivable), 0) ?? 0;
 
   // Suppliers panel data
   const filteredSuppliers = useMemo(() => {
@@ -111,7 +111,7 @@ export function S32_LedgerCustomersScreen({
       return true;
     });
   }, [suppliers, supplierFilter, q]);
-  const totalPayable = suppliers?.reduce((sum, s) => sum + s.balance_payable, 0) ?? 0;
+  const totalPayable = suppliers?.reduce((sum, s) => sum + Math.max(0, s.balance_payable), 0) ?? 0;
 
   // Sales panel data (S34)
   const periodSales = useMemo(
@@ -240,11 +240,11 @@ export function S32_LedgerCustomersScreen({
                     key={c.id}
                     title={c.name}
                     subtitle={c.latest_bill_ref}
-                    rightAmount={formatPKR(c.balance_receivable)}
+                    rightAmount={formatPartyBalance(c.balance_receivable)}
                     status={c.computed_status}
                     icon="customer"
                     tint={
-                      c.computed_status === 'paid'
+                      c.computed_status === 'paid' || c.computed_status === 'advance'
                         ? 'success'
                         : c.computed_status === 'partial'
                           ? 'warning'
@@ -306,11 +306,11 @@ export function S32_LedgerCustomersScreen({
                     key={s.id}
                     title={s.name}
                     subtitle={s.latest_bill_ref}
-                    rightAmount={formatPKR(s.balance_payable)}
+                    rightAmount={formatPartyBalance(s.balance_payable)}
                     status={s.computed_status}
                     icon="supplier"
                     tint={
-                      s.computed_status === 'paid'
+                      s.computed_status === 'paid' || s.computed_status === 'advance'
                         ? 'success'
                         : s.computed_status === 'partial'
                           ? 'warning'

@@ -6,6 +6,7 @@ import { C08_KpiCard } from '../components/C08_KpiCard';
 import { C09_RecordCard } from '../components/C09_RecordCard';
 import { C11_Button } from '../components/C11_Button';
 import { Icon } from '../components/Icon';
+import { SyncStatusBadge } from '../components/SyncStatusBadge';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { formatHeaderDatePill, formatPKR, getGreeting } from '../lib/formatters';
@@ -28,14 +29,17 @@ export function S09_DashboardScreen() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate('/settings')}
-            aria-label="Open Settings"
-            className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-soft flex items-center justify-center text-primary active:scale-95 transition-transform"
-          >
-            <Icon name="settings" size={18} className="text-primary" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <SyncStatusBadge />
+            <button
+              type="button"
+              onClick={() => navigate('/settings')}
+              aria-label="Open Settings"
+              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-soft flex items-center justify-center text-primary active:scale-95 transition-transform"
+            >
+              <Icon name="settings" size={18} className="text-primary" />
+            </button>
+          </div>
         </div>
 
         {/* Greeting Block */}
@@ -73,6 +77,11 @@ export function S09_DashboardScreen() {
           <C08_KpiCard
             label="Total Receivable"
             value={loading || !data ? 'PKR 0' : formatPKR(data.total_receivable)}
+            subtitle={
+              data && data.total_customer_advance > 0
+                ? `Advances held: ${formatPKR(data.total_customer_advance)}`
+                : 'Positive balances'
+            }
             accent="primary"
             icon="receivable"
             onClick={() => navigate('/ledger')}
@@ -83,6 +92,11 @@ export function S09_DashboardScreen() {
         <C08_KpiCard
           label="Total Payable"
           value={loading || !data ? 'PKR 0' : formatPKR(data.total_payable)}
+          subtitle={
+            data && data.total_supplier_advance > 0
+              ? `Supplier advances: ${formatPKR(data.total_supplier_advance)}`
+              : 'Positive balances'
+          }
           accent="danger"
           icon="payable"
           progressRatio={data?.payable_ratio ?? 0}
@@ -92,7 +106,7 @@ export function S09_DashboardScreen() {
         {/* Quick Actions */}
         <div className="flex flex-col gap-3 mt-1">
           <C06_SectionHeader title="Quick actions" />
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
             <C11_Button size="md" onClick={() => navigate('/sales/new')}>
               New Sale
             </C11_Button>
@@ -101,6 +115,9 @@ export function S09_DashboardScreen() {
             </C11_Button>
             <C11_Button size="md" variant="soft" onClick={() => navigate('/expenses/new')}>
               Expense
+            </C11_Button>
+            <C11_Button size="md" variant="soft" onClick={() => navigate('/estimates/new')}>
+              Estimate
             </C11_Button>
           </div>
         </div>

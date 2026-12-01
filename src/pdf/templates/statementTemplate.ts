@@ -1,4 +1,4 @@
-import { formatDisplayDate, formatPKR } from '../../lib/formatters';
+import { formatDisplayDate, formatPKR, formatStatementBalance } from '../../lib/formatters';
 import type { PartyStatementData } from '../../lib/statementBuilder';
 import { escapeHtml, renderHtmlPagesToPdf, type PdfGenerationResult } from './letterheadLayout';
 
@@ -26,7 +26,7 @@ export async function generateStatementPdf(statement: PartyStatementData): Promi
           </div>
           <div style="text-align:right;font-size:9pt;color:#4B5563;">
             <div>Period: <strong style="color:#111827;">${escapeHtml(formatDisplayDate(statement.start_date))}</strong> – <strong style="color:#111827;">${escapeHtml(formatDisplayDate(statement.end_date))}</strong></div>
-            <div style="margin-top:4px;">Opening Balance: <strong style="color:#0B193D;">${formatPKR(statement.period_opening_balance)}</strong></div>
+            <div style="margin-top:4px;">Opening Balance: <strong style="color:#0B193D;">${formatStatementBalance(statement.period_opening_balance)}</strong></div>
           </div>
         </div>
       `
@@ -44,7 +44,7 @@ export async function generateStatementPdf(statement: PartyStatementData): Promi
             <td style="padding:6px;font-size:10.5pt;" dir="auto">${escapeHtml(r.description)}</td>
             <td style="padding:6px;font-size:10.5pt;text-align:right;">${r.debit ? formatPKR(r.debit) : '—'}</td>
             <td style="padding:6px;font-size:10.5pt;text-align:right;">${r.credit ? formatPKR(r.credit) : '—'}</td>
-            <td style="padding:6px;font-size:10.5pt;text-align:right;font-weight:600;">${formatPKR(r.running_balance)}</td>
+            <td style="padding:6px;font-size:10.5pt;text-align:right;font-weight:600;">${formatStatementBalance(r.running_balance)}</td>
           </tr>
         `
             )
@@ -56,7 +56,7 @@ export async function generateStatementPdf(statement: PartyStatementData): Promi
           <div style="width:290px;background:#FFFFFF;border:1px solid #D1D5DB;border-radius:8px;padding:10px;">
             <div style="display:flex;justify-content:space-between;font-size:11pt;margin-bottom:4px;">
               <span style="color:#4B5563;">Period Opening</span>
-              <span>${formatPKR(statement.period_opening_balance)}</span>
+              <span>${formatStatementBalance(statement.period_opening_balance)}</span>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:11pt;margin-bottom:4px;">
               <span style="color:#4B5563;">Total Billed</span>
@@ -68,7 +68,7 @@ export async function generateStatementPdf(statement: PartyStatementData): Promi
             </div>
             <div style="display:flex;justify-content:space-between;font-size:12pt;font-weight:800;border-top:1px solid #D1D5DB;padding-top:6px;color:#0B193D;">
               <span>Closing Balance</span>
-              <span>${formatPKR(statement.closing_balance)}</span>
+              <span>${formatStatementBalance(statement.closing_balance)}</span>
             </div>
           </div>
         </div>

@@ -56,7 +56,12 @@ export function S27_SupplierProfileScreen() {
 
         <div className="grid grid-cols-2 gap-3">
           <C08_KpiCard label="Total supplied" value={formatPKR(total_supplied)} accent="primary" icon="purchase" />
-          <C08_KpiCard label="Payment due" value={formatPKR(balance_payable)} accent="danger" icon="payable" />
+          <C08_KpiCard
+            label={balance_payable < 0 ? 'Advance with supplier' : 'Payment due'}
+            value={balance_payable < 0 ? formatPKR(Math.abs(balance_payable)) : formatPKR(balance_payable)}
+            accent={balance_payable < 0 ? 'primary' : 'danger'}
+            icon="payable"
+          />
         </div>
 
         {/* Payable Card */}

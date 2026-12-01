@@ -32,8 +32,16 @@ export class DexieDashboardRepo implements IDashboardRepo {
       .filter((e) => e.expense_date === today)
       .reduce((sum, e) => sum + e.amount, 0);
 
-    const totalReceivable = customersWithBal.reduce((sum, c) => sum + c.balance_receivable, 0);
-    const totalPayable = suppliersWithBal.reduce((sum, s) => sum + s.balance_payable, 0);
+    const totalReceivable = customersWithBal.reduce((sum, c) => sum + Math.max(0, c.balance_receivable), 0);
+    const totalPayable = suppliersWithBal.reduce((sum, s) => sum + Math.max(0, s.balance_payable), 0);
+    const totalCustomerAdvance = customersWithBal.reduce(
+      (sum, c) => sum + (c.balance_receivable < 0 ? Math.abs(c.balance_receivable) : 0),
+      0
+    );
+    const totalSupplierAdvance = suppliersWithBal.reduce(
+      (sum, s) => sum + (s.balance_payable < 0 ? Math.abs(s.balance_payable) : 0),
+      0
+    );
 
     const totalCombined = totalReceivable + totalPayable;
     const payableRatio = totalCombined > 0 ? Math.min(1, totalPayable / totalCombined) : 0;
@@ -78,6 +86,8 @@ export class DexieDashboardRepo implements IDashboardRepo {
       today_expense_amount: todayExpenseAmount,
       total_receivable: totalReceivable,
       total_payable: totalPayable,
+      total_customer_advance: totalCustomerAdvance,
+      total_supplier_advance: totalSupplierAdvance,
       payable_ratio: payableRatio,
       recent_transactions: txItems.slice(0, 5).map(({ sortKey: _k, ...rest }) => rest),
     };

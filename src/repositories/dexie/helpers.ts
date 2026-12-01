@@ -1,4 +1,5 @@
 import { db } from '../../db/database';
+import { emitDataChanged } from '../../lib/dataEvents';
 import { getTodayISODate } from '../../lib/formatters';
 import { formatBillNumber, getInvoiceSettings } from '../../lib/invoiceSettings';
 import { can, type Permission } from '../../lib/permissions';
@@ -54,6 +55,7 @@ export async function enqueueSync(
     business_id: user.business_id,
     created_by: user.id,
   });
+  emitDataChanged();
 }
 
 export async function getNextBillNumber(
@@ -84,14 +86,57 @@ export async function getNextBillNumber(
   }
 
   const prefix = counter.prefix || fallbackPrefix;
-  const billNo = formatBillNumber(prefix, counter.next_seq, padding);
+  // Advance seq until it generates a number not already in use
+  let seq = counter.next_seq;
+  const tableCheck = key === 'sale' ? db.sales : key === 'purchase' ? db.purchases : db.estimates;
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const candidate = formatBillNumber(prefix, seq, padding);
+    const existing = await (tableCheck as typeof db.sales)
+      .where('bill_no')
+      .equals(candidate)
+      .first();
+    if (!existing) break;
+    seq++;
+  }
+  const billNo = formatBillNumber(prefix, seq, padding);
   const updated = {
-    next_seq: counter.next_seq + 1,
+    next_seq: seq + 1,
     ...buildUpdateMeta(),
   };
   await db.counters.update(counter.id, updated);
   await enqueueSync('counters', counter.id, 'update', { ...counter, ...updated } as unknown as Record<string, unknown>, user);
   return billNo;
+}
+
+/** Validate and reserve a manual bill number.
+ * Throws if the number already exists in the given table (including voided/deleted rows).
+ */
+export async function reserveManualBillNumber(
+  key: 'sale' | 'purchase' | 'estimate',
+  manualNumber: string,
+  excludeId?: string
+): Promise<void> {
+  const tableCheck = key === 'sale' ? db.sales : key === 'purchase' ? db.purchases : db.estimates;
+  const existing = await (tableCheck as typeof db.sales)
+    .where('bill_no')
+    .equals(manualNumber)
+    .first();
+  if (existing && existing.id !== excludeId) {
+    throw new Error(`Invoice number "${manualNumber}" is already in use. Please use a different number.`);
+  }
+}
+
+/** Returns net pieces held for a product as of (and including) asOfDate (YYYY-MM-DD).
+ * Sums all non-deleted stock_movements whose movement_date <= asOfDate.
+ */
+export async function getStockAsOf(productId: string, asOfDate: string): Promise<number> {
+  const movements = await db.stock_movements
+    .where('product_id')
+    .equals(productId)
+    .filter((m) => m.deleted_at === null && m.movement_date <= asOfDate)
+    .toArray();
+  return movements.reduce((sum, m) => sum + m.quantity, 0);
 }
 
 export function deriveStoredBillStatus(total: number, paid: number): StoredBillStatus {

@@ -18,6 +18,7 @@ import {
   deriveStoredBillStatus,
   enqueueSync,
   getNextBillNumber,
+  reserveManualBillNumber,
 } from './helpers';
 
 export class DexieSaleRepo implements ISaleRepo {
@@ -82,7 +83,9 @@ export class DexieSaleRepo implements ISaleRepo {
           throw new Error('Customer not found');
         }
 
-        const billNo = await getNextBillNumber('sale', user);
+        const billNo = input.manual_number?.trim()
+          ? (await reserveManualBillNumber('sale', input.manual_number.trim()), input.manual_number.trim())
+          : await getNextBillNumber('sale', user);
         const saleId = generateUUID();
         const meta = buildCreateMeta(user);
 
@@ -223,6 +226,13 @@ export class DexieSaleRepo implements ISaleRepo {
         const billDate = input.bill_date || existing.bill_date;
         const dueDate = input.due_date || existing.due_date;
 
+        // Resolve bill_no: allow changing to a manual number on edit
+        let billNo = existing.bill_no;
+        if (input.manual_number?.trim() && input.manual_number.trim() !== existing.bill_no) {
+          await reserveManualBillNumber('sale', input.manual_number.trim(), existing.id);
+          billNo = input.manual_number.trim();
+        }
+
         // Soft-delete previous sale_items and linked stock_movements atomically
         const oldItems = await db.sale_items
           .where('sale_id')
@@ -308,6 +318,7 @@ export class DexieSaleRepo implements ISaleRepo {
         const balanceAmount = totalAmount - paidAmount;
 
         const patch = {
+          bill_no: billNo,
           customer_id: customer.id,
           customer_name: customer.name,
           bill_date: billDate,

@@ -4,6 +4,7 @@ import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
 import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
+import { updateSupabasePassword } from '../lib/authSession';
 import { SuccessModal } from './SuccessModal';
 
 const MIN_PASSWORD_LENGTH = 6;
@@ -27,17 +28,23 @@ export function S42_ChangePasswordScreen() {
     return null;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const err = validate();
     if (err) { setErrorMsg(err); return; }
     setErrorMsg(null);
     setSaving(true);
-    // Mock: local-only password change — no real auth backend.
-    setTimeout(() => {
-      setSaving(false);
-      // S49: "Changes saved" success modal
+    try {
+      const { error: updErr } = await updateSupabasePassword(next);
+      if (updErr) {
+        setErrorMsg(updErr);
+        return;
+      }
       setShowSuccess(true);
-    }, 400);
+    } catch (e) {
+      setErrorMsg(e instanceof Error ? e.message : 'Failed to update password.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (

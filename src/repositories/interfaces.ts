@@ -32,6 +32,8 @@ export interface CreateProductInput {
   default_sale_rate?: number;
   default_purchase_rate?: number;
   reorder_level?: number;
+  /** YYYY-MM-DD; defaults to today when omitted */
+  movement_date?: string;
 }
 
 export interface AddStockMovementInput {
@@ -44,12 +46,17 @@ export interface AddStockMovementInput {
   note?: string;
 }
 
+/** Returns net pieces for a product as of (and including) the given YYYY-MM-DD date. */
+export type GetStockAsOfFn = (productId: string, asOfDate: string) => Promise<number>;
+
 export interface IProductRepo {
   getAllWithStock(): Promise<ProductWithStock[]>;
   getByIdWithStock(id: string): Promise<ProductWithStock | null>;
   getMovementsByProduct(productId: string): Promise<StockMovementRecord[]>;
   createItemOrStockEntry(input: CreateProductInput, user: CurrentUser): Promise<ProductRecord>;
   addStockMovement(input: AddStockMovementInput, user: CurrentUser): Promise<StockMovementRecord>;
+  /** Net pieces held as of (and including) asOfDate (YYYY-MM-DD). */
+  getStockAsOf(productId: string, asOfDate: string): Promise<number>;
   softDelete(id: string, user: CurrentUser): Promise<void>;
 }
 
@@ -70,6 +77,10 @@ export interface CustomerProfileData {
 export interface ICustomerRepo {
   getAllWithBalances(): Promise<CustomerWithBalance[]>;
   getByIdWithProfile(id: string): Promise<CustomerProfileData | null>;
+  getBalanceBeforeSale(
+    customerId: string,
+    sale: { id: string; bill_date: string; created_at: string }
+  ): Promise<number>;
   create(input: CustomerInput, user: CurrentUser): Promise<CustomerRecord>;
   update(id: string, input: CustomerInput, user: CurrentUser): Promise<CustomerRecord>;
   softDelete(id: string, user: CurrentUser): Promise<void>;
@@ -113,6 +124,8 @@ export interface CreateSaleInput {
   notes?: string;
   items: BillLineInput[];
   from_estimate_id?: string;
+  /** Optional: keep original register number. Must be unique per business. */
+  manual_number?: string;
 }
 
 export interface SaleDetailData {
@@ -136,6 +149,8 @@ export interface CreatePurchaseInput {
   paid_amount: number;
   notes?: string;
   items: BillLineInput[];
+  /** Optional: keep original register number. Must be unique per business. */
+  manual_number?: string;
 }
 
 export interface PurchaseDetailData {
@@ -198,6 +213,8 @@ export interface DashboardSummary {
   today_expense_amount: number;
   total_receivable: number;
   total_payable: number;
+  total_customer_advance: number;
+  total_supplier_advance: number;
   payable_ratio: number;
   recent_transactions: DashboardTransactionItem[];
 }
@@ -215,6 +232,8 @@ export interface CreateEstimateInput {
   valid_until?: string;
   notes?: string;
   items: BillLineInput[];
+  /** Optional: keep original register number. Must be unique per business. */
+  manual_number?: string;
 }
 
 export interface EstimateDetailData {

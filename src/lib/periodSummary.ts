@@ -132,8 +132,8 @@ export function computePeriodSummaryFromData(params: {
   }
   const closingPieces = openingPieces + purchasedPieces - soldPieces + adjustedPieces;
 
-  const receivableAtEnd = customers.reduce((sum, c) => sum + c.balance_receivable, 0);
-  const payableAtEnd = suppliers.reduce((sum, s) => sum + s.balance_payable, 0);
+  const receivableAtEnd = customers.reduce((sum, c) => sum + Math.max(0, c.balance_receivable), 0);
+  const payableAtEnd = suppliers.reduce((sum, s) => sum + Math.max(0, s.balance_payable), 0);
 
   // Top 5 customers by sales in period
   const custAgg = new Map<string, { name: string; bills: number; amount: number }>();

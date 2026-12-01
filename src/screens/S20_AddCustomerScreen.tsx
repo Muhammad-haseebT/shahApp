@@ -5,6 +5,7 @@ import { C03_Header } from '../components/C03_Header';
 import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { toIntegerPKR } from '../lib/formatters';
 import { validatePakistanPhone } from '../lib/validators';
 import { customerRepo } from '../repositories';
@@ -23,6 +24,7 @@ export function S20_AddCustomerScreen() {
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  useUnsavedChanges(Boolean(name.trim() || phone.trim() || address.trim() || notes.trim()));
 
   const validate = () => {
     const e: Record<string, string> = {};
