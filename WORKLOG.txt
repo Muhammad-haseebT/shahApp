@@ -1,0 +1,111 @@
+EGG KHATA — WORK LOG & TASK TRACKER
+====================================
+Update this file at the end of every step, before starting the next one.
+Plain text on purpose: easy to diff, easy to read in any editor.
+
+------------------------------------------------------------
+STANDING RULES (highest priority)
+------------------------------------------------------------
+1. DO NOT touch the original/remote Supabase database until the whole
+   app functionality is built out with extreme detail.
+   - scripts/migrate.mjs must NOT be run. No "run" is being requested.
+   - Pending (written, not applied): supabase/migrations/003_daily_rates.sql
+   - Known side effect until then: daily_rates sync push fails server-side
+     and appears under Settings > Sync problems. Non-blocking. Leave it.
+2. Stop after every phase and wait for the user's exact word "proceed".
+   Phase 3.7 (CSV/Excel import) stays UNBUILT unless explicitly authorized.
+3. Project rules: repository layer only (UI never imports Dexie/Supabase),
+   UUID ids, soft delete only, sync_queue on every mutation, signed ledger
+   in pieces, egg-only, integer PKR, snake_case, no hardcoded config.
+4. Dates: local YYYY-MM-DD, ordering (date, created_at), no future entry
+   dates, due_date >= bill_date, valid_until >= estimate_date.
+5. Gates must be green before every commit:
+   npm run typecheck | npx vitest run | npm run build
+6. Commit messages: no apostrophes, no em dashes (shell scanner rejects).
+
+------------------------------------------------------------
+CURRENT STATUS  (last updated: 2026-12-02)
+------------------------------------------------------------
+Phase 0-3 .............. DONE (committed)
+Phase 4.1 Today's rate . DONE — commit 8e3c5606 (daily_rates, Dexie v5,
+                         dashboard tile, S11/S14 rate prefill, 7 tests,
+                         migration 003 written but ON HOLD per rule 1)
+Phase 4.2 WhatsApp ..... DONE — commit 5dba1d4c (wa.me helpers, reminder
+                         templates, remind on S19/S22/S32, invoice+estimate
+                         share on S12/estimate detail, 13 tests)
+Gates right now ........ typecheck CLEAN | vitest 104/104 (16 files) | build OK (5.72s)
+Next up ................ 4.3 void instead of delete  (waiting for "proceed")
+
+------------------------------------------------------------
+TASK LIST
+------------------------------------------------------------
+[x] 4.1 Today's rate (daily_rates)
+[x] 4.2 WhatsApp share & remind
+[ ] 4.3 Void instead of delete
+[ ] 4.4 Daily closing screen (/daily, reuse buildPeriodSummary definitions)
+[ ] 4.5 Recycle bin
+[ ] Phase 5: DEPLOY_CHECKLIST.md, refresh PROGRESS / TESTING_CHECKLIST /
+     OPEN_QUESTIONS / SUGGESTIONS (month locking, PIN lock, Urdu RTL,
+     audit log, stock count, low-stock alert, apply-advance-to-bill,
+     credit limits, stock value adjustment), update ANDROID_READINESS.md,
+     show typecheck/vitest/build, final report
+[HOLD] 3.7 CSV/Excel import — needs explicit user authorization
+[HOLD] All DB migrations (incl. 003_daily_rates.sql) — until rule 1 lifts
+[NOTE] Follow-ups deliberately skipped, do not do unprompted:
+     - 4.1: no rate prefill on standalone NewEstimateScreen, no future-date
+       guard on rate_date, no rate deletion
+     - 4.2: no wa.me statement text (statement stays PDF), no WhatsApp
+       button on purchase/supplier side
+
+------------------------------------------------------------
+AGENT ROSTER  (.opencode/agents/, source: C:\shahApp\agency-agents)
+------------------------------------------------------------
+Standing (load their .md and follow it):
+  - minimal-change-engineer ... ACTIVE for the whole job (scope discipline)
+On demand:
+  - frontend-developer ....... UI / React work
+  - code-reviewer ............ end-of-phase diff review (severity-ranked,
+                               file:line); fall back to in-session manual
+                               review if the subagent errors out
+  - mobile-app-builder ....... mobile/WebView concerns
+  - database-optimizer ....... NEW — Supabase schema, indexes, RLS review
+  - ai-generated-code-security-auditor ... NEW — secrets, broken RLS,
+                               prompt-injection audit of AI-written code
+  - reality-checker .......... NEW — evidence-based "is this really done"
+                               gate at phase end
+  - backend-architect ........ NEW — sync engine / API design decisions
+  - mobile-release-engineer .. NEW — Phase 5 Android packaging & release
+If any subagent errors (usage limit etc.): do the work in-session and
+note it here.
+
+------------------------------------------------------------
+DECISION LOG
+------------------------------------------------------------
+2026-12-02  User: hold ALL DB work until full functionality is built.
+            Migration 003 exists but stays unapplied; stop asking for "run".
+2026-12-02  Analyzed agency-agents repo; installed 5 new agents
+            (database-optimizer, ai-generated-code-security-auditor,
+            reality-checker, backend-architect, mobile-release-engineer)
+            copied from agency-agents/integrations/opencode/agents/.
+2026-12-02  4.2 shipped: wa.me links only (no SDK, no network calls),
+            default reminder language Roman Urdu, invalid phone = hidden
+            remind button + toast, C09 card restructured to avoid nested
+            buttons, tests use in-memory localStorage mock (Node 25's
+            global localStorage has no methods).
+2026-12-02  4.1 shipped: rate prefill guarded by a useRef date check so
+            background sync refreshes never clobber a hand-edited rate.
+(earlier)  Phase 3 root cause: helpers.ts queried indexed bill_no ->
+            findBillByNumber(); per-business manual-number reservation.
+(earlier)  code-reviewer subagent hit free-usage limit once; reviewed the
+            diff manually in-session instead.
+
+------------------------------------------------------------
+OPEN ISSUES / THINGS TO RE-TEST
+------------------------------------------------------------
+- daily_rates sync push will keep failing until migration 003 runs
+  (rule 1). Verify sync problems list clears AFTER the DB hold is lifted.
+- Warning seen once during 4.1: an edit to src/repositories/index.ts was
+  silently reverted by an external process — re-verify multi-file edits
+  with typecheck after each batch.
+- Untracked leftovers from a parallel actor (NOT ours, do not commit):
+  PROJECT_ANALYSIS_REPORT.md, agency-agents/, .commit-msg.txt
