@@ -41,7 +41,9 @@ function buildCustomerWithBalance(
     }
   }
 
-  const sortedSales = [...sales].sort((a, b) => b.bill_date.localeCompare(a.bill_date));
+  const sortedSales = [...sales].sort(
+    (a, b) => b.bill_date.localeCompare(a.bill_date) || b.created_at.localeCompare(a.created_at)
+  );
   const latestBill = sortedSales[0];
   let latestBillRef = 'Opening balance';
   if (latestBill) {
@@ -109,7 +111,9 @@ export class DexieCustomerRepo implements ICustomerRepo {
     return {
       customer: enriched,
       recent_bills: recentBills,
-      payments: payments.sort((a, b) => b.payment_date.localeCompare(a.payment_date)),
+      payments: payments.sort(
+        (a, b) => b.payment_date.localeCompare(a.payment_date) || b.created_at.localeCompare(a.created_at)
+      ),
     };
   }
 

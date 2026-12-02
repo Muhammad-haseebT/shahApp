@@ -6,6 +6,8 @@ import { generateUUID } from '../../lib/uuid';
 import type { CurrentUser, EstimateItemRecord, EstimateRecord } from '../../types/models';
 import type { CreateEstimateInput, EstimateDetailData, IEstimateRepo } from '../interfaces';
 import {
+  assertDerivedDate,
+  assertEntryDate,
   assertPermission,
   buildCreateMeta,
   buildUpdateMeta,
@@ -44,6 +46,8 @@ export class DexieEstimateRepo implements IEstimateRepo {
     const estimateDate = input.estimate_date || getTodayISODate();
     const validDays = getInvoiceSettings().estimate_valid_days ?? 7;
     const validUntil = input.valid_until || addDaysISODate(estimateDate, validDays);
+    assertEntryDate(estimateDate, 'estimate date');
+    assertDerivedDate(validUntil, 'valid until', estimateDate, 'estimate date');
 
     return db.transaction(
       'rw',
@@ -68,7 +72,7 @@ export class DexieEstimateRepo implements IEstimateRepo {
         }
 
         const estimateNo = input.manual_number?.trim()
-          ? (await reserveManualBillNumber('estimate', input.manual_number.trim()), input.manual_number.trim())
+          ? (await reserveManualBillNumber('estimate', input.manual_number.trim(), undefined, user.business_id), input.manual_number.trim())
           : await getNextBillNumber('estimate', user);
         const estimateId = generateUUID();
         const meta = buildCreateMeta(user);
@@ -188,6 +192,16 @@ export class DexieEstimateRepo implements IEstimateRepo {
         const now = new Date().toISOString();
         const updMeta = buildUpdateMeta();
 
+        const estimateDate = input.estimate_date || existing.estimate_date;
+        const validUntil = input.valid_until || existing.valid_until;
+        assertEntryDate(estimateDate, 'estimate date');
+        assertDerivedDate(validUntil, 'valid until', estimateDate, 'estimate date');
+
+        // Allow changing to a manual estimate number on edit (uniqueness incl. voided/deleted)
+        if (input.manual_number?.trim() && input.manual_number.trim() !== existing.estimate_no) {
+          await reserveManualBillNumber('estimate', input.manual_number.trim(), existing.id, user.business_id);
+        }
+
         // Soft-delete old items
         const oldItems = await db.estimate_items
           .where('estimate_id')
@@ -259,8 +273,11 @@ export class DexieEstimateRepo implements IEstimateRepo {
           customer_name: resolvedName,
           customer_phone: resolvedPhone,
           customer_address: resolvedAddress,
-          estimate_date: input.estimate_date || existing.estimate_date,
-          valid_until: input.valid_until || existing.valid_until,
+          estimate_date: estimateDate,
+          valid_until: validUntil,
+          ...(input.manual_number?.trim() && input.manual_number.trim() !== existing.estimate_no
+            ? { estimate_no: input.manual_number.trim() }
+            : {}),
           total_amount: totalAmount,
           notes: input.notes?.trim() ?? '',
           ...updMeta,

@@ -11,6 +11,8 @@ import type {
 } from '../../types/models';
 import type { CreateSaleInput, ISaleRepo, SaleDetailData } from '../interfaces';
 import {
+  assertDerivedDate,
+  assertEntryDate,
   assertPermission,
   buildCreateMeta,
   buildUpdateMeta,
@@ -73,6 +75,8 @@ export class DexieSaleRepo implements ISaleRepo {
 
     const billDate = input.bill_date || getTodayISODate();
     const dueDate = input.due_date || addDaysISODate(billDate, 7);
+    assertEntryDate(billDate, 'bill date');
+    assertDerivedDate(dueDate, 'due date', billDate, 'bill date');
 
     return db.transaction(
       'rw',
@@ -84,7 +88,7 @@ export class DexieSaleRepo implements ISaleRepo {
         }
 
         const billNo = input.manual_number?.trim()
-          ? (await reserveManualBillNumber('sale', input.manual_number.trim()), input.manual_number.trim())
+          ? (await reserveManualBillNumber('sale', input.manual_number.trim(), undefined, user.business_id), input.manual_number.trim())
           : await getNextBillNumber('sale', user);
         const saleId = generateUUID();
         const meta = buildCreateMeta(user);
@@ -225,11 +229,13 @@ export class DexieSaleRepo implements ISaleRepo {
         const now = new Date().toISOString();
         const billDate = input.bill_date || existing.bill_date;
         const dueDate = input.due_date || existing.due_date;
+        assertEntryDate(billDate, 'bill date');
+        assertDerivedDate(dueDate, 'due date', billDate, 'bill date');
 
         // Resolve bill_no: allow changing to a manual number on edit
         let billNo = existing.bill_no;
         if (input.manual_number?.trim() && input.manual_number.trim() !== existing.bill_no) {
-          await reserveManualBillNumber('sale', input.manual_number.trim(), existing.id);
+          await reserveManualBillNumber('sale', input.manual_number.trim(), existing.id, user.business_id);
           billNo = input.manual_number.trim();
         }
 

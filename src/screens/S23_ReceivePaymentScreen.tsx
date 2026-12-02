@@ -5,11 +5,13 @@ import { C03_Header } from '../components/C03_Header';
 import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
+import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { PAYMENT_METHODS } from '../lib/constants';
+import { entryDateInputProps, isBackdated } from '../lib/entryDates';
 import { formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { customerRepo, paymentRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
@@ -41,8 +43,7 @@ export function S23_ReceivePaymentScreen() {
 
   const outstanding = profile?.customer.balance_receivable ?? 0;
 
-  const handleSave = async (e: FormEvent) => {
-    e.preventDefault();
+  const performSave = async (andAnother: boolean) => {
     const amtNum = toIntegerPKR(amount);
     const e2: Record<string, string> = {};
     if (!amtNum || amtNum <= 0) e2.amount = 'Enter a valid amount greater than 0.';
@@ -54,13 +55,30 @@ export function S23_ReceivePaymentScreen() {
     setSaving(true);
     try {
       await paymentRepo.recordCustomerPayment({ party_id: id!, amount: amtNum, payment_date: date, method, note }, user);
-      showToast('Payment recorded.');
-      setShowSuccess(true);
+      if (andAnother) {
+        // Stay on the screen: reset amount/note, keep date + party
+        showToast('Payment recorded. Ready for the next payment.');
+        setErrors({});
+        setAmount('');
+        setNote('');
+      } else {
+        showToast('Payment recorded.');
+        setShowSuccess(true);
+      }
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : 'Failed to record payment.' });
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async (e: FormEvent) => {
+    e.preventDefault();
+    await performSave(false);
+  };
+
+  const handleSaveAndAnother = () => {
+    void performSave(true);
   };
 
   return (
@@ -81,12 +99,20 @@ export function S23_ReceivePaymentScreen() {
           <span className="text-[16px] font-bold text-primary">{formatPKR(outstanding)}</span>
         </div>
         <C10_FormField label="Amount (PKR)" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="10000" error={errors.amount} />
-        <C10_FormField label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} error={errors.date} />
+        {isBackdated(date) && (
+          <C15_InfoBanner variant="warning" message={`Backdated entry: ${date}`} />
+        )}
+        <C10_FormField label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} error={errors.date} {...entryDateInputProps()} />
         <C10_FormField label="Payment method" value={METHOD_OPTIONS.find((o) => o.value === method)?.label ?? method} onTapSelect={() => setPickerOpen(true)} />
         <C10_FormField label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Received at counter" />
         {errors.form && <p className="text-[12px] text-danger">{errors.form}</p>}
-        <div className="mt-auto pt-2">
+        <div className="mt-auto pt-2 flex flex-col gap-3">
           <C11_Button type="submit" disabled={saving}>{saving ? 'Recording...' : 'Record payment'}</C11_Button>
+          {!showSuccess && (
+            <C11_Button type="button" variant="soft" onClick={handleSaveAndAnother} disabled={saving}>
+              {saving ? 'Recording...' : 'Save and add another'}
+            </C11_Button>
+          )}
         </div>
       </form>
       <C13_PickerModal open={pickerOpen} title="Payment Method" options={METHOD_OPTIONS} selectedValue={method} onSelect={(o) => setMethod(o.value as PaymentMethod)} onClose={() => setPickerOpen(false)} />

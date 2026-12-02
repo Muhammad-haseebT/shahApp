@@ -10,6 +10,7 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { EXPENSE_CATEGORIES } from '../lib/constants';
+import { entryDateInputProps } from '../lib/entryDates';
 import { toIntegerPKR } from '../lib/formatters';
 import { expenseRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
@@ -82,7 +83,7 @@ export function S31_ExpenseDetailScreen() {
       <form onSubmit={handleSave} className="flex-1 px-4 pb-8 flex flex-col gap-4">
         <C10_FormField label="Category" value={category} onTapSelect={() => setPickerOpen(true)} />
         <C10_FormField label="Amount (PKR)" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} error={errors.amount} />
-        <C10_FormField label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <C10_FormField label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} {...entryDateInputProps()} />
         <C10_FormField label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
         {errors.form && <p className="text-[12px] text-danger">{errors.form}</p>}
         <div className="mt-auto grid grid-cols-5 gap-3 pt-2">

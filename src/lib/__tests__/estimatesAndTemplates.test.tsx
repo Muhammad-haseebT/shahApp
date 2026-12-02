@@ -58,6 +58,7 @@ describe('Step 6 — PDF Templates, Urdu Rendering & Estimates Module', () => {
       'estimate',
       'invoice',
       'monthEnd',
+      'purchase',
       'report',
       'statement',
     ]);

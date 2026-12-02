@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
@@ -7,14 +8,41 @@ import { C16_EmptyState } from '../components/C16_EmptyState';
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { formatDisplayDateTime, formatPKR } from '../lib/formatters';
-import { purchaseRepo } from '../repositories';
+import {
+  generatePurchaseInvoicePdf,
+  shareOrDownloadPdf,
+} from '../lib/pdfGenerator';
+import { purchaseRepo, supplierRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 
 export function S15_PurchaseBillDetailScreen() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const showToast = useUIStore((s) => s.showToast);
+  const [pdfBusy, setPdfBusy] = useState(false);
+
   const { data: detail, loading } = useAsyncData(() => purchaseRepo.getByIdWithItems(id!), [id]);
+
+  const handleExportPdf = async (preferShare: boolean) => {
+    if (!detail) return;
+    setPdfBusy(true);
+    try {
+      const [supplierProfile] = await Promise.all([
+        supplierRepo.getByIdWithProfile(detail.purchase.supplier_id),
+      ]);
+      const res = await generatePurchaseInvoicePdf({
+        purchase: detail.purchase,
+        items: detail.items,
+        supplier: supplierProfile?.supplier ?? null,
+      });
+      const outcome = await shareOrDownloadPdf(res, preferShare);
+      showToast(outcome === 'shared' ? 'Purchase bill shared.' : `Downloaded ${res.filename}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'PDF generation failed.');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
 
   if (loading) return (
     <C01_MobileShell><C03_Header title="Purchase Bill" backTo="/purchases" /><div className="px-4 pt-6 text-sm text-muted">Loading...</div></C01_MobileShell>
@@ -73,8 +101,8 @@ export function S15_PurchaseBillDetailScreen() {
 
         <div className="grid grid-cols-3 gap-2.5 mt-auto pt-2">
           <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => navigate(`/purchases/${id}/edit`)}><Icon name="edit" size={15} />Edit</C11_Button>
-          <C11_Button size="md" variant="primary" fullWidth className="gap-1.5" onClick={() => showToast('PDF generation coming soon.')}><Icon name="pdf" size={15} />PDF</C11_Button>
-          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => showToast('Share coming soon.')}><Icon name="share" size={15} />Share</C11_Button>
+          <C11_Button size="md" variant="primary" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(false)}><Icon name="pdf" size={15} />{pdfBusy ? '...' : 'PDF'}</C11_Button>
+          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(true)}><Icon name="share" size={15} />{pdfBusy ? '...' : 'Share'}</C11_Button>
         </div>
       </div>
     </C01_MobileShell>

@@ -2,7 +2,7 @@ import { db } from '../../db/database';
 import { generateUUID } from '../../lib/uuid';
 import type { CurrentUser, ExpenseRecord } from '../../types/models';
 import type { ExpenseInput, IExpenseRepo } from '../interfaces';
-import { assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
+import { assertEntryDate, assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
 
 export class DexieExpenseRepo implements IExpenseRepo {
   async getAll(): Promise<ExpenseRecord[]> {
@@ -27,6 +27,7 @@ export class DexieExpenseRepo implements IExpenseRepo {
 
   async create(input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord> {
     assertPermission(user, 'expense:create');
+    assertEntryDate(input.expense_date, 'expense date');
     const record: ExpenseRecord = {
       id: generateUUID(),
       category: input.category,
@@ -52,6 +53,7 @@ export class DexieExpenseRepo implements IExpenseRepo {
 
   async update(id: string, input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord> {
     assertPermission(user, 'expense:update');
+    assertEntryDate(input.expense_date, 'expense date');
 
     return db.transaction('rw', [db.expenses, db.sync_queue], async () => {
       const existing = await db.expenses.get(id);

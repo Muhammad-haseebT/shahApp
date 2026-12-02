@@ -1,5 +1,10 @@
 import { db } from '../../db/database';
 import { emitDataChanged } from '../../lib/dataEvents';
+import {
+  validateDerivedDate,
+  validateEntryDate,
+  type EntryDateField,
+} from '../../lib/entryDates';
 import { getTodayISODate } from '../../lib/formatters';
 import { formatBillNumber, getInvoiceSettings } from '../../lib/invoiceSettings';
 import { can, type Permission } from '../../lib/permissions';
@@ -16,6 +21,30 @@ export function assertPermission(user: CurrentUser, permission: Permission): voi
   if (!can(user, permission)) {
     throw new Error(`Permission denied: ${permission}`);
   }
+}
+
+/**
+ * Throw unless `date` satisfies the shared entry-date policy
+ * (required, YYYY-MM-DD, not in the future, within max days back).
+ */
+export function assertEntryDate(date: string, field: EntryDateField = 'entry date'): void {
+  const err = validateEntryDate(date, field);
+  if (err) throw new Error(err);
+}
+
+/**
+ * Throw unless `date` is a valid derived date (due date / valid until).
+ * Derived dates may legitimately be in the future — only the ordering against
+ * `baseDate` is enforced, not the "no future dates" rule.
+ */
+export function assertDerivedDate(
+  date: string,
+  field: EntryDateField,
+  baseDate?: string,
+  baseField?: EntryDateField
+): void {
+  const err = validateDerivedDate(date, field, baseDate, baseField);
+  if (err) throw new Error(err);
 }
 
 export function buildCreateMeta(user: CurrentUser): Omit<BaseRecord, 'id'> {
@@ -58,6 +87,30 @@ export async function enqueueSync(
   emitDataChanged();
 }
 
+/**
+ * Look up a bill/estimate by its number, using the correct index for the table
+ * (`bill_no` for sales & purchases, `estimate_no` for estimates).
+ *
+ * Deliberately does NOT filter on deleted_at: numbers must stay unique even for
+ * soft-deleted / voided rows, so a reused number can never collide with history.
+ * Business scoping is applied by the caller when a user is available.
+ */
+async function findBillByNumber(
+  key: 'sale' | 'purchase' | 'estimate',
+  number: string
+): Promise<{ id: string; business_id: string } | undefined> {
+  if (key === 'estimate') {
+    const row = await db.estimates.where('estimate_no').equals(number).first();
+    return row ? { id: row.id, business_id: row.business_id } : undefined;
+  }
+  if (key === 'purchase') {
+    const row = await db.purchases.where('bill_no').equals(number).first();
+    return row ? { id: row.id, business_id: row.business_id } : undefined;
+  }
+  const row = await db.sales.where('bill_no').equals(number).first();
+  return row ? { id: row.id, business_id: row.business_id } : undefined;
+}
+
 export async function getNextBillNumber(
   key: 'sale' | 'purchase' | 'estimate',
   user: CurrentUser
@@ -88,14 +141,10 @@ export async function getNextBillNumber(
   const prefix = counter.prefix || fallbackPrefix;
   // Advance seq until it generates a number not already in use
   let seq = counter.next_seq;
-  const tableCheck = key === 'sale' ? db.sales : key === 'purchase' ? db.purchases : db.estimates;
   // eslint-disable-next-line no-constant-condition
   while (true) {
     const candidate = formatBillNumber(prefix, seq, padding);
-    const existing = await (tableCheck as typeof db.sales)
-      .where('bill_no')
-      .equals(candidate)
-      .first();
+    const existing = await findBillByNumber(key, candidate);
     if (!existing) break;
     seq++;
   }
@@ -111,20 +160,19 @@ export async function getNextBillNumber(
 
 /** Validate and reserve a manual bill number.
  * Throws if the number already exists in the given table (including voided/deleted rows).
+ * Uniqueness is per business: rows belonging to another business_id do not collide.
  */
 export async function reserveManualBillNumber(
   key: 'sale' | 'purchase' | 'estimate',
   manualNumber: string,
-  excludeId?: string
+  excludeId?: string,
+  businessId?: string
 ): Promise<void> {
-  const tableCheck = key === 'sale' ? db.sales : key === 'purchase' ? db.purchases : db.estimates;
-  const existing = await (tableCheck as typeof db.sales)
-    .where('bill_no')
-    .equals(manualNumber)
-    .first();
-  if (existing && existing.id !== excludeId) {
-    throw new Error(`Invoice number "${manualNumber}" is already in use. Please use a different number.`);
-  }
+  const existing = await findBillByNumber(key, manualNumber);
+  if (!existing) return;
+  if (excludeId && existing.id === excludeId) return;
+  if (businessId && existing.business_id && existing.business_id !== businessId) return;
+  throw new Error(`Invoice number "${manualNumber}" is already in use. Please use a different number.`);
 }
 
 /** Returns net pieces held for a product as of (and including) asOfDate (YYYY-MM-DD).

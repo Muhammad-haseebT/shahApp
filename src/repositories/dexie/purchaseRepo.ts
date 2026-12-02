@@ -10,6 +10,7 @@ import type {
 } from '../../types/models';
 import type { CreatePurchaseInput, IPurchaseRepo, PurchaseDetailData } from '../interfaces';
 import {
+  assertEntryDate,
   assertPermission,
   buildCreateMeta,
   buildUpdateMeta,
@@ -54,6 +55,7 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
     }
 
     const billDate = input.bill_date || getTodayISODate();
+    assertEntryDate(billDate, 'bill date');
 
     return db.transaction(
       'rw',
@@ -65,7 +67,7 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
         }
 
         const billNo = input.manual_number?.trim()
-          ? (await reserveManualBillNumber('purchase', input.manual_number.trim()), input.manual_number.trim())
+          ? (await reserveManualBillNumber('purchase', input.manual_number.trim(), undefined, user.business_id), input.manual_number.trim())
           : await getNextBillNumber('purchase', user);
         const purchaseId = generateUUID();
         const meta = buildCreateMeta(user);
@@ -187,11 +189,12 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
 
         const now = new Date().toISOString();
         const billDate = input.bill_date || existing.bill_date;
+        assertEntryDate(billDate, 'bill date');
 
         // Resolve bill_no: allow changing to a manual number on edit
         let billNo = existing.bill_no;
         if (input.manual_number?.trim() && input.manual_number.trim() !== existing.bill_no) {
-          await reserveManualBillNumber('purchase', input.manual_number.trim(), existing.id);
+          await reserveManualBillNumber('purchase', input.manual_number.trim(), existing.id, user.business_id);
           billNo = input.manual_number.trim();
         }
 

@@ -11,7 +11,8 @@ import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import { addDaysISODate, formatDisplayDate, formatPKR, formatPartyBalance, getTodayISODate, toIntegerPKR } from '../lib/formatters';
+import { addDaysISODate, formatPKR, formatPartyBalance, getTodayISODate, toIntegerPKR } from '../lib/formatters';
+import { entryDateInputProps, isBackdated } from '../lib/entryDates';
 import { customerRepo, estimateRepo, productRepo, saleRepo } from '../repositories';
 import { getInvoiceSettings } from '../lib/invoiceSettings';
 import { generateEstimatePdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
@@ -50,6 +51,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
   const [walkInName, setWalkInName] = useState('');
   const [walkInPhone, setWalkInPhone] = useState('');
   const [walkInAddress, setWalkInAddress] = useState('');
+  const [estimateDate, setEstimateDate] = useState(getTodayISODate());
   const [validUntil, setValidUntil] = useState(() =>
     addDaysISODate(getTodayISODate(), getInvoiceSettings().estimate_valid_days)
   );
@@ -179,6 +181,13 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
     : `Available: ${formatStock(currentStockPieces, eggsPerTray)}`;
   const stockWarning = requestedPieces > 0 && afterSalePieces < 0;
 
+  // Lines that would oversell current stock (used for the backdated warning banner and the confirm dialog)
+  const oversoldLines = computedLines.filter((l) => l.product && l.qtyNum > l.product.stock_qty);
+  const oversoldDetailLines = oversoldLines.map(
+    (l) =>
+      `${l.product!.name}: entered ${l.qtyNum} ${l.product!.unit}, current stock is ${l.product!.stock_qty} ${l.product!.unit}`
+  );
+
   const customerOptions: PickerOption[] = (customers ?? []).map((c) => ({
     value: c.id,
     label: c.name,
@@ -208,11 +217,23 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
     ]);
   };
 
+  // Single fresh line used by "Save and add another"
+  const createDefaultLine = (): SaleLineDraft => {
+    const productId = searchParams.get('productId') ?? EGG_PRODUCT_ID;
+    const prod = products?.find((p) => p.id === productId) ?? products?.[0];
+    return {
+      productId: prod?.id ?? productId,
+      unit: 'tray',
+      quantity: '1',
+      rate: prod ? String(prod.default_sale_rate) : '0',
+    };
+  };
+
   const handleRemoveLine = (index: number) => {
     setLines((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSaveEstimate = async (andSharePdf: boolean) => {
+  const handleSaveEstimate = async (andSharePdf: boolean, andAnother = false) => {
     if (computedLines.length === 0 || computedLines.some((l) => !l.productId)) {
       setErrorMsg('Please select an egg product for every row.');
       return;
@@ -234,7 +255,9 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
           customer_name: custName,
           customer_phone: custPhone,
           customer_address: custAddr,
+          estimate_date: estimateDate,
           valid_until: validUntil,
+          manual_number: manualNumber.trim() || undefined,
           notes: notes.trim(),
           items: computedLines.map((l) => ({
             product_id: l.productId || EGG_PRODUCT_ID,
@@ -273,11 +296,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
     }
   };
 
-  const handleSave = async () => {
-    if (isEstimateMode) {
-      await handleSaveEstimate(false);
-      return;
-    }
+  const performSaleSave = async (andAnother: boolean) => {
     if (!customerId) {
       setErrorMsg('Please select a customer.');
       return;
@@ -291,16 +310,9 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
       return;
     }
 
-    const oversoldLines = computedLines.filter(
-      (l) => l.product && l.qtyNum > l.product.stock_qty
-    );
-    if (oversoldLines.length > 0) {
-      const details = oversoldLines
-        .map(
-          (l) =>
-            `${l.product!.name}: entered ${l.qtyNum} ${l.product!.unit}, current stock is ${l.product!.stock_qty} ${l.product!.unit}`
-        )
-        .join('\n');
+    // Backdated bills never prompt — the warning banner already explains the oversell
+    if (oversoldLines.length > 0 && !isBackdated(billDate)) {
+      const details = oversoldDetailLines.join('\n');
       if (!confirm(`Stock warning:\n${details}\n\nContinue anyway?`)) {
         return;
       }
@@ -331,14 +343,34 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
         navigate(`/sales/${id}`, { replace: true });
       } else {
         const created = await saleRepo.createSale(payload, user);
-        setSuccessBillNo(created.bill_no);
-        setShowSuccess(true);
+        if (andAnother) {
+          // Stay on the screen: reset entry fields, keep bill date + customer
+          showToast(`Sale ${created.bill_no} saved. Ready for the next sale.`);
+          setLines([createDefaultLine()]);
+          setPaidAmount('0');
+          setManualNumber('');
+        } else {
+          setSuccessBillNo(created.bill_no);
+          setShowSuccess(true);
+        }
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save sale.');
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async () => {
+    if (isEstimateMode) {
+      await handleSaveEstimate(false);
+      return;
+    }
+    await performSaleSave(false);
+  };
+
+  const handleSaveAndAnother = () => {
+    void performSaleSave(true);
   };
 
   const handleDelete = async () => {
@@ -486,6 +518,14 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
           variant={stockWarning && !isEstimateMode ? 'warning' : 'info'}
         />
 
+        {/* Backdated oversell: warn only, never block saving */}
+        {!isEstimateMode && isBackdated(billDate) && oversoldDetailLines.length > 0 && (
+          <C15_InfoBanner
+            variant="warning"
+            message={`Stock warning: ${oversoldDetailLines.join(' • ')}. Add an Opening stock entry dated at the start of your history first.`}
+          />
+        )}
+
         {isEstimateMode ? (
           <>
             <C10_FormField
@@ -511,6 +551,16 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
           </>
         ) : (
           <>
+            {isBackdated(billDate) && (
+              <C15_InfoBanner variant="warning" message={`Backdated entry: ${billDate}`} />
+            )}
+            <C10_FormField
+              label="Bill date"
+              type="date"
+              value={billDate}
+              onChange={(e) => setBillDate(e.target.value)}
+              {...entryDateInputProps()}
+            />
             <div className="grid grid-cols-2 gap-3">
               <C10_FormField
                 label="Paid amount (PKR)"
@@ -522,9 +572,22 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
               <C10_FormField
                 label="Due date"
                 type="date"
+                min={billDate}
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
               />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <C10_FormField
+                label="Invoice no. (leave empty for automatic)"
+                value={manualNumber}
+                onChange={(e) => setManualNumber(e.target.value)}
+                placeholder="INV-0042"
+              />
+              <p className="text-[11px] text-muted px-1">
+                Leave empty to auto-generate. Must be unique.
+              </p>
             </div>
 
             {paidError && (
@@ -596,10 +659,20 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
             </C11_Button>
           </div>
         ) : (
-          <div className="mt-auto pt-2">
+          <div className="mt-auto pt-2 flex flex-col gap-3">
             <C11_Button onClick={handleSave} disabled={saving || Boolean(paidError)}>
               {saving ? 'Saving...' : 'Save Sale'}
             </C11_Button>
+            {!isEdit && (
+              <C11_Button
+                type="button"
+                variant="soft"
+                onClick={handleSaveAndAnother}
+                disabled={saving || Boolean(paidError)}
+              >
+                {saving ? 'Saving...' : 'Save and add another'}
+              </C11_Button>
+            )}
           </div>
         )}
       </div>

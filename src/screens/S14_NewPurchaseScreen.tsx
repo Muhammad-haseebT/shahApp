@@ -12,6 +12,7 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { formatPKR, formatPartyBalance, getTodayISODate, toIntegerPKR } from '../lib/formatters';
+import { entryDateInputProps, isBackdated } from '../lib/entryDates';
 import { productRepo, purchaseRepo, supplierRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import { EGG_PRODUCT_ID, getEggsPerTray, type EggBillUnit } from '../lib/eggUnits';
@@ -45,6 +46,7 @@ export function S14_NewPurchaseScreen() {
   ]);
   const [paidAmount, setPaidAmount] = useState('0');
   const [billDate, setBillDate] = useState(getTodayISODate());
+  const [manualNumber, setManualNumber] = useState('');
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successBillNo, setSuccessBillNo] = useState('');
@@ -64,6 +66,7 @@ export function S14_NewPurchaseScreen() {
         setSupplierId(detail.purchase.supplier_id);
         setBillDate(detail.purchase.bill_date);
         setPaidAmount(String(detail.purchase.paid_amount));
+        setManualNumber(detail.purchase.bill_no);
         if (detail.items.length > 0) {
           setLines(
             detail.items.map((item) => ({
@@ -151,7 +154,18 @@ export function S14_NewPurchaseScreen() {
     setLines((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSave = async () => {
+  // Single fresh line used by "Save and add another"
+  const createDefaultLine = (): PurchaseLineDraft => {
+    const prod = products?.find((p) => p.id === prefillProductId) ?? products?.[0];
+    return {
+      productId: prod?.id ?? prefillProductId,
+      unit: prefillUnit,
+      quantity: '1',
+      rate: prod ? String(prod.default_purchase_rate) : '0',
+    };
+  };
+
+  const performSave = async (andAnother: boolean) => {
     if (!supplierId) { setErrorMsg('Please select a supplier.'); return; }
     if (computedLines.length === 0 || computedLines.some((l) => !l.productId)) {
       setErrorMsg('Please select an egg product for every row.');
@@ -168,6 +182,7 @@ export function S14_NewPurchaseScreen() {
         supplier_id: supplierId,
         bill_date: billDate,
         paid_amount: paidNum,
+        manual_number: manualNumber.trim() || undefined,
         items: computedLines.map((l) => ({
           product_id: l.productId,
           quantity: l.qtyNum,
@@ -180,8 +195,16 @@ export function S14_NewPurchaseScreen() {
         navigate(`/purchases/${id}`, { replace: true });
       } else {
         const created = await purchaseRepo.createPurchase(payload, user);
-        setSuccessBillNo(created.bill_no);
-        setShowSuccess(true);
+        if (andAnother) {
+          // Stay on the screen: reset entry fields, keep bill date + supplier
+          showToast(`Purchase ${created.bill_no} saved. Ready for the next purchase.`);
+          setLines([createDefaultLine()]);
+          setPaidAmount('0');
+          setManualNumber('');
+        } else {
+          setSuccessBillNo(created.bill_no);
+          setShowSuccess(true);
+        }
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save purchase.');
@@ -189,6 +212,9 @@ export function S14_NewPurchaseScreen() {
       setSaving(false);
     }
   };
+
+  const handleSave = () => performSave(false);
+  const handleSaveAndAnother = () => performSave(true);
 
   const handleDelete = async () => {
     if (!isEdit || !id) return;
@@ -263,9 +289,21 @@ export function S14_NewPurchaseScreen() {
           + Add another item
         </C11_Button>
 
+        {isBackdated(billDate) && (
+          <C15_InfoBanner variant="warning" message={`Backdated entry: ${billDate}`} />
+        )}
         <div className="grid grid-cols-2 gap-3">
           <C10_FormField label="Paid amount (PKR)" type="number" min={0} value={paidAmount} onChange={(e) => setPaidAmount(e.target.value)} />
-          <C10_FormField label="Bill date" type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} />
+          <C10_FormField label="Bill date" type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} {...entryDateInputProps()} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <C10_FormField
+            label="Invoice no. (leave empty for automatic)"
+            value={manualNumber}
+            onChange={(e) => setManualNumber(e.target.value)}
+            placeholder="INV-0042"
+          />
+          <p className="text-[11px] text-muted px-1">Leave empty to auto-generate. Must be unique.</p>
         </div>
         <div className="flex flex-col gap-2.5 mt-1">
           <C06_SectionHeader title="Bill summary" />
@@ -290,10 +328,15 @@ export function S14_NewPurchaseScreen() {
             </C11_Button>
           </div>
         ) : (
-          <div className="mt-auto pt-2">
+          <div className="mt-auto pt-2 flex flex-col gap-3">
             <C11_Button onClick={handleSave} disabled={saving || Boolean(paidError)}>
               {saving ? 'Saving...' : 'Save Purchase'}
             </C11_Button>
+            {!isEdit && (
+              <C11_Button type="button" variant="soft" onClick={handleSaveAndAnother} disabled={saving || Boolean(paidError)}>
+                {saving ? 'Saving...' : 'Save and add another'}
+              </C11_Button>
+            )}
           </div>
         )}
       </div>

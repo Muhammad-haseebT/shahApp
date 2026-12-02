@@ -12,7 +12,7 @@ import type {
   CreateProductInput,
   IProductRepo,
 } from '../interfaces';
-import { assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync, getStockAsOf as getStockAsOfHelper } from './helpers';
+import { assertEntryDate, assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync, getStockAsOf as getStockAsOfHelper } from './helpers';
 
 function computeProductStock(
   product: ProductRecord,
@@ -49,21 +49,23 @@ function computeProductStock(
 
 export class DexieProductRepo implements IProductRepo {
   async getAllWithStock(): Promise<ProductWithStock[]> {
-    const [products, movements] = await Promise.all([
-      db.products.filter((p) => p.deleted_at === null).toArray(),
-      db.stock_movements.filter((m) => m.deleted_at === null).toArray(),
-    ]);
+    return db.transaction('r', [db.products, db.stock_movements], async () => {
+      const [products, movements] = await Promise.all([
+        db.products.filter((p) => p.deleted_at === null).toArray(),
+        db.stock_movements.filter((m) => m.deleted_at === null).toArray(),
+      ]);
 
-    const movementsByProduct = new Map<string, StockMovementRecord[]>();
-    for (const m of movements) {
-      const list = movementsByProduct.get(m.product_id) ?? [];
-      list.push(m);
-      movementsByProduct.set(m.product_id, list);
-    }
+      const movementsByProduct = new Map<string, StockMovementRecord[]>();
+      for (const m of movements) {
+        const list = movementsByProduct.get(m.product_id) ?? [];
+        list.push(m);
+        movementsByProduct.set(m.product_id, list);
+      }
 
-    return products
-      .map((p) => computeProductStock(p, movementsByProduct.get(p.id) ?? []))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      return products
+        .map((p) => computeProductStock(p, movementsByProduct.get(p.id) ?? []))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    });
   }
 
   async getByIdWithStock(id: string): Promise<ProductWithStock | null> {
@@ -94,6 +96,7 @@ export class DexieProductRepo implements IProductRepo {
     user: CurrentUser
   ): Promise<ProductRecord> {
     assertPermission(user, 'product:create');
+    assertEntryDate(input.movement_date ?? getTodayISODate(), 'entry date');
 
     const trimmedName = input.name.trim();
     const existing = await db.products
@@ -172,6 +175,7 @@ export class DexieProductRepo implements IProductRepo {
     user: CurrentUser
   ): Promise<StockMovementRecord> {
     assertPermission(user, 'stock:adjust');
+    assertEntryDate(input.movement_date, 'entry date');
 
     const signedQuantity =
       input.type === 'in'

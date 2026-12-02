@@ -2,6 +2,7 @@ export {
   PDF_TEMPLATES,
   generateEstimatePdf,
   generateMonthEndPdf,
+  generatePurchaseInvoicePdf,
   generateSaleInvoicePdf,
   generateSalesReportPdf,
   generateStatementPdf,

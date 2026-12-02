@@ -92,7 +92,9 @@ export function S20_AddCustomerScreen() {
             </button>
           </div>
           <p className="text-[11px] text-muted">
-            Amount already pending before you started using this app. Leave 0 for a new party.
+            Opening balance = what this party owed BEFORE your earliest entry in this app. If you are
+            entering full history, enter the amount at the start of that history (often 0), not
+            today's balance.
           </p>
         </div>
         <C10_FormField label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes" />

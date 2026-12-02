@@ -26,6 +26,7 @@ export interface StatementBillInput {
   total_amount: number;
   paid_amount: number;
   notes?: string;
+  created_at?: string; // ISO timestamp — tiebreak for same-date ordering
 }
 
 export interface StatementPaymentInput {
@@ -33,6 +34,7 @@ export interface StatementPaymentInput {
   amount: number;
   method: string;
   note?: string;
+  created_at?: string; // ISO timestamp — tiebreak for same-date ordering
 }
 
 /**
@@ -64,6 +66,7 @@ export function buildPartyStatement(params: {
   const inPeriodEntries: Array<{
     date: string;
     order: number;
+    created_at: string;
     ref: string;
     description: string;
     debit: number;
@@ -78,6 +81,7 @@ export function buildPartyStatement(params: {
       inPeriodEntries.push({
         date: b.bill_date,
         order: 0,
+        created_at: b.created_at ?? '',
         ref: b.bill_no,
         description:
           party_type === 'customer'
@@ -97,6 +101,7 @@ export function buildPartyStatement(params: {
       inPeriodEntries.push({
         date: p.payment_date,
         order: 1,
+        created_at: p.created_at ?? '',
         ref: p.method.toUpperCase(),
         description: `Payment (${p.method})${p.note ? ` — ${p.note}` : ''}`,
         debit: 0,
@@ -105,7 +110,13 @@ export function buildPartyStatement(params: {
     }
   }
 
-  inPeriodEntries.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+  // Spec: ordering everywhere is (date, created_at). `order` (bill before payment)
+  // is the deterministic fallback when created_at is unavailable.
+  inPeriodEntries.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      (a.created_at && b.created_at ? a.created_at.localeCompare(b.created_at) : a.order - b.order)
+  );
 
   const periodOpening = Math.round(opening_balance) + priorDelta;
   let running = periodOpening;

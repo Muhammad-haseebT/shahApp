@@ -21,6 +21,7 @@ import {
   type InvoiceSettings,
 } from '../lib/invoiceSettings';
 import { getInitials, getTodayISODate } from '../lib/formatters';
+import { getMaxDaysBack, setMaxDaysBack } from '../lib/entryDates';
 import { settingsRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import { getFailedSyncEntries, retryFailedSyncEntry, syncNow } from '../sync';
@@ -47,6 +48,10 @@ export function S41_SettingsScreen() {
   const [saleNextSeq, setSaleNextSeq] = useState('1');
   const [hasSales, setHasSales] = useState(false);
   const [invError, setInvError] = useState('');
+
+  // Backdated entry date policy (Phase 3)
+  const [showDateModal, setShowDateModal] = useState(false);
+  const [maxDaysBack, setMaxDaysBackState] = useState(() => String(getMaxDaysBack()));
 
   // Erase all local data typed-confirmation modal (A1)
   const [showEraseModal, setShowEraseModal] = useState(false);
@@ -239,9 +244,24 @@ export function S41_SettingsScreen() {
             </div>
             <Icon name="back" size={18} className="text-muted rotate-180 shrink-0" />
           </button>
+          <div className="h-px bg-soft mx-4" />
+          <button
+            type="button"
+            onClick={() => {
+              setMaxDaysBackState(String(getMaxDaysBack()));
+              setShowDateModal(true);
+            }}
+            className="w-full px-4 py-4 flex items-center justify-between min-h-[56px] text-left hover:bg-soft transition-colors"
+          >
+            <div className="min-w-0 pr-3">
+              <p className="text-[14px] font-medium text-ink">Backdated entries</p>
+              <p className="text-[12px] text-muted truncate">
+                Allowed back: {getMaxDaysBack()} days
+              </p>
+            </div>
+            <Icon name="back" size={18} className="text-muted rotate-180 shrink-0" />
+          </button>
         </div>
-
-        {/* Data and backup section */}
         <div className="flex flex-col gap-3">
           <C06_SectionHeader title="Data and backup" />
           <C11_Button variant="primary" size="md" disabled={busy} onClick={handleExport}>
@@ -561,6 +581,53 @@ export function S41_SettingsScreen() {
                 variant="soft"
                 size="md"
                 onClick={() => setShowInvoiceModal(false)}
+              >
+                Cancel
+              </C11_Button>
+              <C11_Button type="submit" size="md">
+                Save
+              </C11_Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Backdated entry dates modal (Phase 3) */}
+      {showDateModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Backdated entry settings"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = Number.parseInt(maxDaysBack, 10);
+              setMaxDaysBack(Number.isFinite(n) && n >= 1 ? n : getMaxDaysBack());
+              showToast('Entry date settings saved.');
+              setShowDateModal(false);
+            }}
+            className="bg-surface w-full max-w-[400px] rounded-2xl p-5 shadow-xl flex flex-col gap-3"
+          >
+            <h2 className="text-[18px] font-bold text-deep">Backdated entries</h2>
+            <C10_FormField
+              label="Max days back"
+              type="number"
+              min={1}
+              value={maxDaysBack}
+              onChange={(e) => setMaxDaysBackState(e.target.value)}
+            />
+            <p className="text-[12px] text-muted">
+              How far back a sale, purchase, estimate, payment, expense or stock entry may be
+              dated. Default 1825 days (about 5 years). Future dates are never allowed.
+            </p>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <C11_Button
+                type="button"
+                variant="soft"
+                size="md"
+                onClick={() => setShowDateModal(false)}
               >
                 Cancel
               </C11_Button>

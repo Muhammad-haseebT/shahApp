@@ -31,7 +31,9 @@ function buildSupplierWithBalance(
     }
   }
 
-  const sortedPurchases = [...purchases].sort((a, b) => b.bill_date.localeCompare(a.bill_date));
+  const sortedPurchases = [...purchases].sort(
+    (a, b) => b.bill_date.localeCompare(a.bill_date) || b.created_at.localeCompare(a.created_at)
+  );
   const latestBill = sortedPurchases[0];
   const latestBillRef = latestBill ? `Purchase - ${latestBill.bill_no}` : 'Opening balance';
 
@@ -46,41 +48,45 @@ function buildSupplierWithBalance(
 
 export class DexieSupplierRepo implements ISupplierRepo {
   async getAllWithBalances(): Promise<SupplierWithBalance[]> {
-    const [suppliers, purchases, payments] = await Promise.all([
-      db.suppliers.filter((s) => s.deleted_at === null).toArray(),
-      db.purchases.filter((p) => p.deleted_at === null).toArray(),
-      db.payments
-        .filter((p) => p.deleted_at === null && p.party_type === 'supplier')
-        .toArray(),
-    ]);
+    return db.transaction('r', [db.suppliers, db.purchases, db.payments], async () => {
+      const [suppliers, purchases, payments] = await Promise.all([
+        db.suppliers.filter((s) => s.deleted_at === null).toArray(),
+        db.purchases.filter((p) => p.deleted_at === null).toArray(),
+        db.payments
+          .filter((p) => p.deleted_at === null && p.party_type === 'supplier')
+          .toArray(),
+      ]);
 
-    return suppliers
-      .map((s) =>
-        buildSupplierWithBalance(
-          s,
-          purchases.filter((p) => p.supplier_id === s.id),
-          payments.filter((p) => p.party_id === s.id)
+      return suppliers
+        .map((s) =>
+          buildSupplierWithBalance(
+            s,
+            purchases.filter((p) => p.supplier_id === s.id),
+            payments.filter((p) => p.party_id === s.id)
+          )
         )
-      )
-      .sort((a, b) => b.balance_payable - a.balance_payable || a.name.localeCompare(b.name));
+        .sort((a, b) => b.balance_payable - a.balance_payable || a.name.localeCompare(b.name));
+    });
   }
 
   async getByIdWithProfile(id: string): Promise<SupplierProfileData | null> {
     const supplier = await db.suppliers.get(id);
     if (!supplier || supplier.deleted_at !== null) return null;
 
-    const [purchases, payments] = await Promise.all([
-      db.purchases
-        .where('supplier_id')
-        .equals(id)
-        .filter((p) => p.deleted_at === null)
-        .toArray(),
-      db.payments
-        .where('party_id')
-        .equals(id)
-        .filter((p) => p.deleted_at === null && p.party_type === 'supplier')
-        .toArray(),
-    ]);
+    const [purchases, payments] = await db.transaction('r', [db.purchases, db.payments], async () =>
+      Promise.all([
+        db.purchases
+          .where('supplier_id')
+          .equals(id)
+          .filter((p) => p.deleted_at === null)
+          .toArray(),
+        db.payments
+          .where('party_id')
+          .equals(id)
+          .filter((p) => p.deleted_at === null && p.party_type === 'supplier')
+          .toArray(),
+      ])
+    );
 
     const enriched = buildSupplierWithBalance(supplier, purchases, payments);
     const recentBills = [...purchases].sort(
@@ -90,7 +96,9 @@ export class DexieSupplierRepo implements ISupplierRepo {
     return {
       supplier: enriched,
       recent_bills: recentBills,
-      payments: payments.sort((a, b) => b.payment_date.localeCompare(a.payment_date)),
+      payments: payments.sort(
+        (a, b) => b.payment_date.localeCompare(a.payment_date) || b.created_at.localeCompare(a.created_at)
+      ),
     };
   }
 

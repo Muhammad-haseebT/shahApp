@@ -7,10 +7,12 @@ import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
 import { C14_SummaryCard } from '../components/C14_SummaryCard';
+import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { EGG_PRODUCT_ID, getEggsPerTray, type EggBillUnit } from '../lib/eggUnits';
+import { entryDateInputProps, isBackdated } from '../lib/entryDates';
 import { addDaysISODate, formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { getInvoiceSettings } from '../lib/invoiceSettings';
 import { customerRepo, estimateRepo, productRepo } from '../repositories';
@@ -40,6 +42,7 @@ export function NewEstimateScreen() {
   const [customerName, setCustomerName] = useState('');
   const [estimateDate, setEstimateDate] = useState(getTodayISODate());
   const [validUntil, setValidUntil] = useState(addDaysISODate(getTodayISODate(), validDays));
+  const [manualNumber, setManualNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<EstimateLineDraft[]>([
     { productId: EGG_PRODUCT_ID, unit: 'tray', quantity: '1', rate: '0' },
@@ -57,6 +60,7 @@ export function NewEstimateScreen() {
         setCustomerName(detail.estimate.customer_name);
         setEstimateDate(detail.estimate.estimate_date);
         setValidUntil(detail.estimate.valid_until);
+        setManualNumber(detail.estimate.estimate_no);
         setNotes(detail.estimate.notes);
         if (detail.items.length > 0) {
           setLines(
@@ -97,8 +101,18 @@ export function NewEstimateScreen() {
     ...(customers ?? []).map((c) => ({ value: c.id, label: c.name, subtitle: c.phone })),
   ];
 
-  const handleSave = async (e: FormEvent) => {
-    e.preventDefault();
+  // Single fresh line used by "Save and add another"
+  const createDefaultLine = (): EstimateLineDraft => {
+    const prod = products?.find((p) => p.id === EGG_PRODUCT_ID) ?? products?.[0];
+    return {
+      productId: prod?.id ?? EGG_PRODUCT_ID,
+      unit: 'tray',
+      quantity: '1',
+      rate: prod ? String(prod.default_sale_rate) : '0',
+    };
+  };
+
+  const performSave = async (andAnother: boolean) => {
     setErrorMsg(null);
     const validLines = computedLines.filter((l) => l.qtyNum > 0);
     if (validLines.length === 0) {
@@ -113,6 +127,7 @@ export function NewEstimateScreen() {
         customer_name: customerName.trim() || 'Walk-in Customer',
         estimate_date: estimateDate,
         valid_until: validUntil,
+        manual_number: manualNumber.trim() || undefined,
         notes,
         items: validLines.map((l) => ({
           product_id: l.productId,
@@ -122,16 +137,37 @@ export function NewEstimateScreen() {
           rate: l.rateNum,
         })),
       };
-      const saved = isEdit && id
-        ? await estimateRepo.updateEstimate(id, payload, user)
-        : await estimateRepo.createEstimate(payload, user);
-      showToast(isEdit ? 'Estimate updated.' : 'Estimate saved.');
-      navigate(`/estimates/${saved.id}`, { replace: true });
+      if (isEdit && id) {
+        const saved = await estimateRepo.updateEstimate(id, payload, user);
+        showToast('Estimate updated.');
+        navigate(`/estimates/${saved.id}`, { replace: true });
+        return;
+      }
+      const saved = await estimateRepo.createEstimate(payload, user);
+      if (andAnother) {
+        // Stay on the screen: reset entry fields, keep dates + customer
+        showToast(`Estimate ${saved.estimate_no} saved. Ready for the next estimate.`);
+        setLines([createDefaultLine()]);
+        setNotes('');
+        setManualNumber('');
+      } else {
+        showToast('Estimate saved.');
+        navigate(`/estimates/${saved.id}`, { replace: true });
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save estimate.');
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async (e: FormEvent) => {
+    e.preventDefault();
+    await performSave(false);
+  };
+
+  const handleSaveAndAnother = () => {
+    void performSave(true);
   };
 
   return (
@@ -161,19 +197,34 @@ export function NewEstimateScreen() {
           />
         </div>
 
+        {isBackdated(estimateDate) && (
+          <C15_InfoBanner variant="warning" message={`Backdated entry: ${estimateDate}`} />
+        )}
         <div className="grid grid-cols-2 gap-3">
           <C10_FormField
             label="Estimate date"
             type="date"
             value={estimateDate}
             onChange={(e) => setEstimateDate(e.target.value)}
+            {...entryDateInputProps()}
           />
           <C10_FormField
             label="Valid until"
             type="date"
+            min={estimateDate}
             value={validUntil}
             onChange={(e) => setValidUntil(e.target.value)}
           />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <C10_FormField
+            label="Invoice no. (leave empty for automatic)"
+            value={manualNumber}
+            onChange={(e) => setManualNumber(e.target.value)}
+            placeholder="INV-0042"
+          />
+          <p className="text-[11px] text-muted px-1">Leave empty to auto-generate. Must be unique.</p>
         </div>
 
         <C06_SectionHeader title="Items" />
@@ -262,10 +313,15 @@ export function NewEstimateScreen() {
 
         {errorMsg && <p className="text-[12px] text-danger">{errorMsg}</p>}
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto pt-2 flex flex-col gap-3">
           <C11_Button type="submit" disabled={saving}>
             {saving ? 'Saving...' : isEdit ? 'Update estimate' : 'Save estimate'}
           </C11_Button>
+          {!isEdit && (
+            <C11_Button type="button" variant="soft" onClick={handleSaveAndAnother} disabled={saving}>
+              {saving ? 'Saving...' : 'Save and add another'}
+            </C11_Button>
+          )}
         </div>
       </form>
 

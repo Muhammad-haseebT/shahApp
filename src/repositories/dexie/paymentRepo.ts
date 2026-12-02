@@ -2,7 +2,7 @@ import { db } from '../../db/database';
 import { generateUUID } from '../../lib/uuid';
 import type { CurrentUser, PaymentRecord } from '../../types/models';
 import type { IPaymentRepo, RecordPaymentInput } from '../interfaces';
-import { assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
+import { assertEntryDate, assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
 
 export class DexiePaymentRepo implements IPaymentRepo {
   async recordCustomerPayment(
@@ -10,6 +10,7 @@ export class DexiePaymentRepo implements IPaymentRepo {
     user: CurrentUser
   ): Promise<PaymentRecord> {
     assertPermission(user, 'payment:create');
+    assertEntryDate(input.payment_date, 'payment date');
 
     const customer = await db.customers.get(input.party_id);
     if (!customer || customer.deleted_at !== null) {
@@ -49,6 +50,7 @@ export class DexiePaymentRepo implements IPaymentRepo {
     user: CurrentUser
   ): Promise<PaymentRecord> {
     assertPermission(user, 'payment:create');
+    assertEntryDate(input.payment_date, 'payment date');
 
     const supplier = await db.suppliers.get(input.party_id);
     if (!supplier || supplier.deleted_at !== null) {
