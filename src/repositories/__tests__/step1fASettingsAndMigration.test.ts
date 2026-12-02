@@ -183,7 +183,7 @@ describe('Step 1f-A: Settings to Dexie & Migration Safety', () => {
     expect(getLowStockThresholdPieces()).toBe(240);
     expect(mockLs.getItem('egg_khata_eggs_per_tray')).toBeNull();
     expect(mockLs.getItem('egg_khata_invoice_settings')).toBeNull();
-    expect(mockLs.getItem(SETTINGS_MIGRATED_KEY)).toBe('1');
+    expect((await db.sync_meta.get(SETTINGS_MIGRATED_KEY))?.value).toBe('1');
 
     const rowsAfterFirst = await db.app_settings.count();
     await loadAppSettingsCache();

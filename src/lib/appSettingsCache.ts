@@ -107,7 +107,8 @@ export async function loadAppSettingsCache(): Promise<void> {
   const hasLs = typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function';
   if (!hasLs) return;
 
-  if (localStorage.getItem(SETTINGS_MIGRATED_KEY) !== '1') {
+  const migratedRow = await db.sync_meta.get(SETTINGS_MIGRATED_KEY);
+  if (migratedRow?.value !== '1') {
     for (const item of LEGACY_LOCALSTORAGE_MAP) {
       const raw = localStorage.getItem(item.lsKey);
       if (raw !== null && !cache.has(item.settingKey)) {
@@ -128,8 +129,6 @@ export async function loadAppSettingsCache(): Promise<void> {
         localStorage.removeItem(item.lsKey);
       }
     }
-    if (typeof localStorage.setItem === 'function') {
-      localStorage.setItem(SETTINGS_MIGRATED_KEY, '1');
-    }
+    await db.sync_meta.put({ key: SETTINGS_MIGRATED_KEY, value: '1' });
   }
 }

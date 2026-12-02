@@ -10,7 +10,11 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --port 4173',
     url: 'http://localhost:4173',
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     timeout: 30000,
+    env: {
+      VITE_SUPABASE_URL: 'https://example-project.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'dummy',
+    },
   },
 });
