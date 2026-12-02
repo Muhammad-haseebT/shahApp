@@ -58,6 +58,7 @@ export interface IProductRepo {
   addStockMovement(input: AddStockMovementInput, user: CurrentUser): Promise<StockMovementRecord>;
   /** Net pieces held as of (and including) asOfDate (YYYY-MM-DD). */
   getStockAsOf(productId: string, asOfDate: string): Promise<number>;
+  checkStockLedgerIntegrity(): Promise<{ ok: boolean; issues: string[] }>;
   softDelete(id: string, user: CurrentUser): Promise<void>;
 }
 

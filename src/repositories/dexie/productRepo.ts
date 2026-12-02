@@ -218,6 +218,23 @@ export class DexieProductRepo implements IProductRepo {
     return getStockAsOfHelper(productId, asOfDate);
   }
 
+  async checkStockLedgerIntegrity(): Promise<{ ok: boolean; issues: string[] }> {
+    const issues: string[] = [];
+    const movements = await db.stock_movements.filter((m) => m.deleted_at === null).toArray();
+    for (const m of movements) {
+      if (!Number.isFinite(m.quantity) || !Number.isInteger(m.quantity)) {
+        issues.push(`Movement ${m.id} has non-integer quantity: ${m.quantity}`);
+      }
+      if (m.type === 'out' && m.quantity > 0) {
+        issues.push(`Movement ${m.id} has type 'out' with positive quantity: ${m.quantity}`);
+      }
+      if (m.type === 'in' && m.quantity < 0) {
+        issues.push(`Movement ${m.id} has type 'in' with negative quantity: ${m.quantity}`);
+      }
+    }
+    return { ok: issues.length === 0, issues };
+  }
+
   async softDelete(id: string, user: CurrentUser): Promise<void> {
     assertPermission(user, 'product:delete');
     const now = new Date().toISOString();

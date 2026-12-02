@@ -26,6 +26,9 @@ function readDirectUrl() {
 }
 
 async function main() {
+  if (process.env.ALLOW_REMOTE_DB !== 'yes') {
+    throw new Error('Remote DB access blocked: set ALLOW_REMOTE_DB=yes to run.');
+  }
   const verifyOnly = process.argv.includes('--verify');
   const connectionString = readDirectUrl();
   const client = new Client({
