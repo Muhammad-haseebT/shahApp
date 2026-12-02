@@ -103,13 +103,9 @@ export function S14_NewPurchaseScreen() {
     if (!isEdit && products?.length) {
       setLines((prev) =>
         prev.map((line, idx) => {
-          if (idx !== 0) return line;
+          if (idx !== 0 || line.productId) return line;
           const found = products.find((p) => p.id === line.productId) ?? products[0];
-          if (!found) return line;
-          if (!line.productId || line.rate === '0') {
-            return { ...line, productId: found.id, rate: String(found.default_purchase_rate) };
-          }
-          return line;
+          return found ? { ...line, productId: found.id } : line;
         })
       );
     }
@@ -159,7 +155,7 @@ export function S14_NewPurchaseScreen() {
   const productOptions: PickerOption[] = (products ?? []).map((p) => ({
     value: p.id,
     label: p.name,
-    subtitle: `Stock: ${p.stock_qty} ${p.unit} • Purchase rate: ${formatPKR(p.default_purchase_rate)}`,
+    subtitle: `Stock: ${p.stock_qty} ${p.unit}`,
   }));
 
   const updateLine = (index: number, patch: Partial<PurchaseLineDraft>) => {

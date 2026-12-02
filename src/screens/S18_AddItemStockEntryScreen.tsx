@@ -1,254 +1,313 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
 import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
-import { C13_PickerModal, type PickerOption } from '../components/C13_PickerModal';
 import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import { EGG_PRODUCT_ID, formatStock, getEggsPerTray, toBasePieces } from '../lib/eggUnits';
-import { EGG_UNITS } from '../lib/constants';
-import { entryDateInputProps, isBackdated } from '../lib/entryDates';
+import {
+  EGG_BILL_UNITS,
+  EGG_PRODUCT_ID,
+  formatStock,
+  getLastUsedUnit,
+  getUnitPackSize,
+  setLastUsedUnit,
+  toBasePieces,
+  type EggBillUnit,
+} from '../lib/eggUnits';
+import { entryDateInputProps, isBackdated, validateEntryDate } from '../lib/entryDates';
 import { getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { productRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
+import { SuccessModal } from './SuccessModal';
 
-type EntryType = 'purchase' | 'opening' | 'correction' | 'damage';
-const ENTRY_TYPE_OPTIONS: PickerOption[] = [
-  { value: 'purchase', label: 'Purchase', subtitle: 'Opens New Purchase (supplier, rate & payment)' },
-  { value: 'opening', label: 'Opening stock', subtitle: 'Initial stock on hand (no money effect)' },
-  { value: 'correction', label: 'Correction (+/-)', subtitle: 'Signed adjustment (no money effect)' },
-  { value: 'damage', label: 'Damage or broken', subtitle: 'Decrease stock for loss (no money effect)' },
-];
-const UNIT_OPTIONS: PickerOption[] = EGG_UNITS.map((u) => ({ value: u, label: u }));
+type EntryType = 'opening' | 'correction' | 'damage';
 
 export function S18_AddItemStockEntryScreen() {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const user = useCurrentUser();
   const showToast = useUIStore((s) => s.showToast);
 
-  const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
-  const eggsPerTray = getEggsPerTray();
-
-  const prefilledProductId = searchParams.get('productId') ?? '';
-  const [selectedExistingId, setSelectedExistingId] = useState(prefilledProductId);
-  const [itemName, setItemName] = useState('');
-  const [unit, setUnit] = useState<string>('tray');
-  const [quantity, setQuantity] = useState('');
-  const [entryDate, setEntryDate] = useState(getTodayISODate());
-  const [entryType, setEntryType] = useState<EntryType>('opening');
-  const [note, setNote] = useState('');
-  const [defaultSaleRate, setDefaultSaleRate] = useState('');
-  const [defaultPurchaseRate, setDefaultPurchaseRate] = useState('');
-  const [reorderLevel, setReorderLevel] = useState('25');
-  const [saving, setSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  useUnsavedChanges(Boolean(quantity.trim()) || Boolean(note.trim()));
-  const [pickerType, setPickerType] = useState<'unit' | 'entry_type' | 'product' | null>(null);
-
-  const selectExistingProduct = (productId: string) => {
-    const p = products?.find((x) => x.id === productId);
-    if (!p) return;
-    setSelectedExistingId(p.id);
-    setItemName(p.name);
-    setUnit(p.unit);
-    setDefaultSaleRate(String(p.default_sale_rate));
-    setDefaultPurchaseRate(String(p.default_purchase_rate));
-    setReorderLevel(String(p.reorder_level));
-  };
-
-  // Prefill if adding stock to an existing product
-  useEffect(() => {
-    if (prefilledProductId && products) {
-      selectExistingProduct(prefilledProductId);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefilledProductId, products]);
-
-  const productOptions: PickerOption[] = (products ?? []).map((p) => ({
-    value: p.id,
-    label: p.name,
-    subtitle: `Current: ${p.stock_qty} ${p.unit}`,
-  }));
-
-  // Stock as of the chosen entry date — re-runs when the product or date changes
-  const stockProductId = selectedExistingId || prefilledProductId;
-  const { data: stockAsOf } = useAsyncData(
-    () => (stockProductId ? productRepo.getStockAsOf(stockProductId, entryDate) : Promise.resolve(null)),
-    [stockProductId, entryDate]
+  const initialType = searchParams.get('type');
+  const [entryType, setEntryType] = useState<EntryType>(
+    initialType === 'opening' || initialType === 'damage' || initialType === 'correction'
+      ? initialType
+      : 'correction'
   );
-  const currentStock = products?.find((p) => p.id === stockProductId)?.stock_qty ?? 0;
+  const [direction, setDirection] = useState<'add' | 'remove'>('add');
+  const [unit, setUnit] = useState<EggBillUnit>(() => getLastUsedUnit());
+  const [quantity, setQuantity] = useState('1');
+  const [entryDate, setEntryDate] = useState(getTodayISODate());
+  const [note, setNote] = useState('');
+  const [openingConfirmed, setOpeningConfirmed] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [availableAsOf, setAvailableAsOf] = useState<number | null>(null);
 
-  // Would this entry take stock (as of entryDate) below zero?
-  const qtyNum = Number(quantity);
-  const deltaPieces =
-    entryType === 'opening' || entryType === 'correction'
-      ? toBasePieces(qtyNum, unit, eggsPerTray)
-      : entryType === 'damage'
-        ? -toBasePieces(qtyNum, unit, eggsPerTray)
-        : 0;
-  const wouldGoNegative =
-    isBackdated(entryDate) &&
-    stockAsOf != null &&
-    !Number.isNaN(qtyNum) &&
-    qtyNum !== 0 &&
-    entryType !== 'purchase' &&
-    stockAsOf + deltaPieces < 0;
+  useUnsavedChanges(!showSuccess && Boolean(note.trim()));
 
-  const performSave = async (andAnother: boolean) => {
-    if (entryType === 'purchase') {
-      const params = new URLSearchParams();
-      params.set('productId', selectedExistingId || EGG_PRODUCT_ID);
-      if (quantity && Number(quantity) > 0) params.set('qty', quantity);
-      params.set('unit', unit === 'tray' ? 'tray' : 'piece');
-      navigate(`/purchases/new?${params.toString()}`);
+  const { data: movements } = useAsyncData(
+    () => productRepo.getMovementsByProduct(EGG_PRODUCT_ID),
+    []
+  );
+
+  useEffect(() => {
+    let active = true;
+    void productRepo.getStockAsOf(EGG_PRODUCT_ID, entryDate).then((qty) => {
+      if (active) setAvailableAsOf(qty);
+    });
+    return () => {
+      active = false;
+    };
+  }, [entryDate]);
+
+  useEffect(() => {
+    setOpeningConfirmed(false);
+  }, [entryType, entryDate]);
+
+  const isRemoval = entryType === 'damage' || (entryType === 'correction' && direction === 'remove');
+  const qtyNum = Math.max(0, toIntegerPKR(quantity));
+  const pieces = toBasePieces(qtyNum, unit, getUnitPackSize(unit));
+  const signedDelta = isRemoval ? -pieces : pieces;
+  const stockAfter = (availableAsOf ?? 0) + signedDelta;
+
+  const hasExistingMovementsOnOrBefore =
+    entryType === 'opening' &&
+    Boolean(movements?.some((m) => m.movement_date <= entryDate));
+
+  const performSave = async (e: FormEvent) => {
+    e.preventDefault();
+    const nextErrors: Record<string, string> = {};
+
+    const dateErr = validateEntryDate(entryDate, 'entry date');
+    if (dateErr) nextErrors.entryDate = dateErr;
+
+    if (!Number.isInteger(qtyNum) || qtyNum <= 0) {
+      nextErrors.quantity = 'Enter a whole number greater than 0.';
+    }
+
+    if (isRemoval && availableAsOf !== null && pieces > availableAsOf) {
+      nextErrors.quantity = `Only ${formatStock(availableAsOf)} available on ${entryDate}.`;
+    }
+
+    if (hasExistingMovementsOnOrBefore && !openingConfirmed) {
+      nextErrors.opening = 'Please confirm adding Opening stock despite existing entries.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
       return;
     }
 
-    const qtyNum = Number(quantity);
-    if (!itemName.trim()) { setErrorMsg('Item name is required.'); return; }
-    if (!unit) { setErrorMsg('Unit is required.'); return; }
-    if (!quantity || isNaN(qtyNum) || qtyNum === 0) { setErrorMsg('Enter a valid non-zero quantity.'); return; }
-    if (entryType !== 'correction' && qtyNum < 0) {
-      setErrorMsg('Use "Correction (+/-)" for negative quantities.');
-      return;
-    }
-    const repoEntryType = entryType === 'damage' ? 'stock_out' : entryType === 'opening' ? 'stock_in' : 'correction';
-    const defaultNote = entryType === 'damage' ? 'Damage or broken' : entryType === 'opening' ? 'Opening stock' : '';
-    setErrorMsg(null);
+    const unitLabel = qtyNum === 1 ? unit : `${unit}s`;
+    const typeLabel =
+      entryType === 'opening' ? 'Opening' : entryType === 'damage' ? 'Damage' : 'Correction';
+    const defaultNote = `${typeLabel}: ${qtyNum} ${unitLabel}`;
+
     setSaving(true);
     try {
-      await productRepo.createItemOrStockEntry({
-        name: itemName.trim(),
-        unit: unit as Parameters<typeof productRepo.createItemOrStockEntry>[0]['unit'],
-        quantity: qtyNum,
-        entry_type: repoEntryType,
-        note: note.trim() || defaultNote,
-        default_sale_rate: toIntegerPKR(defaultSaleRate),
-        default_purchase_rate: toIntegerPKR(defaultPurchaseRate),
-        reorder_level: toIntegerPKR(reorderLevel),
-        movement_date: entryDate,
-      }, user);
-      if (andAnother) {
-        // Stay on the screen: reset quantity/note, keep date, product and entry type
-        showToast('Item / stock entry saved. Ready for the next entry.');
-        setErrorMsg(null);
-        setQuantity('');
-        setNote('');
-      } else {
-        showToast('Item / stock entry saved.');
-        navigate(prefilledProductId ? `/stock/${prefilledProductId}` : '/stock', { replace: true });
-      }
+      await productRepo.addStockMovement(
+        {
+          product_id: EGG_PRODUCT_ID,
+          type: entryType === 'opening' ? 'in' : entryType === 'damage' ? 'out' : 'adjust',
+          quantity: signedDelta,
+          reason: entryType === 'opening' ? 'opening' : entryType === 'damage' ? 'damage' : 'correction',
+          party_name: typeLabel,
+          movement_date: entryDate,
+          note: note.trim() || defaultNote,
+        },
+        user
+      );
+      showToast('Stock adjustment saved.');
+      setShowSuccess(true);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to save.');
+      setErrors({ form: err instanceof Error ? err.message : 'Failed to save stock adjustment.' });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSave = () => performSave(false);
-  const handleSaveAndAnother = () => performSave(true);
-
   return (
-    <C01_MobileShell showTopAccent={false}>
-      <C03_Header
-        title="Add Item / Stock Entry"
-        backTo={prefilledProductId ? `/stock/${prefilledProductId}` : '/stock'}
-      />
-      <div className="flex-1 px-4 pb-8 flex flex-col gap-4">
-        {products && products.length > 0 && !prefilledProductId && (
-          <C10_FormField
-            label="Existing item (optional — tap to pick)"
-            value={
-              selectedExistingId
-                ? products.find((p) => p.id === selectedExistingId)?.name ?? 'Pick existing item...'
-                : 'New item (or tap to pick existing)'
-            }
-            onTapSelect={() => setPickerType('product')}
-          />
-        )}
-        {prefilledProductId && (
-          <div className="bg-soft rounded-xl px-4 py-2 text-[12px] text-primary font-medium">
-            Adding stock to existing product — name and unit pre-filled.
+    <C01_MobileShell>
+      <C03_Header title="Stock Adjustment" variant="detail" backTo="/stock" />
+
+      <form onSubmit={performSave} className="flex-1 px-4 py-4 pb-24 flex flex-col gap-4">
+        <div className="space-y-1.5">
+          <span className="block text-[12px] font-medium text-muted">Entry type</span>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'opening', label: 'Opening stock' },
+                { id: 'correction', label: 'Correction' },
+                { id: 'damage', label: 'Damage' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setEntryType(opt.id);
+                  setErrors({});
+                }}
+                className={`min-h-[44px] px-2 rounded-xl text-[12px] font-semibold border transition-colors ${
+                  entryType === opt.id
+                    ? 'bg-primary text-white border-primary'
+                    : 'bg-surface text-ink border-border-subtle'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted">
+            Stock adjustments update inventory only — no money or party balance effect.
+          </p>
+        </div>
+
+        {entryType === 'correction' && (
+          <div className="space-y-1.5">
+            <span className="block text-[12px] font-medium text-muted">Direction</span>
+            <div className="grid grid-cols-2 gap-2">
+              {(['add', 'remove'] as const).map((dir) => (
+                <button
+                  key={dir}
+                  type="button"
+                  onClick={() => {
+                    setDirection(dir);
+                    setErrors({});
+                  }}
+                  className={`min-h-[44px] rounded-xl text-[13px] font-semibold border transition-colors ${
+                    direction === dir
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-surface text-ink border-border-subtle'
+                  }`}
+                >
+                  {dir === 'add' ? 'Add (+)' : 'Remove (-)'}
+                </button>
+              ))}
+            </div>
           </div>
         )}
+
+        <div className="space-y-1.5">
+          <span className="block text-[12px] font-medium text-muted">Unit</span>
+          <div className="grid grid-cols-3 gap-2">
+            {EGG_BILL_UNITS.map((u) => (
+              <button
+                key={u}
+                type="button"
+                onClick={() => {
+                  setUnit(u);
+                  setLastUsedUnit(u);
+                  setErrors({});
+                }}
+                className={`min-h-[44px] rounded-xl text-[13px] font-semibold border transition-colors ${
+                  unit === u
+                    ? 'bg-primary text-white border-primary'
+                    : 'bg-surface text-ink border-border-subtle'
+                }`}
+              >
+                {u === 'crate'
+                  ? `Crate (${getUnitPackSize('crate')})`
+                  : u === 'tray'
+                    ? `Tray (${getUnitPackSize('tray')})`
+                    : 'Pc (1)'}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <C10_FormField
-          label="Item name"
-          value={itemName}
+          label="Quantity"
+          type="number"
+          min={1}
+          step={1}
+          value={quantity}
           onChange={(e) => {
-            setItemName(e.target.value);
-            if (selectedExistingId) setSelectedExistingId('');
+            setQuantity(e.target.value);
+            setErrors((p) => ({ ...p, quantity: '' }));
           }}
-          placeholder="e.g. Farm White Eggs (Tray - 30)"
+          error={errors.quantity}
         />
-        <C10_FormField label="Unit" value={unit} onTapSelect={() => setPickerType('unit')} />
+
+        <div className="bg-surface rounded-2xl p-3.5 border border-border-subtle flex flex-col gap-1">
+          <p className="text-[13px] font-semibold text-ink">
+            = {pieces.toLocaleString()} {pieces === 1 ? 'egg' : 'eggs'}
+          </p>
+          <p className="text-[12px] text-muted">
+            Stock after this entry:{' '}
+            <span className={`font-semibold ${stockAfter < 0 ? 'text-danger' : 'text-primary'}`}>
+              {formatStock(stockAfter)}
+            </span>
+          </p>
+        </div>
+
         <C10_FormField
-          label="Date"
+          label="Entry date"
           type="date"
           value={entryDate}
-          onChange={(e) => setEntryDate(e.target.value)}
+          onChange={(e) => {
+            setEntryDate(e.target.value);
+            setErrors((p) => ({ ...p, entryDate: '' }));
+          }}
+          error={errors.entryDate}
           {...entryDateInputProps()}
         />
+
         {isBackdated(entryDate) && (
-          <C15_InfoBanner variant="warning" message={`Backdated entry: ${entryDate}`} />
-        )}
-        {stockProductId && stockAsOf != null && (
-          isBackdated(entryDate) ? (
-            <C15_InfoBanner
-              variant="warning"
-              message={`Stock on ${entryDate}: ${formatStock(stockAsOf)} • Current stock: ${formatStock(currentStock)}`}
-            />
-          ) : (
-            <C15_InfoBanner message={`Current stock: ${formatStock(currentStock)}`} />
-          )
-        )}
-        {wouldGoNegative && (
           <C15_InfoBanner
-            variant="warning"
-            message={`Stock on ${entryDate} would go negative. Add an Opening stock entry dated at the start of your history first.`}
+            message={`Backdated entry (${entryDate}): stock availability is checked as of this date.`}
           />
         )}
-        <C10_FormField label="Quantity" type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} placeholder="e.g. 50" />
-        <C10_FormField label="Entry type" value={ENTRY_TYPE_OPTIONS.find((o) => o.value === entryType)?.label ?? entryType} onTapSelect={() => setPickerType('entry_type')} />
-        <p className="text-[12px] text-muted -mt-2 px-1">
-          {entryType === 'purchase'
-            ? 'Purchase records supplier, rate, and payment through New Purchase.'
-            : `Changes stock only — there is no money effect (does not affect Purchases or Expenses).${
-                entryType === 'opening'
-                  ? " Opening stock = stock at the START of your history, not today's stock."
-                  : ''
-              }`}
-        </p>
-        <C10_FormField label="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Opening stock" />
-        <div className="grid grid-cols-3 gap-2">
-          <C10_FormField label="Sale rate" type="number" value={defaultSaleRate} onChange={(e) => setDefaultSaleRate(e.target.value)} placeholder="850" />
-          <C10_FormField label="Purchase rate" type="number" value={defaultPurchaseRate} onChange={(e) => setDefaultPurchaseRate(e.target.value)} placeholder="780" />
-          <C10_FormField label="Reorder at" type="number" value={reorderLevel} onChange={(e) => setReorderLevel(e.target.value)} placeholder="25" />
-        </div>
-        {errorMsg && <p className="text-[12px] text-danger font-medium">{errorMsg}</p>}
-        <div className="mt-auto pt-2 flex flex-col gap-3">
-          <C11_Button onClick={handleSave} disabled={saving}>
-            {saving ? 'Saving...' : entryType === 'purchase' ? 'Continue to Purchase' : 'Save stock'}
-          </C11_Button>
-          {!prefilledProductId && (
-            <C11_Button
-              type="button"
-              variant="soft"
-              onClick={handleSaveAndAnother}
-              disabled={saving || entryType === 'purchase'}
-            >
-              {saving ? 'Saving...' : 'Save and add another'}
-            </C11_Button>
-          )}
-        </div>
-      </div>
-      <C13_PickerModal open={pickerType === 'product'} title="Select Existing Item" options={productOptions} selectedValue={selectedExistingId} onSelect={(o) => selectExistingProduct(o.value)} onClose={() => setPickerType(null)} />
-      <C13_PickerModal open={pickerType === 'unit'} title="Select Unit" options={UNIT_OPTIONS} selectedValue={unit} onSelect={(o) => setUnit(o.value)} onClose={() => setPickerType(null)} />
-      <C13_PickerModal open={pickerType === 'entry_type'} title="Select Entry Type" options={ENTRY_TYPE_OPTIONS} selectedValue={entryType} onSelect={(o) => setEntryType(o.value as EntryType)} onClose={() => setPickerType(null)} />
+
+        {hasExistingMovementsOnOrBefore && (
+          <div className="bg-warning-bg border border-warning/30 rounded-2xl p-3.5 flex flex-col gap-2">
+            <p className="text-[12px] font-semibold text-warning">
+              Opening stock is meant for the start of your history. You already have stock entries; use Correction instead.
+            </p>
+            <label className="flex items-center gap-2 text-[12px] text-ink font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={openingConfirmed}
+                onChange={(e) => {
+                  setOpeningConfirmed(e.target.checked);
+                  setErrors((p) => ({ ...p, opening: '' }));
+                }}
+              />
+              <span>I understand, continue with Opening stock</span>
+            </label>
+            {errors.opening && <p className="text-[11px] text-danger">{errors.opening}</p>}
+          </div>
+        )}
+
+        <C10_FormField
+          label="Note (optional)"
+          placeholder="e.g. Damage: 3 trays"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+
+        {errors.form && (
+          <p className="text-[12px] text-danger font-medium">{errors.form}</p>
+        )}
+
+        <C11_Button type="submit" size="lg" fullWidth disabled={saving}>
+          {saving ? 'Saving...' : 'Save Stock Adjustment'}
+        </C11_Button>
+      </form>
+
+      <SuccessModal
+        open={showSuccess}
+        title="Stock Adjusted"
+        body="Inventory has been updated."
+        buttonLabel="Done"
+        onAction={() => navigate('/stock', { replace: true })}
+      />
     </C01_MobileShell>
   );
 }

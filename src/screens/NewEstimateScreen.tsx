@@ -91,7 +91,8 @@ export function NewEstimateScreen() {
         prev.map((line, idx) => {
           if (idx !== 0 || line.rate !== '0') return line;
           const found = products.find((p) => p.id === EGG_PRODUCT_ID) ?? products[0];
-          return { ...line, productId: found.id, rate: String(found.default_sale_rate) };
+          if (!line.productId) return { ...line, productId: found.id };
+          return line;
         })
       );
     }
@@ -117,7 +118,7 @@ export function NewEstimateScreen() {
       productId: prod?.id ?? EGG_PRODUCT_ID,
       unit: 'tray',
       quantity: '1',
-      rate: prod ? String(prod.default_sale_rate) : '0',
+      rate: '',
     };
   };
 

@@ -5,10 +5,29 @@ export const EGG_PRODUCT_ID = 'prod_egg';
 const EGGS_PER_TRAY_KEY = 'egg_khata_eggs_per_tray';
 const TRAYS_PER_CRATE_KEY = 'egg_khata_trays_per_crate';
 const LAST_USED_UNIT_KEY = 'egg_khata_last_unit';
+const LOW_STOCK_PIECES_KEY = 'egg_khata_low_stock_pieces';
 
 let memoryEggsPerTray = DEFAULT_EGGS_PER_TRAY;
 let memoryTraysPerCrate = DEFAULT_TRAYS_PER_CRATE;
 let memoryLastUsedUnit: EggBillUnit = 'crate';
+let memoryLowStockPieces = 300;
+
+export function getLowStockThresholdPieces(): number {
+  if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
+    return memoryLowStockPieces;
+  }
+  const raw = localStorage.getItem(LOW_STOCK_PIECES_KEY);
+  const parsed = raw ? Number.parseInt(raw, 10) : NaN;
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : memoryLowStockPieces;
+}
+
+export function setLowStockThresholdPieces(pieces: number): void {
+  const clean = Math.max(0, Math.round(pieces));
+  memoryLowStockPieces = clean;
+  if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+    localStorage.setItem(LOW_STOCK_PIECES_KEY, String(clean));
+  }
+}
 
 export type EggBillUnit = 'crate' | 'tray' | 'pc';
 

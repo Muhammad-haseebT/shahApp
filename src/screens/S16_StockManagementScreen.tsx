@@ -32,6 +32,7 @@ export function S16_StockManagementScreen() {
     });
   }, [products, debouncedQuery, showLowOnly]);
 
+  const [sheetOpen, setSheetOpen] = useState(false);
   const totalItems = products?.length ?? 0;
   const lowStockCount = products?.filter((p) => p.is_low_stock).length ?? 0;
 
@@ -41,7 +42,7 @@ export function S16_StockManagementScreen() {
 
   return (
     <C01_MobileShell>
-      <C03_Header title="Stock" variant="list" rightIcon="add" onRightClick={() => navigate('/stock/entry')} rightAriaLabel="Add stock entry" />
+      <C03_Header title="Stock" variant="list" rightIcon="add" onRightClick={() => setSheetOpen(true)} rightAriaLabel="Add stock entry" />
       <div className="flex-1 px-4 pb-28 flex flex-col gap-3.5">
         <C04_SearchInput value={query} onChange={setQuery} />
         <div className="flex gap-2">
@@ -85,8 +86,48 @@ export function S16_StockManagementScreen() {
           </div>
         )}
       </div>
-      <C12_FabButton onClick={() => navigate('/stock/entry')} ariaLabel="Add item or stock entry" />
+      <C12_FabButton onClick={() => setSheetOpen(true)} ariaLabel="Add item or stock entry" />
       <C02_BottomNav active="stock" />
+
+      {sheetOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-end justify-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Stock actions"
+          onClick={() => setSheetOpen(false)}
+        >
+          <div
+            className="bg-surface w-full max-w-[430px] rounded-t-3xl p-5 pb-8 flex flex-col gap-3 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-10 h-1 bg-border-subtle rounded-full mx-auto mb-1" />
+            <h2 className="text-[16px] font-bold text-deep">Update Stock</h2>
+            <button
+              type="button"
+              onClick={() => {
+                setSheetOpen(false);
+                navigate('/purchases/new');
+              }}
+              className="w-full text-left bg-soft/60 hover:bg-soft rounded-2xl p-4 flex flex-col gap-0.5"
+            >
+              <span className="text-[14px] font-bold text-primary">Purchase from supplier</span>
+              <span className="text-[12px] text-muted">Record a supplier bill and add stock</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSheetOpen(false);
+                navigate('/stock/entry');
+              }}
+              className="w-full text-left bg-soft/60 hover:bg-soft rounded-2xl p-4 flex flex-col gap-0.5"
+            >
+              <span className="text-[14px] font-bold text-ink">Adjust stock</span>
+              <span className="text-[12px] text-muted">Opening stock, correction, or damage</span>
+            </button>
+          </div>
+        </div>
+      )}
     </C01_MobileShell>
   );
 }

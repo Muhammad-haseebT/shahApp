@@ -22,6 +22,15 @@ import {
   type InvoiceSettings,
 } from '../lib/invoiceSettings';
 import { getInitials, getTodayISODate } from '../lib/formatters';
+import {
+  EGG_BILL_UNITS,
+  formatStock,
+  getLowStockThresholdPieces,
+  getUnitPackSize,
+  setLowStockThresholdPieces,
+  toBasePieces,
+  type EggBillUnit,
+} from '../lib/eggUnits';
 import { getMaxDaysBack, setMaxDaysBack } from '../lib/entryDates';
 import {
   getReminderSettings,
@@ -57,6 +66,9 @@ export function S41_SettingsScreen() {
 
   // Backdated entry date policy (Phase 3)
   const [showDateModal, setShowDateModal] = useState(false);
+  const [showStockModal, setShowStockModal] = useState(false);
+  const [lowStockQty, setLowStockQty] = useState(() => String(Math.round(getLowStockThresholdPieces() / getUnitPackSize('tray'))));
+  const [lowStockUnit, setLowStockUnit] = useState<EggBillUnit>('tray');
   const [maxDaysBack, setMaxDaysBackState] = useState(() => String(getMaxDaysBack()));
 
   // WhatsApp balance reminder templates (Phase 4.2)
@@ -268,6 +280,23 @@ export function S41_SettingsScreen() {
               <p className="text-[14px] font-medium text-ink">Backdated entries</p>
               <p className="text-[12px] text-muted truncate">
                 Allowed back: {getMaxDaysBack()} days
+              </p>
+            </div>
+            <Icon name="back" size={18} className="text-muted rotate-180 shrink-0" />
+          </button>
+          <div className="h-px bg-soft mx-4" />
+          <button
+            type="button"
+            onClick={() => {
+              setLowStockQty(String(Math.round(getLowStockThresholdPieces() / getUnitPackSize(lowStockUnit))));
+              setShowStockModal(true);
+            }}
+            className="w-full px-4 py-4 flex items-center justify-between min-h-[56px] text-left hover:bg-soft transition-colors"
+          >
+            <div className="min-w-0 pr-3">
+              <p className="text-[14px] font-medium text-ink">Stock</p>
+              <p className="text-[12px] text-muted truncate">
+                Low-stock alert: {formatStock(getLowStockThresholdPieces())}
               </p>
             </div>
             <Icon name="back" size={18} className="text-muted rotate-180 shrink-0" />
@@ -719,6 +748,66 @@ export function S41_SettingsScreen() {
                 size="md"
                 onClick={() => setShowWaModal(false)}
               >
+                Cancel
+              </C11_Button>
+              <C11_Button type="submit" size="md">
+                Save
+              </C11_Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showStockModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Stock settings"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const qty = Math.max(0, Math.round(Number(lowStockQty) || 0));
+              setLowStockThresholdPieces(toBasePieces(qty, lowStockUnit, getUnitPackSize(lowStockUnit)));
+              showToast('Low-stock alert threshold saved.');
+              setShowStockModal(false);
+            }}
+            className="bg-surface w-full max-w-[380px] rounded-2xl p-5 shadow-xl flex flex-col gap-3"
+          >
+            <h2 className="text-[18px] font-bold text-deep">Stock</h2>
+            <p className="text-[12px] text-muted">
+              Alert when total egg stock falls at or below this threshold.
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {EGG_BILL_UNITS.map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => setLowStockUnit(u)}
+                  className={`min-h-[40px] rounded-xl text-[12px] font-semibold border ${
+                    lowStockUnit === u
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-surface text-ink border-border-subtle'
+                  }`}
+                >
+                  {u === 'crate' ? 'Crate' : u === 'tray' ? 'Tray' : 'Pc'}
+                </button>
+              ))}
+            </div>
+            <C10_FormField
+              label={`Threshold (${lowStockUnit})`}
+              type="number"
+              min={0}
+              step={1}
+              value={lowStockQty}
+              onChange={(e) => setLowStockQty(e.target.value)}
+            />
+            <p className="text-[11px] text-muted">
+              = {toBasePieces(Math.max(0, Math.round(Number(lowStockQty) || 0)), lowStockUnit, getUnitPackSize(lowStockUnit)).toLocaleString()} eggs
+            </p>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <C11_Button type="button" variant="soft" size="md" onClick={() => setShowStockModal(false)}>
                 Cancel
               </C11_Button>
               <C11_Button type="submit" size="md">

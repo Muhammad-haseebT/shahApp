@@ -1,4 +1,5 @@
 import { db } from '../../db/database';
+import { getLowStockThresholdPieces } from '../../lib/eggUnits';
 import { getTodayISODate } from '../../lib/formatters';
 import { generateUUID } from '../../lib/uuid';
 import type {
@@ -31,10 +32,11 @@ function computeProductStock(
     }
   }
 
-  const isLowStock = product.reorder_level > 0 && stockQty <= product.reorder_level;
+  const threshold = getLowStockThresholdPieces();
+  const isLowStock = threshold > 0 && stockQty <= threshold;
   const stockRatio =
-    product.reorder_level > 0
-      ? Math.max(0, Math.min(1, stockQty / (product.reorder_level * 2)))
+    threshold > 0
+      ? Math.max(0, Math.min(1, stockQty / (threshold * 2)))
       : 1;
 
   return {

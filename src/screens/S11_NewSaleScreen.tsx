@@ -151,8 +151,8 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
           const targetId = line.productId || products[0].id;
           const found = products.find((p) => p.id === targetId);
           if (!found) return line;
-          if (!line.productId || line.rate === '0') {
-            return { ...line, productId: found.id, rate: String(found.default_sale_rate) };
+          if (!line.productId) {
+            return { ...line, productId: found.id };
           }
           return line;
         })
@@ -225,7 +225,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
   const productOptions: PickerOption[] = (products ?? []).map((p) => ({
     value: p.id,
     label: p.name,
-    subtitle: `Stock: ${p.stock_qty} ${p.unit} • Rate: ${formatPKR(p.default_sale_rate)}`,
+    subtitle: `Stock: ${p.stock_qty} ${p.unit}`,
   }));
 
   const updateLine = (index: number, patch: Partial<SaleLineDraft>) => {
