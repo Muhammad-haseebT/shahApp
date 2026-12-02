@@ -25,9 +25,13 @@ import { getInitials, getTodayISODate } from '../lib/formatters';
 import {
   EGG_BILL_UNITS,
   formatStock,
+  getEggsPerTray,
   getLowStockThresholdPieces,
+  getTraysPerCrate,
   getUnitPackSize,
+  setEggsPerTray,
   setLowStockThresholdPieces,
+  setTraysPerCrate,
   toBasePieces,
   type EggBillUnit,
 } from '../lib/eggUnits';
@@ -37,7 +41,7 @@ import {
   setReminderSettings,
   type ReminderSettings,
 } from '../lib/whatsapp';
-import { settingsRepo } from '../repositories';
+import { productRepo, settingsRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import { getFailedSyncEntries, retryFailedSyncEntry, syncNow } from '../sync';
 import { S45_LogoutConfirmModal } from './S45_LogoutConfirmModal';
@@ -69,6 +73,9 @@ export function S41_SettingsScreen() {
   const [showStockModal, setShowStockModal] = useState(false);
   const [lowStockQty, setLowStockQty] = useState(() => String(Math.round(getLowStockThresholdPieces() / getUnitPackSize('tray'))));
   const [lowStockUnit, setLowStockUnit] = useState<EggBillUnit>('tray');
+  const [eggsPerTrayDraft, setEggsPerTrayDraft] = useState(() => String(getEggsPerTray()));
+  const [traysPerCrateDraft, setTraysPerCrateDraft] = useState(() => String(getTraysPerCrate()));
+  const [integrityResult, setIntegrityResult] = useState<{ ok: boolean; issues: string[] } | null>(null);
   const [maxDaysBack, setMaxDaysBackState] = useState(() => String(getMaxDaysBack()));
 
   // WhatsApp balance reminder templates (Phase 4.2)
@@ -324,6 +331,31 @@ export function S41_SettingsScreen() {
           <C11_Button variant="primary" size="md" disabled={busy} onClick={handleExport}>
             Export JSON Backup
           </C11_Button>
+          <C11_Button
+            variant="soft"
+            size="md"
+            disabled={busy}
+            onClick={async () => {
+              const res = await productRepo.checkStockLedgerIntegrity();
+              setIntegrityResult(res);
+              showToast(res.ok ? 'Data integrity verified: no issues.' : `Found ${res.issues.length} issue(s).`);
+            }}
+          >
+            Verify data integrity
+          </C11_Button>
+          {integrityResult && (
+            <div className={`rounded-xl p-3 text-[12px] ${integrityResult.ok ? 'bg-soft text-primary' : 'bg-danger-bg text-danger'}`}>
+              {integrityResult.ok ? (
+                <p className="font-semibold">All bills and stock movements match.</p>
+              ) : (
+                <ul className="list-disc pl-4 space-y-1">
+                  {integrityResult.issues.map((issue, i) => (
+                    <li key={i}>{issue}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <C11_Button
             variant="soft"
             size="md"
@@ -768,14 +800,39 @@ export function S41_SettingsScreen() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              const ept = Math.max(1, Math.round(Number(eggsPerTrayDraft) || 30));
+              const tpc = Math.max(1, Math.round(Number(traysPerCrateDraft) || 12));
+              setEggsPerTray(ept);
+              setTraysPerCrate(tpc);
               const qty = Math.max(0, Math.round(Number(lowStockQty) || 0));
-              setLowStockThresholdPieces(toBasePieces(qty, lowStockUnit, getUnitPackSize(lowStockUnit)));
-              showToast('Low-stock alert threshold saved.');
+              setLowStockThresholdPieces(toBasePieces(qty, lowStockUnit, getUnitPackSize(lowStockUnit, ept, tpc)));
+              showToast('Stock settings saved.');
               setShowStockModal(false);
             }}
             className="bg-surface w-full max-w-[380px] rounded-2xl p-5 shadow-xl flex flex-col gap-3"
           >
             <h2 className="text-[18px] font-bold text-deep">Stock</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <C10_FormField
+                label="Eggs per tray"
+                type="number"
+                min={1}
+                step={1}
+                value={eggsPerTrayDraft}
+                onChange={(e) => setEggsPerTrayDraft(e.target.value)}
+              />
+              <C10_FormField
+                label="Trays per crate"
+                type="number"
+                min={1}
+                step={1}
+                value={traysPerCrateDraft}
+                onChange={(e) => setTraysPerCrateDraft(e.target.value)}
+              />
+            </div>
+            <p className="text-[11px] font-semibold text-primary">
+              1 crate = {Math.max(1, Math.round(Number(eggsPerTrayDraft) || 30)) * Math.max(1, Math.round(Number(traysPerCrateDraft) || 12))} eggs
+            </p>
             <p className="text-[12px] text-muted">
               Alert when total egg stock falls at or below this threshold.
             </p>

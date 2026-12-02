@@ -221,6 +221,14 @@ export class DexieProductRepo implements IProductRepo {
   async checkStockLedgerIntegrity(): Promise<{ ok: boolean; issues: string[] }> {
     const issues: string[] = [];
     const movements = await db.stock_movements.filter((m) => m.deleted_at === null).toArray();
+    const sales = await db.sales.filter((s) => s.deleted_at === null).toArray();
+    const purchases = await db.purchases.filter((p) => p.deleted_at === null).toArray();
+    const saleItems = await db.sale_items.filter((i) => i.deleted_at === null).toArray();
+    const purchaseItems = await db.purchase_items.filter((i) => i.deleted_at === null).toArray();
+
+    const saleMap = new Map(sales.map((s) => [s.id, s]));
+    const purchaseMap = new Map(purchases.map((p) => [p.id, p]));
+
     for (const m of movements) {
       if (!Number.isFinite(m.quantity) || !Number.isInteger(m.quantity)) {
         issues.push(`Movement ${m.id} has non-integer quantity: ${m.quantity}`);
@@ -231,7 +239,44 @@ export class DexieProductRepo implements IProductRepo {
       if (m.type === 'in' && m.quantity < 0) {
         issues.push(`Movement ${m.id} has type 'in' with negative quantity: ${m.quantity}`);
       }
+      if (m.reference_type === 'sale' && m.reference_id && !saleMap.has(m.reference_id)) {
+        issues.push(`Stock movement ${m.id} points to missing or deleted sale ${m.reference_id}`);
+      }
+      if (m.reference_type === 'purchase' && m.reference_id && !purchaseMap.has(m.reference_id)) {
+        issues.push(`Stock movement ${m.id} points to missing or deleted purchase ${m.reference_id}`);
+      }
     }
+
+    for (const s of sales) {
+      const lines = saleItems.filter((i) => i.sale_id === s.id);
+      const lineTotalSum = lines.reduce((sum, l) => sum + l.line_total, 0);
+      if (s.total_amount !== lineTotalSum) {
+        issues.push(`Sale ${s.bill_no} total (${s.total_amount}) does not match lines sum (${lineTotalSum})`);
+      }
+      const expectedPieces = -lines.reduce((sum, l) => sum + (l.quantity_base ?? l.quantity), 0);
+      const actualPieces = movements
+        .filter((m) => m.reference_type === 'sale' && m.reference_id === s.id)
+        .reduce((sum, m) => sum + m.quantity, 0);
+      if (actualPieces !== expectedPieces) {
+        issues.push(`Sale ${s.bill_no} stock movements (${actualPieces}) != expected (${expectedPieces})`);
+      }
+    }
+
+    for (const p of purchases) {
+      const lines = purchaseItems.filter((i) => i.purchase_id === p.id);
+      const lineTotalSum = lines.reduce((sum, l) => sum + l.line_total, 0);
+      if (p.total_amount !== lineTotalSum) {
+        issues.push(`Purchase ${p.bill_no} total (${p.total_amount}) does not match lines sum (${lineTotalSum})`);
+      }
+      const expectedPieces = lines.reduce((sum, l) => sum + (l.quantity_base ?? l.quantity), 0);
+      const actualPieces = movements
+        .filter((m) => m.reference_type === 'purchase' && m.reference_id === p.id)
+        .reduce((sum, m) => sum + m.quantity, 0);
+      if (actualPieces !== expectedPieces) {
+        issues.push(`Purchase ${p.bill_no} stock movements (${actualPieces}) != expected (${expectedPieces})`);
+      }
+    }
+
     return { ok: issues.length === 0, issues };
   }
 

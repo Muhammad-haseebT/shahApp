@@ -43,6 +43,9 @@ function generateStrongPassword() {
 }
 
 async function main() {
+  if (process.env.ALLOW_REMOTE_DB !== 'yes') {
+    throw new Error('Remote DB access blocked: set ALLOW_REMOTE_DB=yes to run.');
+  }
   const { directUrl, serviceRole, projectUrl } = readMigrationsEnv();
   const client = new pg.Client({ connectionString: directUrl, ssl: { rejectUnauthorized: false } });
   await client.connect();
