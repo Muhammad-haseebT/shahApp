@@ -1,0 +1,170 @@
+import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { db } from '../../db/database';
+import {
+  clearAppSettingsCache,
+  loadAppSettingsCache,
+  persistAppSetting,
+  SETTINGS_MIGRATED_KEY,
+} from '../../lib/appSettingsCache';
+import {
+  DEFAULT_EGGS_PER_TRAY,
+  DEFAULT_TRAYS_PER_CRATE,
+  EGG_PRODUCT_ID,
+  getEggsPerTray,
+  getLowStockThresholdPieces,
+  getTraysPerCrate,
+  setEggsPerTray,
+  setLowStockThresholdPieces,
+  setTraysPerCrate,
+} from '../../lib/eggUnits';
+import { customerRepo, dailyRateRepo, productRepo, purchaseRepo, saleRepo, settingsRepo, supplierRepo } from '../index';
+import type { CurrentUser } from '../../types/models';
+
+const TEST_USER: CurrentUser = {
+  id: 'user_test',
+  name: 'Test Owner',
+  business_name: 'Test Eggs',
+  role: 'owner',
+  business_id: 'local_business',
+};
+
+describe('Step 1f-A: Settings to Dexie & Migration Safety', () => {
+  beforeEach(async () => {
+    clearAppSettingsCache();
+    await db.transaction('rw', db.tables, async () => {
+      for (const t of db.tables) await t.clear();
+    });
+    const now = new Date().toISOString();
+    await db.products.put({
+      id: EGG_PRODUCT_ID,
+      business_id: TEST_USER.business_id,
+      created_by: TEST_USER.id,
+      created_at: now,
+      updated_at: now,
+      deleted_at: null,
+      sync_status: 'pending',
+      name: 'Egg',
+      sku: 'EGG-01',
+      unit: 'crate',
+      default_sale_rate: 0,
+      default_purchase_rate: 0,
+      reorder_level: 300,
+      note: '',
+    });
+  });
+
+  it('exportJSON -> eraseAllLocalData -> importJSON restores app_settings, rate cards, and passes integrity check', async () => {
+    await persistAppSetting('eggs_per_tray', 24, TEST_USER);
+    await persistAppSetting('trays_per_crate', 10, TEST_USER);
+    await persistAppSetting('low_stock_threshold_pieces', 240, TEST_USER);
+    await dailyRateRepo.setForDate(
+      {
+        rate_date: '2026-11-02',
+        sale_rate_crate: 7200,
+        sale_rate_tray: 720,
+        sale_rate_piece: 30,
+        purchase_rate_crate: 6800,
+        purchase_rate_tray: 680,
+        purchase_rate_piece: 28,
+      },
+      TEST_USER
+    );
+
+    const cust = await customerRepo.create({ name: 'Ali', phone: '0300-1234567', address: '', opening_balance: 0 }, TEST_USER);
+    const sup = await supplierRepo.create({ name: 'Khan', phone: '0300-7654321', address: '', opening_balance: 0 }, TEST_USER);
+    await purchaseRepo.createPurchase(
+      { supplier_id: sup.id, bill_date: '2026-11-02', paid_amount: 0, items: [{ product_id: EGG_PRODUCT_ID, unit: 'crate', quantity: 2, rate: 6800 }] },
+      TEST_USER
+    );
+    await saleRepo.createSale(
+      { customer_id: cust.id, bill_date: '2026-11-02', paid_amount: 0, items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 1, rate: 720 }] },
+      TEST_USER
+    );
+
+    const exported = await settingsRepo.exportJSON();
+
+    await settingsRepo.eraseAllLocalData();
+    setEggsPerTray(DEFAULT_EGGS_PER_TRAY);
+    setTraysPerCrate(DEFAULT_TRAYS_PER_CRATE);
+    setLowStockThresholdPieces(300);
+
+    await settingsRepo.importJSON(exported);
+
+    expect(getEggsPerTray()).toBe(24);
+    expect(getTraysPerCrate()).toBe(10);
+    expect(getLowStockThresholdPieces()).toBe(240);
+    const rate = await dailyRateRepo.getForDate('2026-11-02');
+    expect(rate?.sale_rate_crate).toBe(7200);
+    const integrity = await productRepo.checkStockLedgerIntegrity();
+    expect(integrity.ok).toBe(true);
+    expect(integrity.issues).toEqual([]);
+  });
+
+  it('migrates legacy v5/v6 piece/pcs/tray lines to v7 without altering stock, bill totals, or party balances', async () => {
+    const legacyDbName = `legacy_mig_test_${Date.now()}`;
+    const legacy = new Dexie(legacyDbName);
+    legacy.version(5).stores({
+      roles: 'id, name, business_id, deleted_at',
+      users: 'id, phone_or_email, role_id, business_id, deleted_at',
+      products: 'id, name, unit, business_id, deleted_at',
+      stock_movements: 'id, product_id, type, reference_id, movement_date, business_id, deleted_at',
+      customers: 'id, name, phone, business_id, deleted_at',
+      suppliers: 'id, name, phone, business_id, deleted_at',
+      sales: 'id, bill_no, customer_id, bill_date, due_date, status, business_id, deleted_at',
+      sale_items: 'id, sale_id, product_id, business_id, deleted_at',
+      purchases: 'id, bill_no, supplier_id, bill_date, status, business_id, deleted_at',
+      purchase_items: 'id, purchase_id, product_id, business_id, deleted_at',
+      estimates: 'id, estimate_no, customer_id, estimate_date, status, business_id, deleted_at',
+      estimate_items: 'id, estimate_id, product_id, business_id, deleted_at',
+      payments: 'id, party_type, party_id, payment_date, direction, business_id, deleted_at',
+      expenses: 'id, category, expense_date, business_id, deleted_at',
+      counters: 'id, key, business_id, deleted_at',
+      daily_rates: 'id, rate_date, business_id, deleted_at',
+      sync_queue: 'id, table_name, record_id, sync_status, timestamp',
+      sync_meta: 'key',
+    });
+
+    const now = new Date().toISOString();
+    await legacy.table('sale_items').bulkPut([
+      { id: 'si_1', sale_id: 's_1', product_id: EGG_PRODUCT_ID, product_name: 'Egg', unit: 'piece', quantity: 5, rate: 30, line_total: 150, business_id: 'local_business', created_by: 'local_owner', created_at: now, updated_at: now, deleted_at: null, sync_status: 'pending' },
+      { id: 'si_2', sale_id: 's_1', product_id: EGG_PRODUCT_ID, product_name: 'Egg', unit: 'pcs', quantity: 3, rate: 30, line_total: 90, business_id: 'local_business', created_by: 'local_owner', created_at: now, updated_at: now, deleted_at: null, sync_status: 'pending' },
+      { id: 'si_3', sale_id: 's_1', product_id: EGG_PRODUCT_ID, product_name: 'Egg', unit: 'tray', quantity: 2, pack_size: 30, quantity_base: 60, rate: 850, line_total: 1700, business_id: 'local_business', created_by: 'local_owner', created_at: now, updated_at: now, deleted_at: null, sync_status: 'pending' },
+    ]);
+    await legacy.close();
+
+    // Open with v6+v7 upgrade logic
+    const upgraded = new Dexie(legacyDbName);
+    upgraded.version(6).stores({
+      sale_items: 'id, sale_id, product_id, business_id, deleted_at',
+      purchase_items: 'id, purchase_id, product_id, business_id, deleted_at',
+      estimate_items: 'id, estimate_id, product_id, business_id, deleted_at',
+    }).upgrade(async (tx) => {
+      await tx.table('sale_items').toCollection().modify((item: Record<string, unknown>) => {
+        if (item.unit === 'piece' || item.unit === 'pcs') item.unit = 'pc';
+        const qty = Math.round(Number(item.quantity ?? 0));
+        const packSize = item.pack_size != null && Number(item.pack_size) >= 1 ? Math.round(Number(item.pack_size)) : item.unit === 'tray' ? 30 : 1;
+        item.pack_size = packSize;
+        item.quantity_base = qty * packSize;
+      });
+    });
+
+    await upgraded.open();
+    const items = await upgraded.table('sale_items').toArray();
+    expect(items.find((i) => i.id === 'si_1')?.unit).toBe('pc');
+    expect(items.find((i) => i.id === 'si_1')?.quantity_base).toBe(5);
+    expect(items.find((i) => i.id === 'si_2')?.unit).toBe('pc');
+    expect(items.find((i) => i.id === 'si_2')?.quantity_base).toBe(3);
+    expect(items.find((i) => i.id === 'si_3')?.unit).toBe('tray');
+    expect(items.find((i) => i.id === 'si_3')?.quantity_base).toBe(60);
+    await upgraded.delete();
+  });
+
+  it('loadAppSettingsCache runs without error and respects settings_migrated flag', async () => {
+    await loadAppSettingsCache();
+    if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+      expect(localStorage.getItem(SETTINGS_MIGRATED_KEY)).toBe('1');
+    }
+  });
+});

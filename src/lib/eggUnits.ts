@@ -1,11 +1,10 @@
+import { getCachedSetting, setCachedSetting } from './appSettingsCache';
+
 export const DEFAULT_EGGS_PER_TRAY = 30;
 export const DEFAULT_TRAYS_PER_CRATE = 12;
 export const EGG_PRODUCT_ID = 'prod_egg';
 
-const EGGS_PER_TRAY_KEY = 'egg_khata_eggs_per_tray';
-const TRAYS_PER_CRATE_KEY = 'egg_khata_trays_per_crate';
 const LAST_USED_UNIT_KEY = 'egg_khata_last_unit';
-const LOW_STOCK_PIECES_KEY = 'egg_khata_low_stock_pieces';
 
 let memoryEggsPerTray = DEFAULT_EGGS_PER_TRAY;
 let memoryTraysPerCrate = DEFAULT_TRAYS_PER_CRATE;
@@ -13,20 +12,14 @@ let memoryLastUsedUnit: EggBillUnit = 'crate';
 let memoryLowStockPieces = 300;
 
 export function getLowStockThresholdPieces(): number {
-  if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
-    return memoryLowStockPieces;
-  }
-  const raw = localStorage.getItem(LOW_STOCK_PIECES_KEY);
-  const parsed = raw ? Number.parseInt(raw, 10) : NaN;
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : memoryLowStockPieces;
+  const val = getCachedSetting<number>('low_stock_threshold_pieces', memoryLowStockPieces);
+  return Number.isFinite(val) && val >= 0 ? val : memoryLowStockPieces;
 }
 
 export function setLowStockThresholdPieces(pieces: number): void {
   const clean = Math.max(0, Math.round(pieces));
   memoryLowStockPieces = clean;
-  if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
-    localStorage.setItem(LOW_STOCK_PIECES_KEY, String(clean));
-  }
+  setCachedSetting('low_stock_threshold_pieces', clean);
 }
 
 export type EggBillUnit = 'crate' | 'tray' | 'pc';
@@ -40,37 +33,25 @@ export interface UnitDef {
 }
 
 export function getEggsPerTray(): number {
-  if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
-    return memoryEggsPerTray;
-  }
-  const raw = localStorage.getItem(EGGS_PER_TRAY_KEY);
-  const parsed = raw ? Number.parseInt(raw, 10) : NaN;
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_EGGS_PER_TRAY;
+  const val = getCachedSetting<number>('eggs_per_tray', memoryEggsPerTray);
+  return Number.isFinite(val) && val > 0 ? val : DEFAULT_EGGS_PER_TRAY;
 }
 
 export function setEggsPerTray(value: number): void {
   const clean = Math.max(1, Math.round(value));
   memoryEggsPerTray = clean;
-  if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
-    localStorage.setItem(EGGS_PER_TRAY_KEY, String(clean));
-  }
+  setCachedSetting('eggs_per_tray', clean);
 }
 
 export function getTraysPerCrate(): number {
-  if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
-    return memoryTraysPerCrate;
-  }
-  const raw = localStorage.getItem(TRAYS_PER_CRATE_KEY);
-  const parsed = raw ? Number.parseInt(raw, 10) : NaN;
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TRAYS_PER_CRATE;
+  const val = getCachedSetting<number>('trays_per_crate', memoryTraysPerCrate);
+  return Number.isFinite(val) && val > 0 ? val : DEFAULT_TRAYS_PER_CRATE;
 }
 
 export function setTraysPerCrate(value: number): void {
   const clean = Math.max(1, Math.round(value));
   memoryTraysPerCrate = clean;
-  if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
-    localStorage.setItem(TRAYS_PER_CRATE_KEY, String(clean));
-  }
+  setCachedSetting('trays_per_crate', clean);
 }
 
 export const UNIT_REGISTRY: Record<EggBillUnit, UnitDef> = {

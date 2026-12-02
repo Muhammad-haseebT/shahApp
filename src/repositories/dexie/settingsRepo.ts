@@ -5,6 +5,7 @@ import {
   importDatabaseJSON,
   seedDatabaseIfEmpty,
 } from '../../db/seed';
+import { clearAppSettingsCache, loadAppSettingsCache } from '../../lib/appSettingsCache';
 import { getInvoiceSettings } from '../../lib/invoiceSettings';
 import { generateUUID } from '../../lib/uuid';
 import type { CurrentUser } from '../../types/models';
@@ -13,7 +14,8 @@ import { buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
 
 export class DexieSettingsRepo implements ISettingsRepo {
   async initializeWorkspace(): Promise<void> {
-    return seedDatabaseIfEmpty();
+    await seedDatabaseIfEmpty();
+    await loadAppSettingsCache();
   }
 
   async exportJSON(): Promise<string> {
@@ -21,11 +23,14 @@ export class DexieSettingsRepo implements ISettingsRepo {
   }
 
   async importJSON(rawJson: string): Promise<void> {
-    return importDatabaseJSON(rawJson);
+    await importDatabaseJSON(rawJson);
+    await loadAppSettingsCache();
   }
 
   async eraseAllLocalData(): Promise<void> {
-    return eraseAllLocalData();
+    clearAppSettingsCache();
+    await eraseAllLocalData();
+    await loadAppSettingsCache();
   }
 
   async getInvoiceCounterInfo(): Promise<InvoiceCounterInfo> {

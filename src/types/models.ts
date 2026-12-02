@@ -238,6 +238,11 @@ export interface DailyRateRecord extends BaseRecord {
   purchase_rate_piece: number;
 }
 
+export interface AppSettingRecord extends BaseRecord {
+  key: string;
+  value: unknown;
+}
+
 export interface SyncQueueRecord {
   id: string;
   table_name: string;
