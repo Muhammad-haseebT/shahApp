@@ -19,9 +19,16 @@ import { generateEstimatePdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
 import { useUIStore } from '../store/uiStore';
 import { SuccessModal } from './SuccessModal';
 import {
+  EGG_BILL_UNITS,
   EGG_PRODUCT_ID,
+  formatPerEggRate,
   formatStock,
   getEggsPerTray,
+  getLastUsedUnit,
+  getRateForUnit,
+  getUnitPackSize,
+  normalizeEggUnit,
+  setLastUsedUnit,
   toBasePieces,
   type EggBillUnit,
 } from '../lib/eggUnits';
@@ -31,6 +38,7 @@ interface SaleLineDraft {
   unit: EggBillUnit;
   quantity: string;
   rate: string;
+  rateTouched?: boolean;
 }
 
 export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' | 'estimate' } = {}) {
@@ -58,7 +66,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
   const [notes, setNotes] = useState('');
   const eggsPerTray = getEggsPerTray();
   const [lines, setLines] = useState<SaleLineDraft[]>([
-    { productId: searchParams.get('productId') ?? EGG_PRODUCT_ID, unit: 'tray', quantity: '1', rate: '0' },
+    { productId: searchParams.get('productId') ?? EGG_PRODUCT_ID, unit: getLastUsedUnit(), quantity: '1', rate: '0' },
   ]);
   const [paidAmount, setPaidAmount] = useState('0');
   const [dueDate, setDueDate] = useState(addDaysISODate(getTodayISODate(), 7));
@@ -98,9 +106,10 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
           setLines(
             detail.items.map((item) => ({
               productId: item.product_id,
-              unit: item.unit === 'piece' || item.unit === 'pcs' ? 'piece' : 'tray',
+              unit: normalizeEggUnit(item.unit) ?? 'crate',
               quantity: String(item.quantity),
               rate: String(item.rate),
+              rateTouched: true,
             }))
           );
         }
@@ -117,9 +126,10 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
           setLines(
             detail.items.map((item) => ({
               productId: item.product_id,
-              unit: item.unit === 'piece' || item.unit === 'pcs' ? 'piece' : 'tray',
+              unit: normalizeEggUnit(item.unit) ?? 'crate',
               quantity: String(item.quantity),
               rate: String(item.rate),
+              rateTouched: true,
             }))
           );
         }
@@ -157,12 +167,11 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
     if (ratePrefillDateRef.current === billDate) return;
     ratePrefillDateRef.current = billDate;
     setLines((prev) =>
-      prev.map((line) => ({
-        ...line,
-        rate: String(
-          line.unit === 'piece' ? dailyRate.sale_rate_piece : dailyRate.sale_rate_tray
-        ),
-      }))
+      prev.map((line) => {
+        if (line.rateTouched) return line;
+        const r = getRateForUnit(dailyRate, line.unit, 'sale');
+        return { ...line, rate: r > 0 ? String(r) : '' };
+      })
     );
   }, [dailyRate, billDate, isEdit, fromEstimateId]);
 
@@ -287,7 +296,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
             quantity: l.qtyNum,
             rate: l.rateNum,
             unit: l.unit,
-            pack_size: l.unit === 'tray' ? eggsPerTray : 1,
+            pack_size: getUnitPackSize(l.unit),
           })),
         },
         user
@@ -406,14 +415,14 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
 
   const handleDelete = async () => {
     if (!isEdit || !id) return;
-    if (!confirm('Delete this sale bill? Linked stock movements will be reversed.')) return;
+    if (!confirm('Void this sale bill? It will be excluded from totals, stock and reports, and cannot be restored.')) return;
     setSaving(true);
     try {
       await saleRepo.softDelete(id, user);
-      showToast('Sale bill deleted.');
+      showToast('Sale bill voided.');
       navigate('/sales', { replace: true });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to delete sale.');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to void sale.');
       setSaving(false);
     }
   };
@@ -493,19 +502,26 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
 
             <div className="space-y-1.5">
               <span className="block text-[12px] font-medium text-muted">Unit (Egg)</span>
-              <div className="grid grid-cols-2 gap-2">
-                {(['tray', 'piece'] as const).map((u) => (
+              <div className="grid grid-cols-3 gap-2">
+                {EGG_BILL_UNITS.map((u) => (
                   <button
                     key={u}
                     type="button"
-                    onClick={() => updateLine(index, { unit: u })}
-                    className={`min-h-[44px] rounded-xl text-[14px] font-semibold border transition-colors ${
+                    onClick={() => {
+                      setLastUsedUnit(u);
+                      const nextRate = !line.rateTouched ? getRateForUnit(dailyRate, u, 'sale') : null;
+                      updateLine(index, {
+                        unit: u,
+                        ...(nextRate !== null ? { rate: nextRate > 0 ? String(nextRate) : '' } : {}),
+                      });
+                    }}
+                    className={`min-h-[44px] rounded-xl text-[13px] font-semibold border transition-colors ${
                       line.unit === u
                         ? 'bg-primary text-white border-primary'
                         : 'bg-surface text-ink border-border-subtle'
                     }`}
                   >
-                    {u === 'tray' ? `Tray (${eggsPerTray} eggs)` : 'Piece (1 egg)'}
+                    {u === 'crate' ? `Crate (${getUnitPackSize('crate')})` : u === 'tray' ? `Tray (${getUnitPackSize('tray')})` : 'Pc (1)'}
                   </button>
                 ))}
               </div>
@@ -519,13 +535,20 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
                 value={line.quantity}
                 onChange={(e) => updateLine(index, { quantity: e.target.value })}
               />
-              <C10_FormField
-                label="Rate (PKR)"
-                type="number"
-                min={0}
-                value={line.rate}
-                onChange={(e) => updateLine(index, { rate: e.target.value })}
-              />
+              <div>
+                <C10_FormField
+                  label="Rate (PKR)"
+                  type="number"
+                  min={0}
+                  value={line.rate}
+                  onChange={(e) => updateLine(index, { rate: e.target.value, rateTouched: true })}
+                />
+                {toIntegerPKR(line.rate) > 0 ? (
+                  <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(line.rate), getUnitPackSize(line.unit))} per egg</p>
+                ) : (
+                  <p className="text-[10px] text-warning mt-0.5">Set today's rate</p>
+                )}
+              </div>
             </div>
 
             <div className="bg-surface rounded-xl px-3.5 py-2.5 flex items-center justify-between">
@@ -683,7 +706,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
               disabled={saving}
               onClick={handleDelete}
             >
-              Delete record
+              Void record
             </C11_Button>
             <C11_Button
               type="button"

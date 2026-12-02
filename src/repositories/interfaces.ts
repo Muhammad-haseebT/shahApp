@@ -135,9 +135,10 @@ export interface SaleDetailData {
 }
 
 export interface ISaleRepo {
-  getAll(): Promise<SaleWithComputedStatus[]>;
+  /** includeVoid: also return soft-deleted (voided) bills, flagged is_void. */
+  getAll(includeVoid?: boolean): Promise<SaleWithComputedStatus[]>;
   getByDateRange(startDate: string, endDate: string): Promise<SaleWithComputedStatus[]>;
-  getByIdWithItems(id: string): Promise<SaleDetailData | null>;
+  getByIdWithItems(id: string, includeVoid?: boolean): Promise<SaleDetailData | null>;
   getSaleMovementPieces(saleId: string): Promise<number>;
   createSale(input: CreateSaleInput, user: CurrentUser): Promise<SaleRecord>;
   updateSale(id: string, input: CreateSaleInput, user: CurrentUser): Promise<SaleRecord>;
@@ -160,9 +161,9 @@ export interface PurchaseDetailData {
 }
 
 export interface IPurchaseRepo {
-  getAll(): Promise<PurchaseRecord[]>;
+  getAll(includeVoid?: boolean): Promise<PurchaseRecord[]>;
   getByDateRange(startDate: string, endDate: string): Promise<PurchaseRecord[]>;
-  getByIdWithItems(id: string): Promise<PurchaseDetailData | null>;
+  getByIdWithItems(id: string, includeVoid?: boolean): Promise<PurchaseDetailData | null>;
   createPurchase(input: CreatePurchaseInput, user: CurrentUser): Promise<PurchaseRecord>;
   updatePurchase(id: string, input: CreatePurchaseInput, user: CurrentUser): Promise<PurchaseRecord>;
   softDelete(id: string, user: CurrentUser): Promise<void>;
@@ -190,9 +191,9 @@ export interface ExpenseInput {
 }
 
 export interface IExpenseRepo {
-  getAll(): Promise<ExpenseRecord[]>;
+  getAll(includeVoid?: boolean): Promise<ExpenseRecord[]>;
   getByDateRange(startDate: string, endDate: string): Promise<ExpenseRecord[]>;
-  getById(id: string): Promise<ExpenseRecord | null>;
+  getById(id: string, includeVoid?: boolean): Promise<ExpenseRecord | null>;
   create(input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord>;
   update(id: string, input: ExpenseInput, user: CurrentUser): Promise<ExpenseRecord>;
   softDelete(id: string, user: CurrentUser): Promise<void>;
@@ -243,8 +244,8 @@ export interface EstimateDetailData {
 }
 
 export interface IEstimateRepo {
-  getAll(): Promise<EstimateRecord[]>;
-  getByIdWithItems(id: string): Promise<EstimateDetailData | null>;
+  getAll(includeVoid?: boolean): Promise<EstimateRecord[]>;
+  getByIdWithItems(id: string, includeVoid?: boolean): Promise<EstimateDetailData | null>;
   createEstimate(input: CreateEstimateInput, user: CurrentUser): Promise<EstimateRecord>;
   updateEstimate(id: string, input: CreateEstimateInput, user: CurrentUser): Promise<EstimateRecord>;
   markConverted(id: string, saleId: string, user: CurrentUser): Promise<void>;
@@ -261,8 +262,10 @@ export interface InvoiceCounterInfo {
 
 export interface DailyRateInput {
   rate_date: string; // YYYY-MM-DD
+  sale_rate_crate?: number;
   sale_rate_tray: number;
   sale_rate_piece: number;
+  purchase_rate_crate?: number;
   purchase_rate_tray: number;
   purchase_rate_piece: number;
 }

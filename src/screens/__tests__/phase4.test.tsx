@@ -59,7 +59,7 @@ describe('Phase 4 — Integration & Behavioral Tests', () => {
       {
         customer_id: c1.id,
         paid_amount: 500,
-        items: [{ product_id: EGG_PRODUCT_ID, quantity: 2, rate: 850 }],
+        items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 2, rate: 850 }],
       },
       TEST_USER
     );
@@ -67,7 +67,7 @@ describe('Phase 4 — Integration & Behavioral Tests', () => {
       {
         supplier_id: s1.id,
         paid_amount: 500,
-        items: [{ product_id: EGG_PRODUCT_ID, quantity: 1, rate: 780 }],
+        items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 1, rate: 780 }],
       },
       TEST_USER
     );

@@ -11,7 +11,15 @@ import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import { EGG_PRODUCT_ID, getEggsPerTray, type EggBillUnit } from '../lib/eggUnits';
+import {
+  EGG_BILL_UNITS,
+  EGG_PRODUCT_ID,
+  getLastUsedUnit,
+  getUnitPackSize,
+  normalizeEggUnit,
+  setLastUsedUnit,
+  type EggBillUnit,
+} from '../lib/eggUnits';
 import { entryDateInputProps, isBackdated } from '../lib/entryDates';
 import { addDaysISODate, formatPKR, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { getInvoiceSettings } from '../lib/invoiceSettings';
@@ -35,7 +43,7 @@ export function NewEstimateScreen() {
   const { data: customers } = useAsyncData(() => customerRepo.getAllWithBalances(), []);
   const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
 
-  const eggsPerTray = getEggsPerTray();
+  const eggsPerTray = getUnitPackSize('tray');
   const validDays = getInvoiceSettings().estimate_valid_days ?? 7;
 
   const [customerId, setCustomerId] = useState<string | null>(null);
@@ -45,7 +53,7 @@ export function NewEstimateScreen() {
   const [manualNumber, setManualNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<EstimateLineDraft[]>([
-    { productId: EGG_PRODUCT_ID, unit: 'tray', quantity: '1', rate: '0' },
+    { productId: EGG_PRODUCT_ID, unit: getLastUsedUnit(), quantity: '1', rate: '0' },
   ]);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -66,9 +74,10 @@ export function NewEstimateScreen() {
           setLines(
             detail.items.map((item) => ({
               productId: item.product_id,
-              unit: item.unit === 'piece' || item.unit === 'pcs' ? 'piece' : 'tray',
+              unit: normalizeEggUnit(item.unit) ?? 'crate',
               quantity: String(item.quantity),
               rate: String(item.rate),
+              rateTouched: true,
             }))
           );
         }
@@ -132,7 +141,7 @@ export function NewEstimateScreen() {
         items: validLines.map((l) => ({
           product_id: l.productId,
           unit: l.unit,
-          pack_size: l.unit === 'tray' ? eggsPerTray : 1,
+          pack_size: getUnitPackSize(l.unit),
           quantity: l.qtyNum,
           rate: l.rateNum,
         })),
@@ -242,21 +251,22 @@ export function NewEstimateScreen() {
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {(['tray', 'piece'] as const).map((u) => (
+            <div className="grid grid-cols-3 gap-2">
+              {EGG_BILL_UNITS.map((u) => (
                 <button
                   key={u}
                   type="button"
-                  onClick={() =>
-                    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, unit: u } : l)))
-                  }
+                  onClick={() => {
+                    setLastUsedUnit(u);
+                    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, unit: u } : l)));
+                  }}
                   className={`min-h-[40px] rounded-xl text-[12px] font-semibold border ${
                     line.unit === u
                       ? 'bg-soft border-primary text-primary'
                       : 'bg-surface border-border-subtle text-muted'
                   }`}
                 >
-                  {u === 'tray' ? `Tray (${eggsPerTray} pcs)` : 'Piece'}
+                  {u === 'crate' ? `Crate (${getUnitPackSize('crate')})` : u === 'tray' ? `Tray (${eggsPerTray} pcs)` : 'Pc (1)'}
                 </button>
               ))}
             </div>

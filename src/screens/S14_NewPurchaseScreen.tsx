@@ -15,7 +15,17 @@ import { formatPKR, formatPartyBalance, getTodayISODate, toIntegerPKR } from '..
 import { entryDateInputProps, isBackdated } from '../lib/entryDates';
 import { dailyRateRepo, productRepo, purchaseRepo, supplierRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
-import { EGG_PRODUCT_ID, getEggsPerTray, type EggBillUnit } from '../lib/eggUnits';
+import {
+  EGG_BILL_UNITS,
+  EGG_PRODUCT_ID,
+  formatPerEggRate,
+  getLastUsedUnit,
+  getRateForUnit,
+  getUnitPackSize,
+  normalizeEggUnit,
+  setLastUsedUnit,
+  type EggBillUnit,
+} from '../lib/eggUnits';
 import { SuccessModal } from './SuccessModal';
 
 interface PurchaseLineDraft {
@@ -23,6 +33,7 @@ interface PurchaseLineDraft {
   unit: EggBillUnit;
   quantity: string;
   rate: string;
+  rateTouched?: boolean;
 }
 
 export function S14_NewPurchaseScreen() {
@@ -37,9 +48,8 @@ export function S14_NewPurchaseScreen() {
   const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
 
   const [supplierId, setSupplierId] = useState('');
-  const eggsPerTray = getEggsPerTray();
   const prefillProductId = !isEdit ? (searchParams.get('productId') || EGG_PRODUCT_ID) : EGG_PRODUCT_ID;
-  const prefillUnit: EggBillUnit = !isEdit && searchParams.get('unit') === 'piece' ? 'piece' : 'tray';
+  const prefillUnit: EggBillUnit = (!isEdit && normalizeEggUnit(searchParams.get('unit'))) || getLastUsedUnit();
   const prefillQty = !isEdit && searchParams.get('qty') ? String(Math.max(1, Math.round(Number(searchParams.get('qty')) || 1))) : '1';
   const [lines, setLines] = useState<PurchaseLineDraft[]>([
     { productId: prefillProductId, unit: prefillUnit, quantity: prefillQty, rate: '0' },
@@ -74,9 +84,10 @@ export function S14_NewPurchaseScreen() {
           setLines(
             detail.items.map((item) => ({
               productId: item.product_id,
-              unit: (item.unit === 'piece' || item.unit === 'pcs' ? 'piece' : 'tray') as EggBillUnit,
+              unit: normalizeEggUnit(item.unit) ?? 'crate',
               quantity: String(item.quantity),
               rate: String(item.rate),
+              rateTouched: true,
             }))
           );
         }
@@ -111,12 +122,11 @@ export function S14_NewPurchaseScreen() {
     if (ratePrefillDateRef.current === billDate) return;
     ratePrefillDateRef.current = billDate;
     setLines((prev) =>
-      prev.map((line) => ({
-        ...line,
-        rate: String(
-          line.unit === 'piece' ? dailyRate.purchase_rate_piece : dailyRate.purchase_rate_tray
-        ),
-      }))
+      prev.map((line) => {
+        if (line.rateTouched) return line;
+        const r = getRateForUnit(dailyRate, line.unit, 'purchase');
+        return { ...line, rate: r > 0 ? String(r) : '' };
+      })
     );
   }, [dailyRate, billDate, isEdit]);
 
@@ -162,7 +172,7 @@ export function S14_NewPurchaseScreen() {
       ...prev,
       {
         productId: defaultProd?.id ?? EGG_PRODUCT_ID,
-        unit: 'tray' as EggBillUnit,
+        unit: getLastUsedUnit(),
         quantity: '1',
         rate: defaultProd ? String(defaultProd.default_purchase_rate) : '0',
       },
@@ -181,11 +191,7 @@ export function S14_NewPurchaseScreen() {
       unit: prefillUnit,
       quantity: '1',
       rate: dailyRate
-        ? String(
-            prefillUnit === 'piece'
-              ? dailyRate.purchase_rate_piece
-              : dailyRate.purchase_rate_tray
-          )
+        ? String(getRateForUnit(dailyRate, prefillUnit, 'purchase') || '')
         : prod
           ? String(prod.default_purchase_rate)
           : '0',
@@ -214,6 +220,8 @@ export function S14_NewPurchaseScreen() {
           product_id: l.productId,
           quantity: l.qtyNum,
           rate: l.rateNum,
+          unit: l.unit,
+          pack_size: getUnitPackSize(l.unit),
         })),
       };
       if (isEdit && id) {
@@ -245,14 +253,14 @@ export function S14_NewPurchaseScreen() {
 
   const handleDelete = async () => {
     if (!isEdit || !id) return;
-    if (!confirm('Delete this purchase bill? Linked stock movements will be reversed.')) return;
+    if (!confirm('Void this purchase bill? It will be excluded from totals, stock and reports, and cannot be restored.')) return;
     setSaving(true);
     try {
       await purchaseRepo.softDelete(id, user);
-      showToast('Purchase bill deleted.');
+      showToast('Purchase bill voided.');
       navigate('/purchases', { replace: true });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to delete purchase.');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to void purchase.');
       setSaving(false);
     }
   };
@@ -284,26 +292,40 @@ export function S14_NewPurchaseScreen() {
             </div>
             <div className="space-y-1.5">
               <span className="block text-[12px] font-medium text-muted">Unit (Egg)</span>
-              <div className="grid grid-cols-2 gap-2">
-                {(['tray', 'piece'] as const).map((u) => (
+              <div className="grid grid-cols-3 gap-2">
+                {EGG_BILL_UNITS.map((u) => (
                   <button
                     key={u}
                     type="button"
-                    onClick={() => updateLine(index, { unit: u })}
-                    className={`min-h-[44px] rounded-xl text-[14px] font-semibold border transition-colors ${
+                    onClick={() => {
+                      setLastUsedUnit(u);
+                      const nextRate = !line.rateTouched ? getRateForUnit(dailyRate, u, 'purchase') : null;
+                      updateLine(index, {
+                        unit: u,
+                        ...(nextRate !== null ? { rate: nextRate > 0 ? String(nextRate) : '' } : {}),
+                      });
+                    }}
+                    className={`min-h-[44px] rounded-xl text-[13px] font-semibold border transition-colors ${
                       line.unit === u
                         ? 'bg-primary text-white border-primary'
                         : 'bg-surface text-ink border-border-subtle'
                     }`}
                   >
-                    {u === 'tray' ? `Tray (${eggsPerTray} eggs)` : 'Piece (1 egg)'}
+                    {u === 'crate' ? `Crate (${getUnitPackSize('crate')})` : u === 'tray' ? `Tray (${getUnitPackSize('tray')})` : 'Pc (1)'}
                   </button>
                 ))}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <C10_FormField label="Quantity" type="number" min={1} value={line.quantity} onChange={(e) => updateLine(index, { quantity: e.target.value })} />
-              <C10_FormField label="Rate (PKR)" type="number" min={0} value={line.rate} onChange={(e) => updateLine(index, { rate: e.target.value })} />
+              <div>
+                <C10_FormField label="Rate (PKR)" type="number" min={0} value={line.rate} onChange={(e) => updateLine(index, { rate: e.target.value, rateTouched: true })} />
+                {toIntegerPKR(line.rate) > 0 ? (
+                  <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(line.rate), getUnitPackSize(line.unit))} per egg</p>
+                ) : (
+                  <p className="text-[10px] text-warning mt-0.5">Set today's rate</p>
+                )}
+              </div>
             </div>
             <div className="bg-surface rounded-xl px-3.5 py-2.5 flex items-center justify-between">
               <span className="text-[13px] text-muted">Line total</span>
@@ -348,7 +370,7 @@ export function S14_NewPurchaseScreen() {
         {isEdit ? (
           <div className="mt-auto grid grid-cols-5 gap-3 pt-2">
             <C11_Button type="button" variant="danger" fullWidth className="col-span-2 !text-[13px]" disabled={saving} onClick={handleDelete}>
-              Delete record
+              Void record
             </C11_Button>
             <C11_Button type="button" fullWidth className="col-span-3" onClick={handleSave} disabled={saving || Boolean(paidError)}>
               {saving ? 'Saving...' : 'Update Purchase'}

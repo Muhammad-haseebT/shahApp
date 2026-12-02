@@ -1,3 +1,4 @@
+import { formatUnitDescription } from '../../lib/eggUnits';
 import { formatDisplayDate, formatPKR } from '../../lib/formatters';
 import { getInvoiceSettings } from '../../lib/invoiceSettings';
 import type {
@@ -17,15 +18,7 @@ export interface InvoiceLineView {
 }
 
 export function formatEggLineDescription(item: InvoiceLineView): string {
-  const name = item.product_name || 'Egg';
-  if (item.unit === 'tray') {
-    const pack = item.pack_size ?? 30;
-    return name.toLowerCase().includes('tray of') ? name : `${name} (Tray of ${pack})`;
-  }
-  if (item.unit === 'piece') {
-    return name.toLowerCase().includes('piece') ? name : `${name} (Piece)`;
-  }
-  return name;
+  return formatUnitDescription(item.unit, item.pack_size);
 }
 
 export async function generateSaleInvoicePdf(params: {

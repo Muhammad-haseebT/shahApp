@@ -1,5 +1,5 @@
 import { db } from '../../db/database';
-import { DEFAULT_EGGS_PER_TRAY, toBasePieces } from '../../lib/eggUnits';
+import { getUnitPackSize, normalizeEggUnit, toBasePieces } from '../../lib/eggUnits';
 import { addDaysISODate, getTodayISODate } from '../../lib/formatters';
 import { getInvoiceSettings } from '../../lib/invoiceSettings';
 import { generateUUID } from '../../lib/uuid';
@@ -17,21 +17,22 @@ import {
 } from './helpers';
 
 export class DexieEstimateRepo implements IEstimateRepo {
-  async getAll(): Promise<EstimateRecord[]> {
-    const rows = await db.estimates.filter((e) => e.deleted_at === null).toArray();
+  async getAll(includeVoid = false): Promise<EstimateRecord[]> {
+    const rows = await db.estimates.filter((e) => includeVoid || e.deleted_at === null).toArray();
     return rows.sort(
       (a, b) => b.estimate_date.localeCompare(a.estimate_date) || b.created_at.localeCompare(a.created_at)
     );
   }
 
-  async getByIdWithItems(id: string): Promise<EstimateDetailData | null> {
+  async getByIdWithItems(id: string, includeVoid = false): Promise<EstimateDetailData | null> {
     const estimate = await db.estimates.get(id);
-    if (!estimate || estimate.deleted_at !== null) return null;
+    if (!estimate || (estimate.deleted_at !== null && !includeVoid)) return null;
 
     const items = await db.estimate_items
       .where('estimate_id')
       .equals(id)
-      .filter((i) => i.deleted_at === null)
+      // Voided estimates keep their lines visible (items are soft-deleted together with the estimate).
+      .filter((i) => estimate.deleted_at !== null || i.deleted_at === null)
       .toArray();
 
     return { estimate, items };
@@ -94,9 +95,12 @@ export class DexieEstimateRepo implements IEstimateRepo {
           const qty = line.quantity;
           const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
-          const unit = line.unit ?? product.unit;
+          const unit = normalizeEggUnit(line.unit);
+          if (!unit) {
+            throw new Error('Valid unit (crate, tray, or pc) is required.');
+          }
           const packSize =
-            line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
+            line.pack_size ?? getUnitPackSize(unit);
           const qtyBase = toBasePieces(qty, unit, packSize);
 
           totalAmount += lineTotal;
@@ -237,9 +241,12 @@ export class DexieEstimateRepo implements IEstimateRepo {
           const qty = line.quantity;
           const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
-          const unit = line.unit ?? product.unit;
+          const unit = normalizeEggUnit(line.unit);
+          if (!unit) {
+            throw new Error('Valid unit (crate, tray, or pc) is required.');
+          }
           const packSize =
-            line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
+            line.pack_size ?? getUnitPackSize(unit);
           const qtyBase = toBasePieces(qty, unit, packSize);
 
           totalAmount += lineTotal;

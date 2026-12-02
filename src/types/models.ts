@@ -32,7 +32,7 @@ export interface CurrentUser {
   role: UserRoleName;
 }
 
-export type EggUnit = 'tray' | 'piece' | 'dozen' | 'crate' | 'box' | 'pcs' | 'kg' | 'L';
+export type EggUnit = 'crate' | 'tray' | 'pc' | 'piece' | 'pcs';
 
 export interface ProductRecord extends BaseRecord {
   name: string;
@@ -230,8 +230,10 @@ export interface CounterRecord extends BaseRecord {
 
 export interface DailyRateRecord extends BaseRecord {
   rate_date: string; // YYYY-MM-DD
+  sale_rate_crate?: number; // integer PKR
   sale_rate_tray: number; // integer PKR
   sale_rate_piece: number;
+  purchase_rate_crate?: number; // integer PKR
   purchase_rate_tray: number;
   purchase_rate_piece: number;
 }

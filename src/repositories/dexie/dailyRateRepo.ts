@@ -30,8 +30,10 @@ export class DexieDailyRateRepo implements IDailyRateRepo {
       .first();
 
     const patch = {
+      sale_rate_crate: Math.max(0, Math.round(input.sale_rate_crate ?? 0)),
       sale_rate_tray: Math.max(0, Math.round(input.sale_rate_tray)),
       sale_rate_piece: Math.max(0, Math.round(input.sale_rate_piece)),
+      purchase_rate_crate: Math.max(0, Math.round(input.purchase_rate_crate ?? 0)),
       purchase_rate_tray: Math.max(0, Math.round(input.purchase_rate_tray)),
       purchase_rate_piece: Math.max(0, Math.round(input.purchase_rate_piece)),
     };

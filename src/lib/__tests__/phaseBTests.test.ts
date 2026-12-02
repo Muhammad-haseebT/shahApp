@@ -96,7 +96,7 @@ describe('Phase B — Statements, Invoice Numbering & Letterhead PDFs', () => {
       {
         customer_id: cust.id,
         paid_amount: 0,
-        items: [{ product_id: EGG_PRODUCT_ID, quantity: 1, rate: 850 }],
+        items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 1, rate: 850 }],
       },
       TEST_USER
     );

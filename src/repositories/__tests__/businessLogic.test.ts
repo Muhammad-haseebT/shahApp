@@ -66,7 +66,7 @@ describe('Egg Khata Repository Business Logic', () => {
       {
         customer_id: targetCustomer.id,
         paid_amount: 1000,
-        items: [{ product_id: targetProduct.id, quantity: 5, rate: 850 }],
+        items: [{ product_id: targetProduct.id, unit: 'pc', quantity: 5, rate: 850 }],
       },
       TEST_USER
     );
@@ -81,7 +81,7 @@ describe('Egg Khata Repository Business Logic', () => {
       {
         customer_id: targetCustomer.id,
         paid_amount: 0,
-        items: [{ product_id: targetProduct.id, quantity: 2, rate: 850 }],
+        items: [{ product_id: targetProduct.id, unit: 'pc', quantity: 2, rate: 850 }],
       },
       TEST_USER
     );
@@ -108,8 +108,8 @@ describe('Egg Khata Repository Business Logic', () => {
         customer_id: cust.id,
         paid_amount: 1000,
         items: [
-          { product_id: prodA.id, quantity: 10, rate: 500 },
-          { product_id: prodB.id, quantity: 4, rate: 400 },
+          { product_id: prodA.id, unit: 'pc', quantity: 10, rate: 500 },
+          { product_id: prodB.id, unit: 'pc', quantity: 4, rate: 400 },
         ],
       },
       TEST_USER
@@ -124,8 +124,8 @@ describe('Egg Khata Repository Business Logic', () => {
         customer_id: cust.id,
         paid_amount: 500,
         items: [
-          { product_id: prodA.id, quantity: 3, rate: 500 },
-          { product_id: prodC.id, quantity: 2, rate: 1000 },
+          { product_id: prodA.id, unit: 'pc', quantity: 3, rate: 500 },
+          { product_id: prodC.id, unit: 'pc', quantity: 2, rate: 1000 },
         ],
       },
       TEST_USER
@@ -149,8 +149,8 @@ describe('Egg Khata Repository Business Logic', () => {
         supplier_id: sup.id,
         paid_amount: 1000,
         items: [
-          { product_id: prodA.id, quantity: 8, rate: 700 },
-          { product_id: prodB.id, quantity: 5, rate: 400 },
+          { product_id: prodA.id, unit: 'pc', quantity: 8, rate: 700 },
+          { product_id: prodB.id, unit: 'pc', quantity: 5, rate: 400 },
         ],
       },
       TEST_USER
@@ -166,7 +166,7 @@ describe('Egg Khata Repository Business Logic', () => {
       {
         supplier_id: sup.id,
         paid_amount: 400,
-        items: [{ product_id: prodA.id, quantity: 2, rate: 700 }],
+        items: [{ product_id: prodA.id, unit: 'pc', quantity: 2, rate: 700 }],
       },
       TEST_USER
     );
@@ -185,27 +185,27 @@ describe('Egg Khata Repository Business Logic', () => {
     const sup = suppliers[0];
 
     const s1 = await saleRepo.createSale(
-      { customer_id: cust.id, paid_amount: 0, items: [{ product_id: prod.id, quantity: 2, rate: 800 }] },
+      { customer_id: cust.id, paid_amount: 0, items: [{ product_id: prod.id, unit: 'pc', quantity: 2, rate: 800 }] },
       TEST_USER
     );
     expect(s1.bill_no).toBe('INV-0001');
     await saleRepo.softDelete(s1.id, TEST_USER);
 
     const s2 = await saleRepo.createSale(
-      { customer_id: cust.id, paid_amount: 0, items: [{ product_id: prod.id, quantity: 1, rate: 800 }] },
+      { customer_id: cust.id, paid_amount: 0, items: [{ product_id: prod.id, unit: 'tray', quantity: 1, rate: 800 }] },
       TEST_USER
     );
     expect(s2.bill_no).toBe('INV-0002');
 
     const p1 = await purchaseRepo.createPurchase(
-      { supplier_id: sup.id, paid_amount: 0, items: [{ product_id: prod.id, quantity: 3, rate: 700 }] },
+      { supplier_id: sup.id, paid_amount: 0, items: [{ product_id: prod.id, unit: 'tray', quantity: 3, rate: 700 }] },
       TEST_USER
     );
     expect(p1.bill_no).toBe('PU-0001');
     await purchaseRepo.softDelete(p1.id, TEST_USER);
 
     const p2 = await purchaseRepo.createPurchase(
-      { supplier_id: sup.id, paid_amount: 0, items: [{ product_id: prod.id, quantity: 3, rate: 700 }] },
+      { supplier_id: sup.id, paid_amount: 0, items: [{ product_id: prod.id, unit: 'tray', quantity: 3, rate: 700 }] },
       TEST_USER
     );
     expect(p2.bill_no).toBe('PU-0002');
@@ -323,12 +323,12 @@ describe('Egg Khata Repository Business Logic', () => {
     // Sale create / update / delete
     const products = await productRepo.getAllWithStock();
     const sale = await saleRepo.createSale(
-      { customer_id: customers[0].id, paid_amount: 0, items: [{ product_id: products[0].id, quantity: 1, rate: 800 }] },
+      { customer_id: customers[0].id, paid_amount: 0, items: [{ product_id: products[0].id, unit: 'tray', quantity: 1, rate: 800 }] },
       TEST_USER
     );
     await saleRepo.updateSale(
       sale.id,
-      { customer_id: customers[0].id, paid_amount: 100, items: [{ product_id: products[0].id, quantity: 2, rate: 800 }] },
+      { customer_id: customers[0].id, paid_amount: 100, items: [{ product_id: products[0].id, unit: 'pc', quantity: 2, rate: 800 }] },
       TEST_USER
     );
     await saleRepo.softDelete(sale.id, TEST_USER);
@@ -337,12 +337,12 @@ describe('Egg Khata Repository Business Logic', () => {
     // Purchase create / update / delete
     const suppliers = await supplierRepo.getAllWithBalances();
     const pu = await purchaseRepo.createPurchase(
-      { supplier_id: suppliers[0].id, paid_amount: 0, items: [{ product_id: products[0].id, quantity: 1, rate: 700 }] },
+      { supplier_id: suppliers[0].id, paid_amount: 0, items: [{ product_id: products[0].id, unit: 'tray', quantity: 1, rate: 700 }] },
       TEST_USER
     );
     await purchaseRepo.updatePurchase(
       pu.id,
-      { supplier_id: suppliers[0].id, paid_amount: 100, items: [{ product_id: products[0].id, quantity: 2, rate: 700 }] },
+      { supplier_id: suppliers[0].id, paid_amount: 100, items: [{ product_id: products[0].id, unit: 'pc', quantity: 2, rate: 700 }] },
       TEST_USER
     );
     await purchaseRepo.softDelete(pu.id, TEST_USER);
@@ -359,7 +359,7 @@ describe('Egg Khata Repository Business Logic', () => {
       {
         customer_id: cust.id,
         paid_amount: 0,
-        items: [{ product_id: prod.id, quantity: prod.stock_qty + 50, rate: 800 }],
+        items: [{ product_id: prod.id, unit: 'pc', quantity: prod.stock_qty + 50, rate: 800 }],
       },
       TEST_USER
     );
@@ -377,7 +377,7 @@ describe('Egg Khata Repository Business Logic', () => {
         bill_date: addDaysISODate(getTodayISODate(), -10),
         due_date: addDaysISODate(getTodayISODate(), -2),
         paid_amount: 0,
-        items: [{ product_id: products[0].id, quantity: 1, rate: 500 }],
+        items: [{ product_id: products[0].id, unit: 'tray', quantity: 1, rate: 500 }],
       },
       TEST_USER
     );
@@ -392,7 +392,7 @@ describe('Egg Khata Repository Business Logic', () => {
         customer_id: customers[0].id,
         due_date: addDaysISODate(getTodayISODate(), 10),
         paid_amount: 0,
-        items: [{ product_id: products[0].id, quantity: 1, rate: 500 }],
+        items: [{ product_id: products[0].id, unit: 'tray', quantity: 1, rate: 500 }],
       },
       TEST_USER
     );
@@ -445,7 +445,7 @@ describe('Egg Khata Repository Business Logic', () => {
       {
         customer_id: cust.id,
         paid_amount: 100,
-        items: [{ product_id: products[0].id, quantity: 1, rate: 999 }],
+        items: [{ product_id: products[0].id, unit: 'tray', quantity: 1, rate: 999 }],
       },
       TEST_USER
     );

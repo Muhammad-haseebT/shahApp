@@ -67,7 +67,7 @@ describe('Phase A — Cleanup, Opening Balance, and Reports Performance', () => 
       {
         customer_id: cust.id,
         paid_amount: 0,
-        items: [{ product_id: EGG_PRODUCT_ID, quantity: 1, rate: 1500 }],
+        items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 1, rate: 1500 }],
       },
       TEST_USER
     );
@@ -79,7 +79,7 @@ describe('Phase A — Cleanup, Opening Balance, and Reports Performance', () => 
       {
         customer_id: cust.id,
         paid_amount: 0,
-        items: [{ product_id: EGG_PRODUCT_ID, quantity: 1, rate: 1000 }],
+        items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 1, rate: 1000 }],
       },
       TEST_USER
     );
@@ -100,7 +100,7 @@ describe('Phase A — Cleanup, Opening Balance, and Reports Performance', () => 
       {
         supplier_id: supp.id,
         paid_amount: 0,
-        items: [{ product_id: EGG_PRODUCT_ID, quantity: 1, rate: 2500 }],
+        items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 1, rate: 2500 }],
       },
       TEST_USER
     );

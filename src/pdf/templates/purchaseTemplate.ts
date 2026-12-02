@@ -1,3 +1,4 @@
+import { formatUnitDescription } from '../../lib/eggUnits';
 import { formatDisplayDate, formatPKR } from '../../lib/formatters';
 import type { PurchaseItemRecord, PurchaseRecord, SupplierWithBalance } from '../../types/models';
 import { escapeHtml, renderHtmlPagesToPdf, type PdfGenerationResult } from './letterheadLayout';
@@ -12,15 +13,7 @@ export interface PurchaseLineView {
 }
 
 export function formatEggPurchaseLineDescription(item: PurchaseLineView): string {
-  const name = item.product_name || 'Egg';
-  if (item.unit === 'tray') {
-    const pack = item.pack_size ?? 30;
-    return name.toLowerCase().includes('tray of') ? name : `${name} (Tray of ${pack})`;
-  }
-  if (item.unit === 'piece') {
-    return name.toLowerCase().includes('piece') ? name : `${name} (Piece)`;
-  }
-  return name;
+  return formatUnitDescription(item.unit, item.pack_size);
 }
 
 export interface GeneratePurchaseInvoicePdfParams {

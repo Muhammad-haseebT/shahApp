@@ -12,6 +12,7 @@ import { SyncStatusBadge } from '../components/SyncStatusBadge';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { formatHeaderDatePill, formatPKR, getGreeting, getTodayISODate, toIntegerPKR } from '../lib/formatters';
+import { formatPerEggRate, getUnitPackSize } from '../lib/eggUnits';
 import { dailyRateRepo, dashboardRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 
@@ -27,20 +28,50 @@ export function S09_DashboardScreen() {
   );
   const [showRateModal, setShowRateModal] = useState(false);
   const [draftRate, setDraftRate] = useState({
+    sale_rate_crate: '0',
     sale_rate_tray: '0',
     sale_rate_piece: '0',
+    purchase_rate_crate: '0',
     purchase_rate_tray: '0',
     purchase_rate_piece: '0',
   });
+  const [perEggSide, setPerEggSide] = useState<'sale' | 'purchase'>('sale');
+  const [perEggInput, setPerEggInput] = useState('');
 
   const openRateModal = () => {
     setDraftRate({
+      sale_rate_crate: String(todayRate?.sale_rate_crate ?? 0),
       sale_rate_tray: String(todayRate?.sale_rate_tray ?? 0),
       sale_rate_piece: String(todayRate?.sale_rate_piece ?? 0),
+      purchase_rate_crate: String(todayRate?.purchase_rate_crate ?? 0),
       purchase_rate_tray: String(todayRate?.purchase_rate_tray ?? 0),
       purchase_rate_piece: String(todayRate?.purchase_rate_piece ?? 0),
     });
+    setPerEggInput('');
     setShowRateModal(true);
+  };
+
+  const applyPerEggRate = () => {
+    const val = Number.parseFloat(perEggInput);
+    if (!Number.isFinite(val) || val < 0) return;
+    const crateRate = Math.round(val * getUnitPackSize('crate'));
+    const trayRate = Math.round(val * getUnitPackSize('tray'));
+    const pcRate = Math.round(val * getUnitPackSize('pc'));
+    if (perEggSide === 'sale') {
+      setDraftRate((p) => ({
+        ...p,
+        sale_rate_crate: String(crateRate),
+        sale_rate_tray: String(trayRate),
+        sale_rate_piece: String(pcRate),
+      }));
+    } else {
+      setDraftRate((p) => ({
+        ...p,
+        purchase_rate_crate: String(crateRate),
+        purchase_rate_tray: String(trayRate),
+        purchase_rate_piece: String(pcRate),
+      }));
+    }
   };
 
   const handleSaveRate = async (e: FormEvent) => {
@@ -48,8 +79,10 @@ export function S09_DashboardScreen() {
     await dailyRateRepo.setForDate(
       {
         rate_date: today,
+        sale_rate_crate: toIntegerPKR(draftRate.sale_rate_crate),
         sale_rate_tray: toIntegerPKR(draftRate.sale_rate_tray),
         sale_rate_piece: toIntegerPKR(draftRate.sale_rate_piece),
+        purchase_rate_crate: toIntegerPKR(draftRate.purchase_rate_crate),
         purchase_rate_tray: toIntegerPKR(draftRate.purchase_rate_tray),
         purchase_rate_piece: toIntegerPKR(draftRate.purchase_rate_piece),
       },
@@ -233,39 +266,111 @@ export function S09_DashboardScreen() {
             <p className="text-[12px] text-muted">
               {formatHeaderDatePill()} — used to prefill new sales and purchases. Always editable.
             </p>
+            <div className="bg-soft/60 rounded-xl p-2.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-ink">Enter per-egg rate</span>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPerEggSide('sale')}
+                    className={`px-2 py-0.5 rounded text-[11px] font-semibold ${perEggSide === 'sale' ? 'bg-primary text-white' : 'bg-surface text-muted'}`}
+                  >
+                    Sale
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPerEggSide('purchase')}
+                    className={`px-2 py-0.5 rounded text-[11px] font-semibold ${perEggSide === 'purchase' ? 'bg-primary text-white' : 'bg-surface text-muted'}`}
+                  >
+                    Purchase
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  placeholder="e.g. 28.5"
+                  value={perEggInput}
+                  onChange={(e) => setPerEggInput(e.target.value)}
+                  className="flex-1 h-8 px-2.5 rounded-lg bg-surface border border-border-subtle text-[12px]"
+                />
+                <C11_Button type="button" size="md" variant="soft" onClick={applyPerEggRate}>
+                  Apply
+                </C11_Button>
+              </div>
+              {Number.parseFloat(perEggInput) > 0 && (
+                <p className="text-[10px] text-muted">
+                  Crate: PKR {Math.round(Number.parseFloat(perEggInput) * getUnitPackSize('crate'))} · Tray: PKR {Math.round(Number.parseFloat(perEggInput) * getUnitPackSize('tray'))} · Pc: PKR {Math.round(Number.parseFloat(perEggInput))}
+                </p>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-3">
-              <C10_FormField
-                label="Sale — tray (PKR)"
-                type="number"
-                min={0}
-                value={draftRate.sale_rate_tray}
-                onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_tray: e.target.value }))}
-              />
-              <C10_FormField
-                label="Sale — piece (PKR)"
-                type="number"
-                min={0}
-                value={draftRate.sale_rate_piece}
-                onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_piece: e.target.value }))}
-              />
-              <C10_FormField
-                label="Purchase — tray (PKR)"
-                type="number"
-                min={0}
-                value={draftRate.purchase_rate_tray}
-                onChange={(e) =>
-                  setDraftRate((p) => ({ ...p, purchase_rate_tray: e.target.value }))
-                }
-              />
-              <C10_FormField
-                label="Purchase — piece (PKR)"
-                type="number"
-                min={0}
-                value={draftRate.purchase_rate_piece}
-                onChange={(e) =>
-                  setDraftRate((p) => ({ ...p, purchase_rate_piece: e.target.value }))
-                }
-              />
+              <div>
+                <C10_FormField
+                  label="Sale — crate (PKR)"
+                  type="number"
+                  min={0}
+                  value={draftRate.sale_rate_crate}
+                  onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_crate: e.target.value }))}
+                />
+                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.sale_rate_crate), getUnitPackSize('crate'))} per egg</p>
+              </div>
+              <div>
+                <C10_FormField
+                  label="Purchase — crate (PKR)"
+                  type="number"
+                  min={0}
+                  value={draftRate.purchase_rate_crate}
+                  onChange={(e) => setDraftRate((p) => ({ ...p, purchase_rate_crate: e.target.value }))}
+                />
+                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.purchase_rate_crate), getUnitPackSize('crate'))} per egg</p>
+              </div>
+              <div>
+                <C10_FormField
+                  label="Sale — tray (PKR)"
+                  type="number"
+                  min={0}
+                  value={draftRate.sale_rate_tray}
+                  onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_tray: e.target.value }))}
+                />
+                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.sale_rate_tray), getUnitPackSize('tray'))} per egg</p>
+              </div>
+              <div>
+                <C10_FormField
+                  label="Purchase — tray (PKR)"
+                  type="number"
+                  min={0}
+                  value={draftRate.purchase_rate_tray}
+                  onChange={(e) =>
+                    setDraftRate((p) => ({ ...p, purchase_rate_tray: e.target.value }))
+                  }
+                />
+                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.purchase_rate_tray), getUnitPackSize('tray'))} per egg</p>
+              </div>
+              <div>
+                <C10_FormField
+                  label="Sale — pc (PKR)"
+                  type="number"
+                  min={0}
+                  value={draftRate.sale_rate_piece}
+                  onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_piece: e.target.value }))}
+                />
+                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.sale_rate_piece), 1)} per egg</p>
+              </div>
+              <div>
+                <C10_FormField
+                  label="Purchase — pc (PKR)"
+                  type="number"
+                  min={0}
+                  value={draftRate.purchase_rate_piece}
+                  onChange={(e) =>
+                    setDraftRate((p) => ({ ...p, purchase_rate_piece: e.target.value }))
+                  }
+                />
+                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.purchase_rate_piece), 1)} per egg</p>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3 pt-2">
               <C11_Button type="button" variant="soft" size="md" onClick={() => setShowRateModal(false)}>

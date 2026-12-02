@@ -198,6 +198,55 @@ export class EggKhataDB extends Dexie {
       sync_queue: 'id, table_name, record_id, sync_status, timestamp',
       sync_meta: 'key',
     });
+
+    // v6: normalize legacy 'piece'/'pcs' -> 'pc' and recompute quantity_base
+    this.version(6)
+      .stores({
+        roles: 'id, name, business_id, deleted_at',
+        users: 'id, phone_or_email, role_id, business_id, deleted_at',
+        products: 'id, name, unit, business_id, deleted_at',
+        stock_movements: 'id, product_id, type, reference_id, movement_date, business_id, deleted_at',
+        customers: 'id, name, phone, business_id, deleted_at',
+        suppliers: 'id, name, phone, business_id, deleted_at',
+        sales: 'id, bill_no, customer_id, bill_date, due_date, status, business_id, deleted_at',
+        sale_items: 'id, sale_id, product_id, business_id, deleted_at',
+        purchases: 'id, bill_no, supplier_id, bill_date, status, business_id, deleted_at',
+        purchase_items: 'id, purchase_id, product_id, business_id, deleted_at',
+        estimates: 'id, estimate_no, customer_id, estimate_date, status, business_id, deleted_at',
+        estimate_items: 'id, estimate_id, product_id, business_id, deleted_at',
+        payments: 'id, party_type, party_id, payment_date, direction, business_id, deleted_at',
+        expenses: 'id, category, expense_date, business_id, deleted_at',
+        counters: 'id, key, business_id, deleted_at',
+        daily_rates: 'id, rate_date, business_id, deleted_at',
+        sync_queue: 'id, table_name, record_id, sync_status, timestamp',
+        sync_meta: 'key',
+      })
+      .upgrade(async (tx) => {
+        const migrateItems = async (tableName: string) => {
+          await tx
+            .table(tableName)
+            .toCollection()
+            .modify((item: Record<string, unknown>) => {
+              if (item.unit === 'piece' || item.unit === 'pcs') {
+                item.unit = 'pc';
+              }
+              const qty = Math.round(Number(item.quantity ?? 0));
+              const packSize =
+                item.pack_size != null && Number(item.pack_size) >= 1
+                  ? Math.round(Number(item.pack_size))
+                  : item.unit === 'crate'
+                    ? 360
+                    : item.unit === 'tray'
+                      ? 30
+                      : 1;
+              item.pack_size = packSize;
+              item.quantity_base = qty * packSize;
+            });
+        };
+        await migrateItems('sale_items');
+        await migrateItems('purchase_items');
+        await migrateItems('estimate_items');
+      });
   }
 }
 

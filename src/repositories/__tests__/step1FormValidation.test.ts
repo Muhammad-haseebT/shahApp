@@ -34,7 +34,7 @@ describe('Step 1 — Form validation & stock banner', () => {
         {
           customer_id: cust.id,
           paid_amount: 2000,
-          items: [{ product_id: EGG_PRODUCT_ID, quantity: 2, rate: 850 }],
+          items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 2, rate: 850 }],
         },
         USER
       )
@@ -52,7 +52,7 @@ describe('Step 1 — Form validation & stock banner', () => {
         {
           supplier_id: supp.id,
           paid_amount: 3000,
-          items: [{ product_id: EGG_PRODUCT_ID, quantity: 3, rate: 780 }],
+          items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 3, rate: 780 }],
         },
         USER
       )
@@ -68,7 +68,7 @@ describe('Step 1 — Form validation & stock banner', () => {
       {
         customer_id: cust.id,
         paid_amount: 1700,
-        items: [{ product_id: EGG_PRODUCT_ID, quantity: 2, rate: 850 }],
+        items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 2, rate: 850 }],
       },
       USER
     );
@@ -135,7 +135,7 @@ describe('Step 1 — Form validation & stock banner', () => {
       {
         customer_id: cust.id,
         paid_amount: 0,
-        items: [{ product_id: EGG_PRODUCT_ID, quantity: 2, rate: 850, unit: 'tray', pack_size: eggsPerTray }],
+        items: [{ product_id: EGG_PRODUCT_ID, unit: 'tray', quantity: 2, rate: 850, pack_size: eggsPerTray }],
       },
       USER
     );

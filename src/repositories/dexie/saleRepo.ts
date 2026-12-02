@@ -1,5 +1,5 @@
 import { db } from '../../db/database';
-import { DEFAULT_EGGS_PER_TRAY, toBasePieces } from '../../lib/eggUnits';
+import { getUnitPackSize, normalizeEggUnit, toBasePieces } from '../../lib/eggUnits';
 import { addDaysISODate, getTodayISODate } from '../../lib/formatters';
 import { generateUUID } from '../../lib/uuid';
 import type {
@@ -24,8 +24,8 @@ import {
 } from './helpers';
 
 export class DexieSaleRepo implements ISaleRepo {
-  async getAll(): Promise<SaleWithComputedStatus[]> {
-    const rows = await db.sales.filter((s) => s.deleted_at === null).toArray();
+  async getAll(includeVoid = false): Promise<SaleWithComputedStatus[]> {
+    const rows = await db.sales.filter((s) => includeVoid || s.deleted_at === null).toArray();
     return rows
       .map((s) => ({ ...s, computed_status: computeSaleStatus(s) }))
       .sort((a, b) => b.bill_date.localeCompare(a.bill_date) || b.created_at.localeCompare(a.created_at));
@@ -42,14 +42,15 @@ export class DexieSaleRepo implements ISaleRepo {
       .sort((a, b) => b.bill_date.localeCompare(a.bill_date) || b.created_at.localeCompare(a.created_at));
   }
 
-  async getByIdWithItems(id: string): Promise<SaleDetailData | null> {
+  async getByIdWithItems(id: string, includeVoid = false): Promise<SaleDetailData | null> {
     const sale = await db.sales.get(id);
-    if (!sale || sale.deleted_at !== null) return null;
+    if (!sale || (sale.deleted_at !== null && !includeVoid)) return null;
 
     const items = await db.sale_items
       .where('sale_id')
       .equals(id)
-      .filter((i) => i.deleted_at === null)
+      // Voided bills keep their lines visible (items are soft-deleted together with the bill).
+      .filter((i) => sale.deleted_at !== null || i.deleted_at === null)
       .toArray();
 
     return {
@@ -111,8 +112,11 @@ export class DexieSaleRepo implements ISaleRepo {
           const qty = line.quantity;
           const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
-          const unit = line.unit ?? product.unit;
-          const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
+          const unit = normalizeEggUnit(line.unit);
+          if (!unit) {
+            throw new Error('Valid unit (crate, tray, or pc) is required.');
+          }
+          const packSize = line.pack_size ?? getUnitPackSize(unit);
           const quantityBase = toBasePieces(qty, unit, packSize);
           totalAmount += lineTotal;
 
@@ -282,8 +286,11 @@ export class DexieSaleRepo implements ISaleRepo {
           const qty = line.quantity;
           const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
-          const unit = line.unit ?? product.unit;
-          const packSize = line.pack_size ?? (unit === 'tray' ? DEFAULT_EGGS_PER_TRAY : 1);
+          const unit = normalizeEggUnit(line.unit);
+          if (!unit) {
+            throw new Error('Valid unit (crate, tray, or pc) is required.');
+          }
+          const packSize = line.pack_size ?? getUnitPackSize(unit);
           const quantityBase = toBasePieces(qty, unit, packSize);
           totalAmount += lineTotal;
 
@@ -311,7 +318,7 @@ export class DexieSaleRepo implements ISaleRepo {
             reference_type: 'sale',
             party_name: `Sale - ${customer.name}`,
             movement_date: billDate,
-            note: existing.bill_no,
+            note: billNo,
             ...meta,
           });
         }
