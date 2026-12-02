@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { db } from '../db/database';
 import { ensureFreshSupabaseSession, getStoredAuthMeta } from '../lib/authSession';
 import { emitDataChanged, onDataChanged } from '../lib/dataEvents';
-import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { getBackendMode, getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { useUIStore } from '../store/uiStore';
 import type { SyncQueueRecord } from '../types/models';
 
@@ -470,6 +470,7 @@ function scheduleBackoffRetry(): void {
 }
 
 export function scheduleSyncPush(): void {
+  if (getBackendMode() !== 'supabase') return;
   if (isApplyingPull) return;
   void refreshQueueCounts();
   if (pushTimer) clearTimeout(pushTimer);
@@ -481,6 +482,7 @@ export function scheduleSyncPush(): void {
 let lifecycleStarted = false;
 
 export function startSyncLifecycle(): () => void {
+  if (getBackendMode() !== 'supabase') return () => {};
   if (lifecycleStarted) return () => {};
   lifecycleStarted = true;
 

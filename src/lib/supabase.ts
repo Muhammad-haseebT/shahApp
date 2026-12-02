@@ -8,7 +8,15 @@ export function getSupabaseConfig(): { url: string; anonKey: string } {
   return { url, anonKey };
 }
 
+export type BackendMode = 'local' | 'supabase';
+
+export function getBackendMode(): BackendMode {
+  const raw = (import.meta.env.VITE_BACKEND_MODE as string | undefined)?.trim().toLowerCase();
+  return raw === 'supabase' ? 'supabase' : 'local';
+}
+
 export function isSupabaseConfigured(): boolean {
+  if (getBackendMode() !== 'supabase') return false;
   const { url, anonKey } = getSupabaseConfig();
   return Boolean(url && anonKey);
 }

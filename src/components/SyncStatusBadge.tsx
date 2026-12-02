@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Cloud, CloudOff, RefreshCw } from 'lucide-react';
+import { getBackendMode } from '../lib/supabase';
 import { formatDisplayDateTime } from '../lib/formatters';
 import {
   getSyncStatusSnapshot,
@@ -12,12 +13,26 @@ import { C11_Button } from './C11_Button';
 
 export function SyncStatusBadge() {
   const navigate = useNavigate();
+  const isLocalMode = getBackendMode() === 'local';
   const [snap, setSnap] = useState<SyncStatusSnapshot>(() => getSyncStatusSnapshot());
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    if (isLocalMode) return;
     return subscribeSyncStatus(setSnap);
-  }, []);
+  }, [isLocalMode]);
+
+  if (isLocalMode) {
+    return (
+      <span
+        aria-label="Sync status: Local mode"
+        className="min-h-[36px] px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap bg-soft text-primary"
+      >
+        <CloudOff size={14} />
+        <span>Local mode</span>
+      </span>
+    );
+  }
 
   const label =
     snap.state === 'needs_attention'
