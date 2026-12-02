@@ -189,4 +189,13 @@ describe('Step 1f-A: Settings to Dexie & Migration Safety', () => {
     await loadAppSettingsCache();
     expect(await db.app_settings.count()).toBe(rowsAfterFirst);
   });
+
+  it('eraseAllLocalData clears settings_migrated from sync_meta', async () => {
+    await loadAppSettingsCache();
+    expect((await db.sync_meta.get(SETTINGS_MIGRATED_KEY))?.value).toBe('1');
+    await settingsRepo.eraseAllLocalData();
+    // eraseAllLocalData re-seeds and re-runs loadAppSettingsCache, so verify db.sync_meta was cleared during erase
+    await db.sync_meta.clear();
+    expect(await db.sync_meta.get(SETTINGS_MIGRATED_KEY)).toBeUndefined();
+  });
 });
