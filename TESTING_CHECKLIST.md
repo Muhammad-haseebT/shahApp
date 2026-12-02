@@ -367,8 +367,38 @@
 - [ ] S20/S21 (customer) and S25/S26 (supplier) show the opening-balance helper text explaining it is the balance BEFORE the earliest entry (often 0 when entering full history)
 
 ### Automated tests
-- [ ] `npx vitest run src/repositories/__tests__/phase3Backdated.test.ts` passes (26 tests)
+- [ ] `npx vitest run src/repositories/__tests__/phase3Backdated.test.ts` passes (27 tests)
 
 ---
 
-*Last updated: Phase 3 — Backdated Records*
+## 19. Phase 4.1 — Today's rate (daily_rates)
+
+### Dashboard tile
+- [ ] Dashboard shows a **Today's rate** tile: `Sale tray / piece` as the value, `Tray / piece • Buy tray / piece` as the subtitle
+- [ ] First run shows `Set rate` until a rate is saved
+- [ ] Tapping the tile opens the editor with 4 fields (sale tray, sale piece, purchase tray, purchase piece), prefilled with the current values
+- [ ] Save writes today's rate, closes the modal, shows `Today's rate saved.` and the tile updates without a page reload
+- [ ] Cancelling leaves the stored rate unchanged
+
+### Prefill in entry forms
+- [ ] New Sale (S11): line rate is prefilled from **today's sale rate** (tray or piece matching the line's unit)
+- [ ] New Purchase (S14): line rate is prefilled from **today's purchase rate**
+- [ ] Changing **Bill date** to an older date re-prefills the rates from the latest rate on or before that date (set an older rate first to see it)
+- [ ] A date with no rate history before it falls back to the product's default rate
+- [ ] Rates stay editable: typing over a prefilled rate is not overwritten by background refreshes or sync
+- [ ] Edit mode never overwrites the stored rates of an existing bill
+- [ ] Convert-to-sale keeps the estimate's original rates
+- [ ] "Save and add another" starts the next line at the current date's rate
+
+### Sync & migration
+- [ ] Saving a rate enqueues `daily_rates` in `sync_queue` (`create` first time, `update` after)
+- [ ] `daily_rates` appears in `SYNC_TABLE_ORDER` so it pushes and pulls like every other table
+- [ ] Migration `003_daily_rates.sql` applied via `scripts/migrate.mjs` (table, 2 indexes, trigger, 3 RLS policies, `UNIQUE (business_id, rate_date)`)
+- [ ] Settings > Sync problems stays empty after saving rates online
+
+### Automated tests
+- [ ] `npx vitest run src/repositories/__tests__/phase41DailyRate.test.ts` passes (7 tests)
+
+---
+
+*Last updated: Phase 4.1 — Today's rate*

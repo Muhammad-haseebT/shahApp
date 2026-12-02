@@ -228,6 +228,14 @@ export interface CounterRecord extends BaseRecord {
   next_seq: number;
 }
 
+export interface DailyRateRecord extends BaseRecord {
+  rate_date: string; // YYYY-MM-DD
+  sale_rate_tray: number; // integer PKR
+  sale_rate_piece: number;
+  purchase_rate_tray: number;
+  purchase_rate_piece: number;
+}
+
 export interface SyncQueueRecord {
   id: string;
   table_name: string;

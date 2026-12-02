@@ -3,6 +3,7 @@ import type {
   CurrentUser,
   CustomerRecord,
   CustomerWithBalance,
+  DailyRateRecord,
   EggUnit,
   EstimateItemRecord,
   EstimateRecord,
@@ -256,6 +257,21 @@ export interface InvoiceCounterInfo {
   purchase_prefix: string;
   estimate_prefix: string;
   has_sales: boolean;
+}
+
+export interface DailyRateInput {
+  rate_date: string; // YYYY-MM-DD
+  sale_rate_tray: number;
+  sale_rate_piece: number;
+  purchase_rate_tray: number;
+  purchase_rate_piece: number;
+}
+
+export interface IDailyRateRepo {
+  /** Latest rate on or before `date` (the rate in effect for that date), or null. */
+  getForDate(date: string): Promise<DailyRateRecord | null>;
+  /** Create or update the rate row for exactly `date`. */
+  setForDate(input: DailyRateInput, user: CurrentUser): Promise<DailyRateRecord>;
 }
 
 export interface ISettingsRepo {

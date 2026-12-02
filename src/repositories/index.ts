@@ -1,4 +1,5 @@
 import { DexieCustomerRepo } from './dexie/customerRepo';
+import { DexieDailyRateRepo } from './dexie/dailyRateRepo';
 import { DexieDashboardRepo } from './dexie/dashboardRepo';
 import { DexieEstimateRepo } from './dexie/estimateRepo';
 import { DexieExpenseRepo } from './dexie/expenseRepo';
@@ -10,6 +11,7 @@ import { DexieSettingsRepo } from './dexie/settingsRepo';
 import { DexieSupplierRepo } from './dexie/supplierRepo';
 import type {
   ICustomerRepo,
+  IDailyRateRepo,
   IDashboardRepo,
   IEstimateRepo,
   IExpenseRepo,
@@ -30,4 +32,5 @@ export const estimateRepo: IEstimateRepo = new DexieEstimateRepo();
 export const paymentRepo: IPaymentRepo = new DexiePaymentRepo();
 export const expenseRepo: IExpenseRepo = new DexieExpenseRepo();
 export const dashboardRepo: IDashboardRepo = new DexieDashboardRepo();
+export const dailyRateRepo: IDailyRateRepo = new DexieDailyRateRepo();
 export const settingsRepo: ISettingsRepo = new DexieSettingsRepo();

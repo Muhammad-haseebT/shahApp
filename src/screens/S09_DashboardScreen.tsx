@@ -1,21 +1,64 @@
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C02_BottomNav } from '../components/C02_BottomNav';
 import { C06_SectionHeader } from '../components/C06_SectionHeader';
 import { C08_KpiCard } from '../components/C08_KpiCard';
 import { C09_RecordCard } from '../components/C09_RecordCard';
+import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { Icon } from '../components/Icon';
 import { SyncStatusBadge } from '../components/SyncStatusBadge';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
-import { formatHeaderDatePill, formatPKR, getGreeting } from '../lib/formatters';
-import { dashboardRepo } from '../repositories';
+import { formatHeaderDatePill, formatPKR, getGreeting, getTodayISODate, toIntegerPKR } from '../lib/formatters';
+import { dailyRateRepo, dashboardRepo } from '../repositories';
+import { useUIStore } from '../store/uiStore';
 
 export function S09_DashboardScreen() {
   const navigate = useNavigate();
   const user = useCurrentUser();
+  const showToast = useUIStore((s) => s.showToast);
   const { data, loading } = useAsyncData(() => dashboardRepo.getSummary(), []);
+  const today = getTodayISODate();
+  const { data: todayRate, reload: reloadRate } = useAsyncData(
+    () => dailyRateRepo.getForDate(today),
+    []
+  );
+  const [showRateModal, setShowRateModal] = useState(false);
+  const [draftRate, setDraftRate] = useState({
+    sale_rate_tray: '0',
+    sale_rate_piece: '0',
+    purchase_rate_tray: '0',
+    purchase_rate_piece: '0',
+  });
+
+  const openRateModal = () => {
+    setDraftRate({
+      sale_rate_tray: String(todayRate?.sale_rate_tray ?? 0),
+      sale_rate_piece: String(todayRate?.sale_rate_piece ?? 0),
+      purchase_rate_tray: String(todayRate?.purchase_rate_tray ?? 0),
+      purchase_rate_piece: String(todayRate?.purchase_rate_piece ?? 0),
+    });
+    setShowRateModal(true);
+  };
+
+  const handleSaveRate = async (e: FormEvent) => {
+    e.preventDefault();
+    await dailyRateRepo.setForDate(
+      {
+        rate_date: today,
+        sale_rate_tray: toIntegerPKR(draftRate.sale_rate_tray),
+        sale_rate_piece: toIntegerPKR(draftRate.sale_rate_piece),
+        purchase_rate_tray: toIntegerPKR(draftRate.purchase_rate_tray),
+        purchase_rate_piece: toIntegerPKR(draftRate.purchase_rate_piece),
+      },
+      user
+    );
+    await reloadRate();
+    showToast('Today\'s rate saved.');
+    setShowRateModal(false);
+  };
 
   return (
     <C01_MobileShell>
@@ -103,6 +146,24 @@ export function S09_DashboardScreen() {
           onClick={() => navigate('/ledger?tab=suppliers')}
         />
 
+        {/* Today's rate (Phase 4.1) */}
+        <C08_KpiCard
+          label="Today's rate"
+          value={
+            todayRate
+              ? `${todayRate.sale_rate_tray} / ${todayRate.sale_rate_piece}`
+              : 'Set rate'
+          }
+          subtitle={
+            todayRate
+              ? `Tray / piece • Buy ${todayRate.purchase_rate_tray} / ${todayRate.purchase_rate_piece}`
+              : 'Sale tray / piece — tap to update'
+          }
+          accent="warning"
+          icon="item"
+          onClick={openRateModal}
+        />
+
         {/* Quick Actions */}
         <div className="flex flex-col gap-3 mt-1">
           <C06_SectionHeader title="Quick actions" />
@@ -155,6 +216,68 @@ export function S09_DashboardScreen() {
           )}
         </div>
       </div>
+
+      {/* Today's rate editor (Phase 4.1) */}
+      {showRateModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Today's rate"
+        >
+          <form
+            onSubmit={handleSaveRate}
+            className="bg-surface w-full max-w-[400px] rounded-2xl p-5 shadow-xl flex flex-col gap-3"
+          >
+            <h2 className="text-[18px] font-bold text-deep">Today's rate</h2>
+            <p className="text-[12px] text-muted">
+              {formatHeaderDatePill()} — used to prefill new sales and purchases. Always editable.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <C10_FormField
+                label="Sale — tray (PKR)"
+                type="number"
+                min={0}
+                value={draftRate.sale_rate_tray}
+                onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_tray: e.target.value }))}
+              />
+              <C10_FormField
+                label="Sale — piece (PKR)"
+                type="number"
+                min={0}
+                value={draftRate.sale_rate_piece}
+                onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_piece: e.target.value }))}
+              />
+              <C10_FormField
+                label="Purchase — tray (PKR)"
+                type="number"
+                min={0}
+                value={draftRate.purchase_rate_tray}
+                onChange={(e) =>
+                  setDraftRate((p) => ({ ...p, purchase_rate_tray: e.target.value }))
+                }
+              />
+              <C10_FormField
+                label="Purchase — piece (PKR)"
+                type="number"
+                min={0}
+                value={draftRate.purchase_rate_piece}
+                onChange={(e) =>
+                  setDraftRate((p) => ({ ...p, purchase_rate_piece: e.target.value }))
+                }
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <C11_Button type="button" variant="soft" size="md" onClick={() => setShowRateModal(false)}>
+                Cancel
+              </C11_Button>
+              <C11_Button type="submit" size="md">
+                Save
+              </C11_Button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <C02_BottomNav active="home" />
     </C01_MobileShell>

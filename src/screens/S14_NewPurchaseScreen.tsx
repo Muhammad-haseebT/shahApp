@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
@@ -13,7 +13,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { formatPKR, formatPartyBalance, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { entryDateInputProps, isBackdated } from '../lib/entryDates';
-import { productRepo, purchaseRepo, supplierRepo } from '../repositories';
+import { dailyRateRepo, productRepo, purchaseRepo, supplierRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import { EGG_PRODUCT_ID, getEggsPerTray, type EggBillUnit } from '../lib/eggUnits';
 import { SuccessModal } from './SuccessModal';
@@ -47,6 +47,9 @@ export function S14_NewPurchaseScreen() {
   const [paidAmount, setPaidAmount] = useState('0');
   const [billDate, setBillDate] = useState(getTodayISODate());
   const [manualNumber, setManualNumber] = useState('');
+  // Rate in effect for the selected bill date (latest daily rate on or before it)
+  const { data: dailyRate } = useAsyncData(() => dailyRateRepo.getForDate(billDate), [billDate]);
+  const ratePrefillDateRef = useRef('');
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successBillNo, setSuccessBillNo] = useState('');
@@ -100,6 +103,22 @@ export function S14_NewPurchaseScreen() {
       );
     }
   }, [products, isEdit]);
+
+  // Prefill line rates from the selected date's rate. Runs once per date so a
+  // background data refresh (or a hand-edited rate) is never clobbered.
+  useEffect(() => {
+    if (isEdit || !dailyRate) return;
+    if (ratePrefillDateRef.current === billDate) return;
+    ratePrefillDateRef.current = billDate;
+    setLines((prev) =>
+      prev.map((line) => ({
+        ...line,
+        rate: String(
+          line.unit === 'piece' ? dailyRate.purchase_rate_piece : dailyRate.purchase_rate_tray
+        ),
+      }))
+    );
+  }, [dailyRate, billDate, isEdit]);
 
   const selectedSupplier = suppliers?.find((s) => s.id === supplierId);
 
@@ -161,7 +180,15 @@ export function S14_NewPurchaseScreen() {
       productId: prod?.id ?? prefillProductId,
       unit: prefillUnit,
       quantity: '1',
-      rate: prod ? String(prod.default_purchase_rate) : '0',
+      rate: dailyRate
+        ? String(
+            prefillUnit === 'piece'
+              ? dailyRate.purchase_rate_piece
+              : dailyRate.purchase_rate_tray
+          )
+        : prod
+          ? String(prod.default_purchase_rate)
+          : '0',
     };
   };
 

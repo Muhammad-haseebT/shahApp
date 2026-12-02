@@ -22,6 +22,7 @@ export const SYNC_TABLE_ORDER = [
   'payments',
   'expenses',
   'stock_movements',
+  'daily_rates',
 ] as const;
 
 const BATCH_SIZE = 50;

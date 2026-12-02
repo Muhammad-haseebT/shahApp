@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
@@ -13,7 +13,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { addDaysISODate, formatPKR, formatPartyBalance, getTodayISODate, toIntegerPKR } from '../lib/formatters';
 import { entryDateInputProps, isBackdated } from '../lib/entryDates';
-import { customerRepo, estimateRepo, productRepo, saleRepo } from '../repositories';
+import { customerRepo, dailyRateRepo, estimateRepo, productRepo, saleRepo } from '../repositories';
 import { getInvoiceSettings } from '../lib/invoiceSettings';
 import { generateEstimatePdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
 import { useUIStore } from '../store/uiStore';
@@ -64,6 +64,9 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
   const [dueDate, setDueDate] = useState(addDaysISODate(getTodayISODate(), 7));
   const [billDate, setBillDate] = useState(getTodayISODate());
   const [manualNumber, setManualNumber] = useState('');
+  // Rate in effect for the selected bill date (latest daily rate on or before it)
+  const { data: dailyRate } = useAsyncData(() => dailyRateRepo.getForDate(billDate), [billDate]);
+  const ratePrefillDateRef = useRef('');
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successBillNo, setSuccessBillNo] = useState('');
@@ -147,6 +150,22 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
     }
   }, [products, isEdit]);
 
+  // Prefill line rates from the selected date's rate. Runs once per date so a
+  // background data refresh (or a hand-edited rate) is never clobbered.
+  useEffect(() => {
+    if (isEdit || fromEstimateId || !dailyRate) return;
+    if (ratePrefillDateRef.current === billDate) return;
+    ratePrefillDateRef.current = billDate;
+    setLines((prev) =>
+      prev.map((line) => ({
+        ...line,
+        rate: String(
+          line.unit === 'piece' ? dailyRate.sale_rate_piece : dailyRate.sale_rate_tray
+        ),
+      }))
+    );
+  }, [dailyRate, billDate, isEdit, fromEstimateId]);
+
   const selectedCustomer = customers?.find((c) => c.id === customerId);
 
   const computedLines = lines.map((line) => {
@@ -225,7 +244,11 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
       productId: prod?.id ?? productId,
       unit: 'tray',
       quantity: '1',
-      rate: prod ? String(prod.default_sale_rate) : '0',
+      rate: dailyRate
+        ? String(dailyRate.sale_rate_tray)
+        : prod
+          ? String(prod.default_sale_rate)
+          : '0',
     };
   };
 
