@@ -67,41 +67,45 @@ function buildCustomerWithBalance(
 
 export class DexieCustomerRepo implements ICustomerRepo {
   async getAllWithBalances(): Promise<CustomerWithBalance[]> {
-    const [customers, sales, payments] = await Promise.all([
-      db.customers.filter((c) => c.deleted_at === null).toArray(),
-      db.sales.filter((s) => s.deleted_at === null).toArray(),
-      db.payments
-        .filter((p) => p.deleted_at === null && p.party_type === 'customer')
-        .toArray(),
-    ]);
+    return db.transaction('r', [db.customers, db.sales, db.payments], async () => {
+      const [customers, sales, payments] = await Promise.all([
+        db.customers.filter((c) => c.deleted_at === null).toArray(),
+        db.sales.filter((s) => s.deleted_at === null).toArray(),
+        db.payments
+          .filter((p) => p.deleted_at === null && p.party_type === 'customer')
+          .toArray(),
+      ]);
 
-    return customers
-      .map((c) =>
-        buildCustomerWithBalance(
-          c,
-          sales.filter((s) => s.customer_id === c.id),
-          payments.filter((p) => p.party_id === c.id)
+      return customers
+        .map((c) =>
+          buildCustomerWithBalance(
+            c,
+            sales.filter((s) => s.customer_id === c.id),
+            payments.filter((p) => p.party_id === c.id)
+          )
         )
-      )
-      .sort((a, b) => b.balance_receivable - a.balance_receivable || a.name.localeCompare(b.name));
+        .sort((a, b) => b.balance_receivable - a.balance_receivable || a.name.localeCompare(b.name));
+    });
   }
 
   async getByIdWithProfile(id: string): Promise<CustomerProfileData | null> {
     const customer = await db.customers.get(id);
     if (!customer || customer.deleted_at !== null) return null;
 
-    const [sales, payments] = await Promise.all([
-      db.sales
-        .where('customer_id')
-        .equals(id)
-        .filter((s) => s.deleted_at === null)
-        .toArray(),
-      db.payments
-        .where('party_id')
-        .equals(id)
-        .filter((p) => p.deleted_at === null && p.party_type === 'customer')
-        .toArray(),
-    ]);
+    const [sales, payments] = await db.transaction('r', [db.sales, db.payments], async () =>
+      Promise.all([
+        db.sales
+          .where('customer_id')
+          .equals(id)
+          .filter((s) => s.deleted_at === null)
+          .toArray(),
+        db.payments
+          .where('party_id')
+          .equals(id)
+          .filter((p) => p.deleted_at === null && p.party_type === 'customer')
+          .toArray(),
+      ])
+    );
 
     const enriched = buildCustomerWithBalance(customer, sales, payments);
     const recentBills = sales
@@ -124,18 +128,20 @@ export class DexieCustomerRepo implements ICustomerRepo {
     const customer = await db.customers.get(customerId);
     if (!customer || customer.deleted_at !== null) return 0;
 
-    const [sales, payments] = await Promise.all([
-      db.sales
-        .where('customer_id')
-        .equals(customerId)
-        .filter((s) => s.deleted_at === null && s.id !== sale.id)
-        .toArray(),
-      db.payments
-        .where('party_id')
-        .equals(customerId)
-        .filter((p) => p.deleted_at === null && p.party_type === 'customer')
-        .toArray(),
-    ]);
+    const [sales, payments] = await db.transaction('r', [db.sales, db.payments], async () =>
+      Promise.all([
+        db.sales
+          .where('customer_id')
+          .equals(customerId)
+          .filter((s) => s.deleted_at === null && s.id !== sale.id)
+          .toArray(),
+        db.payments
+          .where('party_id')
+          .equals(customerId)
+          .filter((p) => p.deleted_at === null && p.party_type === 'customer')
+          .toArray(),
+      ])
+    );
 
     const priorSalesBal = sales
       .filter(

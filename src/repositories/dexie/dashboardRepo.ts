@@ -12,13 +12,24 @@ export class DexieDashboardRepo implements IDashboardRepo {
   async getSummary(): Promise<DashboardSummary> {
     const today = getTodayISODate();
 
-    const [sales, purchases, expenses, customersWithBal, suppliersWithBal] = await Promise.all([
-      db.sales.filter((s) => s.deleted_at === null).toArray(),
-      db.purchases.filter((p) => p.deleted_at === null).toArray(),
-      db.expenses.filter((e) => e.deleted_at === null).toArray(),
-      this.customerRepo.getAllWithBalances(),
-      this.supplierRepo.getAllWithBalances(),
-    ]);
+    // Direct reads share one explicit transaction so concurrent table reads
+    // cannot commit their implicit transactions out from under each other
+    // ("Transaction committed too early").
+    const [sales, purchases, expenses] = await db.transaction(
+      'r',
+      [db.sales, db.purchases, db.expenses],
+      async () =>
+        Promise.all([
+          db.sales.filter((s) => s.deleted_at === null).toArray(),
+          db.purchases.filter((p) => p.deleted_at === null).toArray(),
+          db.expenses.filter((e) => e.deleted_at === null).toArray(),
+        ])
+    );
+
+    // Sub-repo calls have their own (now transaction-wrapped) reads; run them
+    // sequentially here to avoid nesting explicit transactions.
+    const customersWithBal = await this.customerRepo.getAllWithBalances();
+    const suppliersWithBal = await this.supplierRepo.getAllWithBalances();
 
     const todaySaleAmount = sales
       .filter((s) => s.bill_date === today)

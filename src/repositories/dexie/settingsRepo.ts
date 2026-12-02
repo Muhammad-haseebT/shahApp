@@ -30,12 +30,15 @@ export class DexieSettingsRepo implements ISettingsRepo {
 
   async getInvoiceCounterInfo(): Promise<InvoiceCounterInfo> {
     const inv = getInvoiceSettings();
-    const [saleCounter, purchaseCounter, estimateCounter, salesCount] = await Promise.all([
-      db.counters.where('key').equals('sale').first(),
-      db.counters.where('key').equals('purchase').first(),
-      db.counters.where('key').equals('estimate').first(),
-      db.sales.filter((s) => s.deleted_at === null).count(),
-    ]);
+    const [saleCounter, purchaseCounter, estimateCounter, salesCount] =
+      await db.transaction('r', [db.counters, db.sales], async () =>
+        Promise.all([
+          db.counters.where('key').equals('sale').first(),
+          db.counters.where('key').equals('purchase').first(),
+          db.counters.where('key').equals('estimate').first(),
+          db.sales.filter((s) => s.deleted_at === null).count(),
+        ])
+      );
     return {
       sale_prefix: saleCounter?.prefix ?? inv.sale_prefix,
       sale_next_seq: saleCounter?.next_seq ?? 1,
