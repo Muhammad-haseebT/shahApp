@@ -8,8 +8,10 @@ import { C16_EmptyState } from '../components/C16_EmptyState';
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { getBusinessProfile } from '../lib/businessProfile';
 import { formatDisplayDate, formatPKR } from '../lib/formatters';
 import { generateEstimatePdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
+import { buildInvoiceShareText, openWhatsApp } from '../lib/whatsapp';
 import { customerRepo, estimateRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 
@@ -68,6 +70,17 @@ export function EstimateDetailScreen() {
     } finally {
       setPdfBusy(false);
     }
+  };
+
+  const handleShareWhatsApp = () => {
+    const text = buildInvoiceShareText({
+      business: getBusinessProfile().business_name,
+      docLabel: 'Estimate',
+      docNo: estimate.estimate_no,
+      date: estimate.estimate_date,
+      total: estimate.total_amount,
+    });
+    if (!openWhatsApp(text, estimate.customer_phone || null)) showToast('Could not open WhatsApp.');
   };
 
   const handleDelete = async () => {
@@ -196,6 +209,11 @@ export function EstimateDetailScreen() {
             Share
           </C11_Button>
         </div>
+
+        <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={handleShareWhatsApp}>
+          <Icon name="share" size={15} />
+          WhatsApp
+        </C11_Button>
 
         {estimate.status === 'open' && (
           <button

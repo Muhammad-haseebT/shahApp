@@ -12,7 +12,9 @@ import { C16_EmptyState } from '../components/C16_EmptyState';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useDebounce } from '../hooks/useDebounce';
 import { formatPKR, formatPartyBalance } from '../lib/formatters';
+import { normalizeWaPhone, openBalanceReminder } from '../lib/whatsapp';
 import { customerRepo } from '../repositories';
+import { useUIStore } from '../store/uiStore';
 import type { ComputedPartyStatus } from '../types/models';
 
 const STATUS_TINT: Record<ComputedPartyStatus, 'success' | 'warning' | 'danger' | 'neutral'> = {
@@ -21,6 +23,7 @@ const STATUS_TINT: Record<ComputedPartyStatus, 'success' | 'warning' | 'danger' 
 
 export function S19_CustomerListScreen() {
   const navigate = useNavigate();
+  const showToast = useUIStore((s) => s.showToast);
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 200);
   const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'partial' | 'overdue'>('all');
@@ -37,6 +40,16 @@ export function S19_CustomerListScreen() {
   }, [customers, debouncedQuery, statusFilter]);
 
   const totalReceivable = useMemo(() => filtered.reduce((s, c) => s + Math.max(0, c.balance_receivable), 0), [filtered]);
+
+  const handleRemind = (c: { name: string; phone: string; balance_receivable: number }) => {
+    const outcome = openBalanceReminder({
+      name: c.name,
+      phone: c.phone,
+      balance: c.balance_receivable,
+    });
+    if (outcome === 'no_phone') showToast('Add a valid phone number first (0300-1234567).');
+    else if (outcome === 'blocked') showToast('Could not open WhatsApp.');
+  };
 
   return (
     <C01_MobileShell>
@@ -79,6 +92,15 @@ export function S19_CustomerListScreen() {
                 icon="customer"
                 tint={STATUS_TINT[c.computed_status]}
                 onClick={() => navigate(`/customers/${c.id}`)}
+                trailingAction={
+                  c.balance_receivable > 0 && normalizeWaPhone(c.phone)
+                    ? {
+                        icon: 'phone',
+                        ariaLabel: `Remind ${c.name} on WhatsApp`,
+                        onClick: () => handleRemind(c),
+                      }
+                    : undefined
+                }
               />
             ))}
           </div>

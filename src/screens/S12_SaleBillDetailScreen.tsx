@@ -8,11 +8,13 @@ import { C14_SummaryCard } from '../components/C14_SummaryCard';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
+import { getBusinessProfile } from '../lib/businessProfile';
 import { formatDisplayDateTime, formatPKR } from '../lib/formatters';
 import {
   generateSaleInvoicePdf,
   shareOrDownloadPdf,
 } from '../lib/pdfGenerator';
+import { buildInvoiceShareText, openWhatsApp } from '../lib/whatsapp';
 import { customerRepo, saleRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import type { ComputedSaleStatus } from '../types/models';
@@ -34,6 +36,27 @@ export function S12_SaleBillDetailScreen() {
     () => saleRepo.getByIdWithItems(id!),
     [id]
   );
+
+  const handleShareWhatsApp = async () => {
+    if (!detail) return;
+    const text = buildInvoiceShareText({
+      business: getBusinessProfile().business_name,
+      docLabel: 'Invoice',
+      docNo: detail.sale.bill_no,
+      date: detail.sale.bill_date,
+      total: detail.sale.total_amount,
+      paid: detail.sale.paid_amount,
+      balance: detail.sale.balance_amount,
+    });
+    let phone: string | null = null;
+    try {
+      const profile = await customerRepo.getByIdWithProfile(detail.sale.customer_id);
+      phone = profile?.customer.phone ?? null;
+    } catch {
+      phone = null; // fall back to WhatsApp's chat picker
+    }
+    if (!openWhatsApp(text, phone)) showToast('Could not open WhatsApp.');
+  };
 
   const handleExportPdf = async (preferShare: boolean) => {
     if (!detail) return;
@@ -156,6 +179,10 @@ export function S12_SaleBillDetailScreen() {
             Share
           </C11_Button>
         </div>
+        <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => void handleShareWhatsApp()}>
+          <Icon name="share" size={15} />
+          WhatsApp
+        </C11_Button>
       </div>
     </C01_MobileShell>
   );

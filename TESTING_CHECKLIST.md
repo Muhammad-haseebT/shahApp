@@ -401,4 +401,35 @@
 
 ---
 
-*Last updated: Phase 4.1 — Today's rate*
+## 20. Phase 4.2 — WhatsApp share & remind
+
+### One-tap balance reminder
+- [ ] Customer list (S19): cards with a positive balance show a phone button on the right; tapping it opens WhatsApp with the reminder pre-filled in the selected language
+- [ ] Customers with a settled/advance balance or no valid phone show **no** remind button
+- [ ] Ledger > Customers (S32): same remind button on cards with balance due
+- [ ] Customer profile (S22): **Remind on WhatsApp** button appears only while balance is receivable
+- [ ] A customer with an invalid/missing phone shows `Add a valid phone number first (0300-1234567).` instead of opening WhatsApp
+- [ ] The reminder text contains the customer name, formatted balance and business name (placeholders `{name}` `{amount}` `{business}` substituted)
+
+### Template editor (Settings)
+- [ ] Settings > Business > **WhatsApp reminders** opens the editor
+- [ ] Roman Urdu / English toggle switches which template is edited
+- [ ] Save persists (localStorage `egg_khata_reminder_settings`) and the row subtitle reflects the active language
+- [ ] Saving an empty template restores the default text
+- [ ] Reminder sent after saving uses the edited text and language
+
+### Document share on WhatsApp
+- [ ] Sale detail (S12): **WhatsApp** button opens WhatsApp with an invoice summary (business, invoice no, date, total, paid, balance due) — direct chat with the customer when their phone is stored, otherwise WhatsApp's chat picker
+- [ ] Estimate detail: **WhatsApp** button opens WhatsApp with the estimate summary (business, estimate no, date, total)
+- [ ] Normal `Share`/`PDF` buttons still behave exactly as before
+
+### Card regression check
+- [ ] All record cards (sales, purchases, stock, expenses, estimates, supplier lists) still look and tap the same — the card was restructured to host an optional trailing button
+- [ ] No nested buttons anywhere (inspect one customer card in dev tools)
+
+### Automated tests
+- [ ] `npx vitest run src/lib/__tests__/whatsapp.test.ts` passes (13 tests)
+
+---
+
+*Last updated: Phase 4.2 — WhatsApp share & remind*

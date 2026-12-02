@@ -13,6 +13,7 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import { formatDisplayDate, formatPKR, getInitials } from '../lib/formatters';
 import { generateStatementPdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
 import { buildPartyStatement } from '../lib/statementBuilder';
+import { openBalanceReminder } from '../lib/whatsapp';
 import { customerRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 
@@ -37,6 +38,16 @@ export function S22_CustomerProfileScreen() {
   const totalPaid = totalBilled - balance_receivable;
   const paidPercent =
     totalBilled > 0 ? Math.max(0, Math.min(100, Math.round((totalPaid / totalBilled) * 100))) : 0;
+
+  const handleRemind = () => {
+    const outcome = openBalanceReminder({
+      name: customer.name,
+      phone: customer.phone,
+      balance: balance_receivable,
+    });
+    if (outcome === 'no_phone') showToast('Add a valid phone number first (0300-1234567).');
+    else if (outcome === 'blocked') showToast('Could not open WhatsApp.');
+  };
 
   return (
     <C01_MobileShell>
@@ -99,6 +110,11 @@ export function S22_CustomerProfileScreen() {
           <C11_Button size="md" variant="soft" fullWidth className="col-span-2" onClick={() => setStmtOpen(true)}>
             Statement PDF
           </C11_Button>
+          {balance_receivable > 0 && (
+            <C11_Button size="md" variant="soft" fullWidth className="col-span-5" onClick={handleRemind}>
+              Remind on WhatsApp
+            </C11_Button>
+          )}
         </div>
 
         {/* Recent Bills */}

@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
+import { C05_FilterChip } from '../components/C05_FilterChip';
 import { C06_SectionHeader } from '../components/C06_SectionHeader';
 import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
@@ -22,6 +23,11 @@ import {
 } from '../lib/invoiceSettings';
 import { getInitials, getTodayISODate } from '../lib/formatters';
 import { getMaxDaysBack, setMaxDaysBack } from '../lib/entryDates';
+import {
+  getReminderSettings,
+  setReminderSettings,
+  type ReminderSettings,
+} from '../lib/whatsapp';
 import { settingsRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import { getFailedSyncEntries, retryFailedSyncEntry, syncNow } from '../sync';
@@ -52,6 +58,11 @@ export function S41_SettingsScreen() {
   // Backdated entry date policy (Phase 3)
   const [showDateModal, setShowDateModal] = useState(false);
   const [maxDaysBack, setMaxDaysBackState] = useState(() => String(getMaxDaysBack()));
+
+  // WhatsApp balance reminder templates (Phase 4.2)
+  const [showWaModal, setShowWaModal] = useState(false);
+  const [waSettings, setWaSettings] = useState<ReminderSettings>(() => getReminderSettings());
+  const [draftWa, setDraftWa] = useState<ReminderSettings>(() => getReminderSettings());
 
   // Erase all local data typed-confirmation modal (A1)
   const [showEraseModal, setShowEraseModal] = useState(false);
@@ -257,6 +268,23 @@ export function S41_SettingsScreen() {
               <p className="text-[14px] font-medium text-ink">Backdated entries</p>
               <p className="text-[12px] text-muted truncate">
                 Allowed back: {getMaxDaysBack()} days
+              </p>
+            </div>
+            <Icon name="back" size={18} className="text-muted rotate-180 shrink-0" />
+          </button>
+          <div className="h-px bg-soft mx-4" />
+          <button
+            type="button"
+            onClick={() => {
+              setDraftWa(getReminderSettings());
+              setShowWaModal(true);
+            }}
+            className="w-full px-4 py-4 flex items-center justify-between min-h-[56px] text-left hover:bg-soft transition-colors"
+          >
+            <div className="min-w-0 pr-3">
+              <p className="text-[14px] font-medium text-ink">WhatsApp reminders</p>
+              <p className="text-[12px] text-muted truncate">
+                {waSettings.language === 'en' ? 'English' : 'Roman Urdu'} — used by one-tap balance reminders
               </p>
             </div>
             <Icon name="back" size={18} className="text-muted rotate-180 shrink-0" />
@@ -628,6 +656,68 @@ export function S41_SettingsScreen() {
                 variant="soft"
                 size="md"
                 onClick={() => setShowDateModal(false)}
+              >
+                Cancel
+              </C11_Button>
+              <C11_Button type="submit" size="md">
+                Save
+              </C11_Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* WhatsApp reminder templates modal (Phase 4.2) */}
+      {showWaModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="WhatsApp reminder templates"
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const saved: ReminderSettings = { ...draftWa, en: draftWa.en.trim(), ur: draftWa.ur.trim() };
+              setReminderSettings(saved);
+              setWaSettings(saved);
+              showToast('WhatsApp reminder saved.');
+              setShowWaModal(false);
+            }}
+            className="bg-surface w-full max-w-[400px] rounded-2xl p-5 shadow-xl flex flex-col gap-3"
+          >
+            <h2 className="text-[18px] font-bold text-deep">WhatsApp reminders</h2>
+            <p className="text-[12px] text-muted">
+              Message sent when you tap Remind on a customer. Placeholders: {'{name}'}, {'{amount}'} and{' '}
+              {'{business}'} — {'{amount}'} shows as “PKR 42,500”. Saving an empty message restores the default.
+            </p>
+            <div className="flex gap-2">
+              <C05_FilterChip
+                label="Roman Urdu"
+                active={draftWa.language === 'ur'}
+                onClick={() => setDraftWa((p) => ({ ...p, language: 'ur' }))}
+              />
+              <C05_FilterChip
+                label="English"
+                active={draftWa.language === 'en'}
+                onClick={() => setDraftWa((p) => ({ ...p, language: 'en' }))}
+              />
+            </div>
+            <label className="text-[12px] text-muted font-medium">
+              {draftWa.language === 'en' ? 'English message' : 'Roman Urdu message'}
+              <textarea
+                value={draftWa[draftWa.language]}
+                onChange={(e) => setDraftWa((p) => ({ ...p, [p.language]: e.target.value }))}
+                rows={4}
+                className="mt-1.5 w-full rounded-xl border border-border-subtle bg-surface px-3 py-2.5 text-[13px] text-ink focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <C11_Button
+                type="button"
+                variant="soft"
+                size="md"
+                onClick={() => setShowWaModal(false)}
               >
                 Cancel
               </C11_Button>
