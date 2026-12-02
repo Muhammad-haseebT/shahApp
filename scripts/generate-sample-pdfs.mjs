@@ -56,23 +56,40 @@ async function main() {
 
     // 3. Create Supplier
     await page.goto(`${BASE_URL}/suppliers/new`);
-    await page.locator('input').nth(0).fill('Al-Madina Poultry Farm');
-    await page.locator('input').nth(1).fill('03211234567');
-    await page.getByRole('button', { name: /save/i }).click();
-    await page.waitForTimeout(500);
+    await page.getByLabel('Name').fill('Al-Madina Poultry Farm');
+    await page.getByLabel('Phone').fill('03211234567');
+    await page.getByRole('button', { name: 'Save supplier' }).click();
+    await page.waitForTimeout(1000);
 
     // 4. Create Purchase Bill
     await page.goto(`${BASE_URL}/purchases/new`);
+    await page.waitForTimeout(1000);
+    const selectSupplier = page.getByText('Select supplier...');
+    if (await selectSupplier.count()) {
+      await selectSupplier.click();
+      await page.waitForTimeout(300);
+      await page.getByText('Al-Madina Poultry Farm').first().click();
+      await page.waitForTimeout(300);
+    }
+    const numInputs = page.locator('input[type="number"]');
+    if ((await numInputs.count()) >= 2) {
+      await numInputs.nth(0).fill('5');
+      await numInputs.nth(1).fill('400');
+    }
     await page.getByRole('button', { name: 'Save Purchase' }).click();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(1000);
+    console.log('after save purchase errors:', await page.locator('[role="alert"], .text-danger').allInnerTexts());
 
     // 5. Download Purchase Bill PDF if on detail or navigate to /purchases
     await page.goto(`${BASE_URL}/purchases`);
-    const firstPurchase = page.locator('a[href^="/purchases/"]').first();
+    await page.waitForTimeout(500);
+    const firstPurchase = page.getByText('Al-Madina Poultry Farm').first();
+    console.log('firstPurchase count:', await firstPurchase.count());
     if (await firstPurchase.count()) {
       await firstPurchase.click();
       await page.waitForTimeout(400);
-      const pdfBtn = page.getByRole('button', { name: /^PDF$/i });
+      const pdfBtn = page.getByRole('button', { name: /PDF/i });
+      console.log('pdfBtn count:', await pdfBtn.count());
       if (await pdfBtn.count()) {
         const [download] = await Promise.all([
           page.waitForEvent('download'),
@@ -96,8 +113,13 @@ async function main() {
     await browser.close();
     console.log('Sample PDFs & previews generated in docs/samples');
   } finally {
-    server.kill();
+    if (process.platform === 'win32' && server.pid) {
+      spawn('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+    } else {
+      server.kill();
+    }
   }
+  process.exit(0);
 }
 
 main().catch((err) => {
