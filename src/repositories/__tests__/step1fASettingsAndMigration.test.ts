@@ -161,10 +161,32 @@ describe('Step 1f-A: Settings to Dexie & Migration Safety', () => {
     await upgraded.delete();
   });
 
-  it('loadAppSettingsCache runs without error and respects settings_migrated flag', async () => {
+  it('migrates pre-filled localStorage keys to app_settings once, removes old keys, and is idempotent on second run', async () => {
+    const store = new Map<string, string>();
+    const mockLs = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    };
+    Object.defineProperty(globalThis, 'localStorage', { value: mockLs, configurable: true });
+
+    mockLs.setItem('egg_khata_eggs_per_tray', '24');
+    mockLs.setItem('egg_khata_trays_per_crate', '10');
+    mockLs.setItem('egg_khata_low_stock_pieces', '240');
+    mockLs.setItem('egg_khata_invoice_settings', JSON.stringify({ sale_prefix: 'BILL-', sale_padding: 5, purchase_prefix: 'PUR-', estimate_prefix: 'Q-', show_previous_balance: false, estimate_valid_days: 14 }));
+    mockLs.setItem('egg_khata_business_profile', JSON.stringify({ business_name: 'Migrated Farm', name_urdu: '', owner_name: 'Owner', phone_1: '0300-1111111', phone_2: '', address: 'Lahore' }));
+
     await loadAppSettingsCache();
-    if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
-      expect(localStorage.getItem(SETTINGS_MIGRATED_KEY)).toBe('1');
-    }
+
+    expect(getEggsPerTray()).toBe(24);
+    expect(getTraysPerCrate()).toBe(10);
+    expect(getLowStockThresholdPieces()).toBe(240);
+    expect(mockLs.getItem('egg_khata_eggs_per_tray')).toBeNull();
+    expect(mockLs.getItem('egg_khata_invoice_settings')).toBeNull();
+    expect(mockLs.getItem(SETTINGS_MIGRATED_KEY)).toBe('1');
+
+    const rowsAfterFirst = await db.app_settings.count();
+    await loadAppSettingsCache();
+    expect(await db.app_settings.count()).toBe(rowsAfterFirst);
   });
 });

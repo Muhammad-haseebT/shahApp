@@ -1,3 +1,5 @@
+import { getCachedSetting, setCachedSetting } from './appSettingsCache';
+
 export interface InvoiceSettings {
   sale_prefix: string;
   sale_padding: number;
@@ -16,37 +18,27 @@ export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
   estimate_valid_days: 7,
 };
 
-const INVOICE_SETTINGS_KEY = 'egg_khata_invoice_settings';
 let memorySettings: InvoiceSettings = { ...DEFAULT_INVOICE_SETTINGS };
 
 export function getInvoiceSettings(): InvoiceSettings {
-  if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'function') {
-    return { ...memorySettings };
-  }
-  const raw = localStorage.getItem(INVOICE_SETTINGS_KEY);
-  if (!raw) return { ...DEFAULT_INVOICE_SETTINGS };
-  try {
-    const parsed = JSON.parse(raw) as Partial<InvoiceSettings>;
-    return {
-      sale_prefix: parsed.sale_prefix ?? DEFAULT_INVOICE_SETTINGS.sale_prefix,
-      sale_padding:
-        typeof parsed.sale_padding === 'number' && parsed.sale_padding >= 1 && parsed.sale_padding <= 8
-          ? Math.round(parsed.sale_padding)
-          : DEFAULT_INVOICE_SETTINGS.sale_padding,
-      purchase_prefix: parsed.purchase_prefix ?? DEFAULT_INVOICE_SETTINGS.purchase_prefix,
-      estimate_prefix: parsed.estimate_prefix ?? DEFAULT_INVOICE_SETTINGS.estimate_prefix,
-      show_previous_balance:
-        typeof parsed.show_previous_balance === 'boolean'
-          ? parsed.show_previous_balance
-          : DEFAULT_INVOICE_SETTINGS.show_previous_balance,
-      estimate_valid_days:
-        typeof parsed.estimate_valid_days === 'number' && parsed.estimate_valid_days >= 1
-          ? Math.round(parsed.estimate_valid_days)
-          : DEFAULT_INVOICE_SETTINGS.estimate_valid_days,
-    };
-  } catch {
-    return { ...DEFAULT_INVOICE_SETTINGS };
-  }
+  const parsed = getCachedSetting<Partial<InvoiceSettings>>('invoice_settings', memorySettings);
+  return {
+    sale_prefix: parsed.sale_prefix ?? DEFAULT_INVOICE_SETTINGS.sale_prefix,
+    sale_padding:
+      typeof parsed.sale_padding === 'number' && parsed.sale_padding >= 1 && parsed.sale_padding <= 8
+        ? Math.round(parsed.sale_padding)
+        : DEFAULT_INVOICE_SETTINGS.sale_padding,
+    purchase_prefix: parsed.purchase_prefix ?? DEFAULT_INVOICE_SETTINGS.purchase_prefix,
+    estimate_prefix: parsed.estimate_prefix ?? DEFAULT_INVOICE_SETTINGS.estimate_prefix,
+    show_previous_balance:
+      typeof parsed.show_previous_balance === 'boolean'
+        ? parsed.show_previous_balance
+        : DEFAULT_INVOICE_SETTINGS.show_previous_balance,
+    estimate_valid_days:
+      typeof parsed.estimate_valid_days === 'number' && parsed.estimate_valid_days >= 1
+        ? Math.round(parsed.estimate_valid_days)
+        : DEFAULT_INVOICE_SETTINGS.estimate_valid_days,
+  };
 }
 
 export function setInvoiceSettings(next: InvoiceSettings): void {
@@ -59,9 +51,7 @@ export function setInvoiceSettings(next: InvoiceSettings): void {
     estimate_valid_days: Math.max(1, Math.round(next.estimate_valid_days || 7)),
   };
   memorySettings = clean;
-  if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
-    localStorage.setItem(INVOICE_SETTINGS_KEY, JSON.stringify(clean));
-  }
+  setCachedSetting('invoice_settings', clean);
 }
 
 export function formatBillNumber(prefix: string, seq: number, padding = 4): string {

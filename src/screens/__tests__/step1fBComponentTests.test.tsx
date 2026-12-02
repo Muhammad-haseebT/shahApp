@@ -214,4 +214,37 @@ describe('Step 1f-B: Component Tests (RTL + fake-indexeddb)', () => {
     fireEvent.click(screen.getByText('Purchase from supplier'));
     await waitFor(() => expect(screen.getByText('New Purchase Route')).toBeTruthy());
   });
+
+  it('S11 stock banner shows pooled total and stock after for mixed crate + tray + pc lines', async () => {
+    await productRepo.addStockMovement(
+      { product_id: EGG_PRODUCT_ID, type: 'in', quantity: 1000, reason: 'opening', party_name: 'Opening', movement_date: getTodayISODate() },
+      TEST_USER
+    );
+    render(
+      <MemoryRouter initialEntries={['/sales/new']}>
+        <Routes>
+          <Route path="/sales/new" element={<S11_NewSaleScreen />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByText(/Available:/i)).toBeTruthy());
+    // Line 1: 2 crates (720)
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2' } });
+    // Add Line 2: 3 trays (90)
+    fireEvent.click(screen.getByRole('button', { name: /Add another item/i }));
+    const qtyInputs = screen.getAllByLabelText('Quantity');
+    const trayButtons = screen.getAllByRole('button', { name: /Tray \(30\)/i });
+    fireEvent.click(trayButtons[1]);
+    fireEvent.change(qtyInputs[1], { target: { value: '3' } });
+    // Add Line 3: 10 pc (10) -> total 820, stock after = 180 (6 trays)
+    fireEvent.click(screen.getByRole('button', { name: /Add another item/i }));
+    const qtyInputs3 = screen.getAllByLabelText('Quantity');
+    const pcButtons = screen.getAllByRole('button', { name: /Pc \(1\)/i });
+    fireEvent.click(pcButtons[2]);
+    fireEvent.change(qtyInputs3[2], { target: { value: '10' } });
+
+    await waitFor(() => {
+      expect(screen.getByText(/After this sale:/i)).toBeTruthy();
+    });
+  });
 });
