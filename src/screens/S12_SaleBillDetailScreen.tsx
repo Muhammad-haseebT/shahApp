@@ -5,6 +5,7 @@ import { C03_Header } from '../components/C03_Header';
 import { C07_StatusChip } from '../components/C07_StatusChip';
 import { C11_Button } from '../components/C11_Button';
 import { C14_SummaryCard } from '../components/C14_SummaryCard';
+import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -33,7 +34,7 @@ export function S12_SaleBillDetailScreen() {
   const [pdfBusy, setPdfBusy] = useState(false);
 
   const { data: detail, loading } = useAsyncData(
-    () => saleRepo.getByIdWithItems(id!),
+    () => saleRepo.getByIdWithItems(id!, true),
     [id]
   );
 
@@ -103,6 +104,7 @@ export function S12_SaleBillDetailScreen() {
 
   const { sale, items } = detail;
   const status = sale.computed_status;
+  const isVoid = sale.deleted_at !== null;
 
   return (
     <C01_MobileShell>
@@ -111,7 +113,15 @@ export function S12_SaleBillDetailScreen() {
       <div className="flex-1 px-4 pb-6 flex flex-col gap-4">
         {/* Type Chip + Bill No */}
         <div className="flex flex-col gap-1.5">
-          <C07_StatusChip status={STATUS_TINT[status] === 'success' ? 'paid' : status as 'partial' | 'unpaid' | 'overdue'} />
+          <C07_StatusChip
+            status={
+              isVoid
+                ? 'void'
+                : STATUS_TINT[status] === 'success'
+                  ? 'paid'
+                  : (status as 'partial' | 'unpaid' | 'overdue')
+            }
+          />
           <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-soft w-fit">
             <Icon name="sale" size={13} className="text-success" />
             <span className="text-[12px] font-semibold text-success uppercase">SALE</span>
@@ -119,6 +129,13 @@ export function S12_SaleBillDetailScreen() {
           <h2 className="text-[28px] font-bold text-deep mt-1">{sale.bill_no}</h2>
           <p className="text-[12px] text-muted">{formatDisplayDateTime(sale.created_at)}</p>
         </div>
+
+        {isVoid && (
+          <C15_InfoBanner
+            variant="warning"
+            message="This bill is void. It is excluded from totals, stock and reports."
+          />
+        )}
 
         {/* Customer Card */}
         <button
@@ -165,24 +182,28 @@ export function S12_SaleBillDetailScreen() {
         />
 
         {/* Action Row */}
-        <div className="grid grid-cols-3 gap-2.5 mt-auto pt-2">
-          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => navigate(`/sales/${id}/edit`)}>
-            <Icon name="edit" size={15} />
-            Edit
-          </C11_Button>
-          <C11_Button size="md" variant="primary" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(false)}>
-            <Icon name="pdf" size={15} />
-            {pdfBusy ? '...' : 'PDF'}
-          </C11_Button>
-          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(true)}>
-            <Icon name="share" size={15} />
-            Share
-          </C11_Button>
-        </div>
-        <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => void handleShareWhatsApp()}>
-          <Icon name="share" size={15} />
-          WhatsApp
-        </C11_Button>
+        {!isVoid && (
+          <>
+            <div className="grid grid-cols-3 gap-2.5 mt-auto pt-2">
+              <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => navigate(`/sales/${id}/edit`)}>
+                <Icon name="edit" size={15} />
+                Edit
+              </C11_Button>
+              <C11_Button size="md" variant="primary" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(false)}>
+                <Icon name="pdf" size={15} />
+                {pdfBusy ? '...' : 'PDF'}
+              </C11_Button>
+              <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(true)}>
+                <Icon name="share" size={15} />
+                Share
+              </C11_Button>
+            </div>
+            <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => void handleShareWhatsApp()}>
+              <Icon name="share" size={15} />
+              WhatsApp
+            </C11_Button>
+          </>
+        )}
       </div>
     </C01_MobileShell>
   );

@@ -33,15 +33,18 @@ Phase 4.1 Today's rate . DONE — commit 8e3c5606 (daily_rates, Dexie v5,
 Phase 4.2 WhatsApp ..... DONE — commit 5dba1d4c (wa.me helpers, reminder
                          templates, remind on S19/S22/S32, invoice+estimate
                          share on S12/estimate detail, 13 tests)
-Gates right now ........ typecheck CLEAN | vitest 104/104 (16 files) | build OK (5.72s)
-Next up ................ 4.3 void instead of delete  (waiting for "proceed")
+Phase 4.3 Void ......... CODE DONE, in end-of-phase review
+                         (includeVoid reads, void chip/banner, void copy,
+                          5 new tests, TESTING_CHECKLIST section 21)
+Gates right now ........ typecheck CLEAN | vitest 109/109 (17 files) | build OK (9.19s)
+Next up ................ finish 4.3 review + commit, then 4.4 daily closing
 
 ------------------------------------------------------------
 TASK LIST
 ------------------------------------------------------------
 [x] 4.1 Today's rate (daily_rates)
 [x] 4.2 WhatsApp share & remind
-[ ] 4.3 Void instead of delete
+[~] 4.3 Void instead of delete (awaiting review verdict + commit)
 [ ] 4.4 Daily closing screen (/daily, reuse buildPeriodSummary definitions)
 [ ] 4.5 Recycle bin
 [ ] Phase 5: DEPLOY_CHECKLIST.md, refresh PROGRESS / TESTING_CHECKLIST /
@@ -81,6 +84,17 @@ note it here.
 ------------------------------------------------------------
 DECISION LOG
 ------------------------------------------------------------
+2026-12-02  4.3 design: void = existing softDelete mechanics (bill + items +
+            stock movements soft-deleted, sync op delete). Balances, totals,
+            stock and reports therefore need ZERO changes and there is no
+            server schema change (DB hold respected). New optional
+            includeVoid param on sale/purchase/estimate/expense reads;
+            voided rows flagged by the already-present deleted_at field so
+            no type changes were needed. Voided rows only visible under the
+            "all" filter, excluded from counts/totals with a (+N void) suffix.
+            No restore/un-void (accepted limitation, noted in checklist).
+            Known limitation: /sales/:id/edit of a voided sale shows a blank
+            form (pre-existing null behavior; repo update guards deleted rows).
 2026-12-02  User: hold ALL DB work until full functionality is built.
             Migration 003 exists but stays unapplied; stop asking for "run".
 2026-12-02  Analyzed agency-agents repo; installed 5 new agents

@@ -7,7 +7,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** S44 — Delete Expense Confirmation modal */
+/** S44 — Void Expense Confirmation modal (soft delete; no restore) */
 export function S44_DeleteExpenseModal({ open, expenseCategory, onConfirm, onClose }: Props) {
   if (!open) return null;
 
@@ -16,7 +16,7 @@ export function S44_DeleteExpenseModal({ open, expenseCategory, onConfirm, onClo
       className="fixed inset-0 z-50 flex items-center justify-center"
       aria-modal="true"
       role="dialog"
-      aria-label="Delete expense confirmation"
+      aria-label="Void expense confirmation"
     >
       <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden="true" />
 
@@ -26,9 +26,9 @@ export function S44_DeleteExpenseModal({ open, expenseCategory, onConfirm, onClo
           <Icon name="warning" size={24} className="text-danger" />
         </div>
 
-        <h2 className="text-[16px] font-semibold text-deep text-center">Delete this record?</h2>
+        <h2 className="text-[16px] font-semibold text-deep text-center">Void this record?</h2>
         <p className="text-[14px] text-muted text-center">
-          Delete this {expenseCategory} expense? This cannot be undone.
+          Void this {expenseCategory} expense? It will be excluded from totals and reports and cannot be restored.
         </p>
 
         <div className="grid grid-cols-2 gap-3 w-full mt-2">
@@ -44,7 +44,7 @@ export function S44_DeleteExpenseModal({ open, expenseCategory, onConfirm, onClo
             onClick={onConfirm}
             className="min-h-[44px] rounded-xl bg-danger text-white text-[14px] font-semibold"
           >
-            Delete
+            Void
           </button>
         </div>
       </div>

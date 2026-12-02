@@ -20,12 +20,15 @@ export function EstimatesListScreen() {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 200);
   const [statusFilter, setStatusFilter] = useState<'all' | EstimateStatus>('all');
-  const { data: estimates, loading } = useAsyncData(() => estimateRepo.getAll(), []);
+  const { data: estimates, loading } = useAsyncData(() => estimateRepo.getAll(true), []);
 
   const filtered = useMemo(() => {
     if (!estimates) return [];
     const q = debouncedQuery.trim().toLowerCase();
     return estimates.filter((e) => {
+      const isVoid = e.deleted_at !== null;
+      // Voided estimates only show under the "all" filter.
+      if (isVoid && statusFilter !== 'all') return false;
       if (statusFilter !== 'all' && e.status !== statusFilter) return false;
       if (!q) return true;
       return (
@@ -67,17 +70,25 @@ export function EstimatesListScreen() {
           />
         ) : (
           <div className="flex flex-col gap-3">
-            {filtered.map((est) => (
-              <C09_RecordCard
-                key={est.id}
-                title={est.customer_name}
-                subtitle={`${est.estimate_no} - ${formatDisplayDate(est.estimate_date)} (${est.status})`}
-                rightAmount={formatPKR(est.total_amount)}
-                icon="sale"
-                tint={est.status === 'converted' ? 'success' : 'warning'}
-                onClick={() => navigate(`/estimates/${est.id}`)}
-              />
-            ))}
+            {filtered.map((est) => {
+              const isVoid = est.deleted_at !== null;
+              return (
+                <C09_RecordCard
+                  key={est.id}
+                  title={est.customer_name}
+                  subtitle={
+                    isVoid
+                      ? `${est.estimate_no} - ${formatDisplayDate(est.estimate_date)} (void)`
+                      : `${est.estimate_no} - ${formatDisplayDate(est.estimate_date)} (${est.status})`
+                  }
+                  rightAmount={formatPKR(est.total_amount)}
+                  status={isVoid ? 'void' : undefined}
+                  icon="sale"
+                  tint={isVoid ? 'neutral' : est.status === 'converted' ? 'success' : 'warning'}
+                  onClick={() => navigate(`/estimates/${est.id}`)}
+                />
+              );
+            })}
           </div>
         )}
       </div>

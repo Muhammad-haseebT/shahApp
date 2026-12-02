@@ -37,7 +37,7 @@ export function S29_ExpensesListScreen() {
   const [categoryFilter, setCategoryFilter] = useState<ExpenseCategory | 'all'>('all');
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('this_month');
   const [pickerType, setPickerType] = useState<'period' | 'category' | null>(null);
-  const { data: expenses, loading } = useAsyncData(() => expenseRepo.getAll(), []);
+  const { data: expenses, loading } = useAsyncData(() => expenseRepo.getAll(true), []);
 
   const filtered = useMemo(() => {
     if (!expenses) return [];
@@ -46,15 +46,20 @@ export function S29_ExpensesListScreen() {
     const monthPrefix = today.slice(0, 7);
     const q = debouncedQuery.trim().toLowerCase();
     return expenses.filter((e) => {
+      const isVoid = e.deleted_at !== null;
       if (periodFilter === 'this_week' && e.expense_date < weekStart) return false;
       if (periodFilter === 'this_month' && !e.expense_date.startsWith(monthPrefix)) return false;
+      // Voided expenses only show under the "all categories" filter.
+      if (isVoid && categoryFilter !== 'all') return false;
       if (categoryFilter !== 'all' && e.category !== categoryFilter) return false;
       if (q && !e.category.toLowerCase().includes(q) && !e.note.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [expenses, debouncedQuery, categoryFilter, periodFilter]);
 
-  const totalAmount = useMemo(() => filtered.reduce((s, e) => s + e.amount, 0), [filtered]);
+  const activeRows = useMemo(() => filtered.filter((e) => e.deleted_at === null), [filtered]);
+  const voidCount = filtered.length - activeRows.length;
+  const totalAmount = useMemo(() => activeRows.reduce((s, e) => s + e.amount, 0), [activeRows]);
   const periodLabel = PERIOD_OPTIONS.find((o) => o.value === periodFilter)?.label ?? 'This month';
 
   return (
@@ -76,24 +81,31 @@ export function S29_ExpensesListScreen() {
           />
         </div>
         <C06_SectionHeader title="Records" />
-        <p className="text-[12px] text-muted -mt-1">{formatPKR(totalAmount)} total — {filtered.length} records</p>
+        <p className="text-[12px] text-muted -mt-1">
+          {formatPKR(totalAmount)} total — {activeRows.length} records
+          {voidCount > 0 && <span className="text-muted/70"> (+{voidCount} void)</span>}
+        </p>
         {loading ? (
           <div className="bg-surface rounded-2xl p-4 text-sm text-muted">Loading expenses...</div>
         ) : filtered.length === 0 ? (
           <C16_EmptyState title="No expenses found" description="Track your business expenses like rent, labour, and transport." actionLabel="Add Expense" onAction={() => navigate('/expenses/new')} />
         ) : (
           <div className="flex flex-col gap-3">
-            {filtered.map((e) => (
-              <C09_RecordCard
-                key={e.id}
-                title={e.category}
-                subtitle={`${formatDisplayDate(e.expense_date)}${e.note ? ` - ${e.note}` : ''}`}
-                rightAmount={formatPKR(e.amount)}
-                icon="expense"
-                tint="neutral"
-                onClick={() => navigate(`/expenses/${e.id}`)}
-              />
-            ))}
+            {filtered.map((e) => {
+              const isVoid = e.deleted_at !== null;
+              return (
+                <C09_RecordCard
+                  key={e.id}
+                  title={e.category}
+                  subtitle={`${formatDisplayDate(e.expense_date)}${e.note ? ` - ${e.note}` : ''}`}
+                  rightAmount={formatPKR(e.amount)}
+                  status={isVoid ? 'void' : undefined}
+                  icon="expense"
+                  tint="neutral"
+                  onClick={() => navigate(`/expenses/${e.id}`)}
+                />
+              );
+            })}
           </div>
         )}
       </div>

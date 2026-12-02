@@ -5,8 +5,8 @@ import type { ExpenseInput, IExpenseRepo } from '../interfaces';
 import { assertEntryDate, assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
 
 export class DexieExpenseRepo implements IExpenseRepo {
-  async getAll(): Promise<ExpenseRecord[]> {
-    const rows = await db.expenses.filter((e) => e.deleted_at === null).toArray();
+  async getAll(includeVoid = false): Promise<ExpenseRecord[]> {
+    const rows = await db.expenses.filter((e) => includeVoid || e.deleted_at === null).toArray();
     return rows.sort((a, b) => b.expense_date.localeCompare(a.expense_date) || b.created_at.localeCompare(a.created_at));
   }
 
@@ -19,9 +19,9 @@ export class DexieExpenseRepo implements IExpenseRepo {
     return rows.sort((a, b) => b.expense_date.localeCompare(a.expense_date) || b.created_at.localeCompare(a.created_at));
   }
 
-  async getById(id: string): Promise<ExpenseRecord | null> {
+  async getById(id: string, includeVoid = false): Promise<ExpenseRecord | null> {
     const row = await db.expenses.get(id);
-    if (!row || row.deleted_at !== null) return null;
+    if (!row || (row.deleted_at !== null && !includeVoid)) return null;
     return row;
   }
 

@@ -1,4 +1,4 @@
-export type ChipStatus = 'paid' | 'partial' | 'unpaid' | 'overdue' | 'low_stock' | 'advance';
+export type ChipStatus = 'paid' | 'partial' | 'unpaid' | 'overdue' | 'low_stock' | 'advance' | 'void';
 
 const STATUS_MAP: Record<
   ChipStatus,
@@ -10,6 +10,7 @@ const STATUS_MAP: Record<
   unpaid: { label: 'Unpaid', bg: 'bg-danger-bg', text: 'text-danger', dot: 'bg-danger' },
   overdue: { label: 'Overdue', bg: 'bg-danger-bg', text: 'text-danger', dot: 'bg-danger' },
   low_stock: { label: 'Low Stock', bg: 'bg-warning-bg', text: 'text-warning', dot: 'bg-warning' },
+  void: { label: 'Void', bg: 'bg-border-subtle', text: 'text-muted', dot: 'bg-muted' },
 };
 
 interface StatusChipProps {

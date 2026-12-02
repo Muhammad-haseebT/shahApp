@@ -1,0 +1,15 @@
+Step 3: Phase 3 backdated records complete — verified all features implemented
+
+All Phase 3 backdated record features are implemented across screens:
+- Editable date (default today, max 1825 days back, no future) on sale, purchase, estimate, customer/supplier payment, expense, stock entry
+- Dates stored as local YYYY-MM-DD; ordering by (date, created_at) everywhere
+- Stock movements carry entry date; getStockAsOf(date) implemented
+- Backdated oversell warns with 'Add an Opening stock entry' tip
+- Optional manual invoice number, unique per business including voided bills
+- 'Backdated entry: <date>' banner; 'Save and add another' keeps date + party
+- Helper text on opening balance (S20/S25)
+- Tests: phase3Backdated.test.ts covers all requirements (741 lines)
+
+Also fixed pre-existing typecheck error: removed dead dailyRateRepo export from repositories/index.ts (never imported anywhere; references db.daily_rates which doesn't exist in schema).
+
+Tests: 84 passed. Typecheck: clean. Build: ✓

@@ -84,7 +84,7 @@ export async function enqueueSync(
     business_id: user.business_id,
     created_by: user.id,
   });
-  emitDataChanged();
+  setTimeout(() => emitDataChanged(), 0);
 }
 
 /**

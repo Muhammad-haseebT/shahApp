@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
+import { C07_StatusChip } from '../components/C07_StatusChip';
 import { C11_Button } from '../components/C11_Button';
 import { C14_SummaryCard } from '../components/C14_SummaryCard';
+import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -21,7 +23,7 @@ export function S15_PurchaseBillDetailScreen() {
   const showToast = useUIStore((s) => s.showToast);
   const [pdfBusy, setPdfBusy] = useState(false);
 
-  const { data: detail, loading } = useAsyncData(() => purchaseRepo.getByIdWithItems(id!), [id]);
+  const { data: detail, loading } = useAsyncData(() => purchaseRepo.getByIdWithItems(id!, true), [id]);
 
   const handleExportPdf = async (preferShare: boolean) => {
     if (!detail) return;
@@ -52,12 +54,14 @@ export function S15_PurchaseBillDetailScreen() {
   );
 
   const { purchase, items } = detail;
+  const isVoid = purchase.deleted_at !== null;
 
   return (
     <C01_MobileShell>
       <C03_Header title="Purchase Bill" backTo="/purchases" />
       <div className="flex-1 px-4 pb-6 flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
+          {isVoid && <C07_StatusChip status="void" />}
           <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-soft w-fit">
             <Icon name="purchase" size={13} className="text-success" />
             <span className="text-[12px] font-semibold text-success uppercase">PURCHASE</span>
@@ -65,6 +69,13 @@ export function S15_PurchaseBillDetailScreen() {
           <h2 className="text-[28px] font-bold text-deep mt-1">{purchase.bill_no}</h2>
           <p className="text-[12px] text-muted">{formatDisplayDateTime(purchase.created_at)}</p>
         </div>
+
+        {isVoid && (
+          <C15_InfoBanner
+            variant="warning"
+            message="This bill is void. It is excluded from totals, stock and reports."
+          />
+        )}
 
         <button type="button" onClick={() => navigate(`/suppliers/${purchase.supplier_id}`)} className="w-full text-left bg-surface rounded-2xl px-4 py-3.5 shadow-card flex items-center gap-3">
           <span className="w-10 h-10 rounded-full bg-soft flex items-center justify-center shrink-0"><Icon name="supplier" size={18} className="text-primary" /></span>
@@ -99,11 +110,13 @@ export function S15_PurchaseBillDetailScreen() {
           { label: 'Balance', value: formatPKR(purchase.balance_amount), tone: purchase.balance_amount > 0 ? 'warning' : 'primary' },
         ]} />
 
-        <div className="grid grid-cols-3 gap-2.5 mt-auto pt-2">
-          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => navigate(`/purchases/${id}/edit`)}><Icon name="edit" size={15} />Edit</C11_Button>
-          <C11_Button size="md" variant="primary" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(false)}><Icon name="pdf" size={15} />{pdfBusy ? '...' : 'PDF'}</C11_Button>
-          <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(true)}><Icon name="share" size={15} />{pdfBusy ? '...' : 'Share'}</C11_Button>
-        </div>
+        {!isVoid && (
+          <div className="grid grid-cols-3 gap-2.5 mt-auto pt-2">
+            <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => navigate(`/purchases/${id}/edit`)}><Icon name="edit" size={15} />Edit</C11_Button>
+            <C11_Button size="md" variant="primary" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(false)}><Icon name="pdf" size={15} />{pdfBusy ? '...' : 'PDF'}</C11_Button>
+            <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(true)}><Icon name="share" size={15} />{pdfBusy ? '...' : 'Share'}</C11_Button>
+          </div>
+        )}
       </div>
     </C01_MobileShell>
   );

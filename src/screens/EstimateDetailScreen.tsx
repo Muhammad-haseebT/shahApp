@@ -4,6 +4,7 @@ import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
 import { C11_Button } from '../components/C11_Button';
 import { C14_SummaryCard } from '../components/C14_SummaryCard';
+import { C15_InfoBanner } from '../components/C15_InfoBanner';
 import { C16_EmptyState } from '../components/C16_EmptyState';
 import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
@@ -22,7 +23,7 @@ export function EstimateDetailScreen() {
   const showToast = useUIStore((s) => s.showToast);
   const [pdfBusy, setPdfBusy] = useState(false);
 
-  const { data: detail, loading } = useAsyncData(() => estimateRepo.getByIdWithItems(id!), [id]);
+  const { data: detail, loading } = useAsyncData(() => estimateRepo.getByIdWithItems(id!, true), [id]);
 
   if (loading) {
     return (
@@ -45,6 +46,7 @@ export function EstimateDetailScreen() {
   }
 
   const { estimate, items } = detail;
+  const isVoid = estimate.deleted_at !== null;
 
   const handleExportPdf = async (preferShare: boolean) => {
     setPdfBusy(true);
@@ -84,9 +86,9 @@ export function EstimateDetailScreen() {
   };
 
   const handleDelete = async () => {
-    if (!confirm('Delete this estimate? This will not affect stock or balances.')) return;
+    if (!confirm('Void this estimate? It will be excluded from lists, totals and reports.')) return;
     await estimateRepo.softDelete(estimate.id, user);
-    showToast('Estimate deleted.');
+    showToast('Estimate voided.');
     navigate('/estimates', { replace: true });
   };
 
@@ -102,14 +104,16 @@ export function EstimateDetailScreen() {
             </span>
             <span
               className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold w-fit uppercase ${
-                estimate.status === 'converted'
-                  ? 'bg-soft text-primary'
-                  : estimate.status === 'cancelled'
-                    ? 'bg-danger-bg text-danger'
-                    : 'bg-warning-bg text-warning'
+                isVoid
+                  ? 'bg-border-subtle text-muted'
+                  : estimate.status === 'converted'
+                    ? 'bg-soft text-primary'
+                    : estimate.status === 'cancelled'
+                      ? 'bg-danger-bg text-danger'
+                      : 'bg-warning-bg text-warning'
               }`}
             >
-              {estimate.status}
+              {isVoid ? 'void' : estimate.status}
             </span>
           </div>
           <h2 className="text-[26px] font-bold text-deep mt-1">{estimate.estimate_no}</h2>
@@ -118,6 +122,13 @@ export function EstimateDetailScreen() {
             {formatDisplayDate(estimate.valid_until)}
           </p>
         </div>
+
+        {isVoid && (
+          <C15_InfoBanner
+            variant="warning"
+            message="This estimate is void. It is hidden from lists and reports."
+          />
+        )}
 
         <div className="bg-surface rounded-2xl px-4 py-3.5 shadow-card">
           <p className="text-[12px] text-muted">Prepared for</p>
@@ -161,7 +172,7 @@ export function EstimateDetailScreen() {
           ]}
         />
 
-        {estimate.status === 'open' && (
+        {estimate.status === 'open' && !isVoid && (
           <C11_Button
             variant="primary"
             onClick={() => navigate(`/sales/new?fromEstimate=${estimate.id}`)}
@@ -178,51 +189,55 @@ export function EstimateDetailScreen() {
           </C11_Button>
         )}
 
-        <div className="grid grid-cols-3 gap-2.5 mt-auto pt-2">
-          <C11_Button
-            size="md"
-            variant="soft"
-            fullWidth
-            onClick={() => navigate(`/estimates/${id}/edit`)}
-          >
-            <Icon name="edit" size={15} />
-            Edit
-          </C11_Button>
-          <C11_Button
-            size="md"
-            variant="primary"
-            fullWidth
-            disabled={pdfBusy}
-            onClick={() => handleExportPdf(false)}
-          >
-            <Icon name="pdf" size={15} />
-            {pdfBusy ? '...' : 'PDF'}
-          </C11_Button>
-          <C11_Button
-            size="md"
-            variant="soft"
-            fullWidth
-            disabled={pdfBusy}
-            onClick={() => handleExportPdf(true)}
-          >
-            <Icon name="share" size={15} />
-            Share
-          </C11_Button>
-        </div>
+        {!isVoid && (
+          <>
+            <div className="grid grid-cols-3 gap-2.5 mt-auto pt-2">
+              <C11_Button
+                size="md"
+                variant="soft"
+                fullWidth
+                onClick={() => navigate(`/estimates/${id}/edit`)}
+              >
+                <Icon name="edit" size={15} />
+                Edit
+              </C11_Button>
+              <C11_Button
+                size="md"
+                variant="primary"
+                fullWidth
+                disabled={pdfBusy}
+                onClick={() => handleExportPdf(false)}
+              >
+                <Icon name="pdf" size={15} />
+                {pdfBusy ? '...' : 'PDF'}
+              </C11_Button>
+              <C11_Button
+                size="md"
+                variant="soft"
+                fullWidth
+                disabled={pdfBusy}
+                onClick={() => handleExportPdf(true)}
+              >
+                <Icon name="share" size={15} />
+                Share
+              </C11_Button>
+            </div>
 
-        <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={handleShareWhatsApp}>
-          <Icon name="share" size={15} />
-          WhatsApp
-        </C11_Button>
+            <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={handleShareWhatsApp}>
+              <Icon name="share" size={15} />
+              WhatsApp
+            </C11_Button>
 
-        {estimate.status === 'open' && (
-          <button
-            type="button"
-            onClick={handleDelete}
-            className="text-center text-[12px] font-semibold text-danger py-2"
-          >
-            Delete estimate
-          </button>
+            {estimate.status === 'open' && (
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="text-center text-[12px] font-semibold text-danger py-2"
+              >
+                Void estimate
+              </button>
+            )}
+          </>
         )}
       </div>
     </C01_MobileShell>

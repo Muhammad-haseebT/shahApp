@@ -34,7 +34,7 @@ export function S13_PurchasesListScreen() {
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>('this_month');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
-  const { data: purchases, loading } = useAsyncData(() => purchaseRepo.getAll(), []);
+  const { data: purchases, loading } = useAsyncData(() => purchaseRepo.getAll(true), []);
 
   const filtered = useMemo(() => {
     if (!purchases) return [];
@@ -44,15 +44,20 @@ export function S13_PurchasesListScreen() {
     const q = debouncedQuery.trim().toLowerCase();
 
     return purchases.filter((p) => {
+      const isVoid = p.deleted_at !== null;
       if (periodFilter === 'this_week' && p.bill_date < weekStart) return false;
       if (periodFilter === 'this_month' && !p.bill_date.startsWith(monthPrefix)) return false;
+      // Voided bills only show under the "all" status filter.
+      if (isVoid && statusFilter !== 'all') return false;
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       if (!q) return true;
       return p.supplier_name.toLowerCase().includes(q) || p.bill_no.toLowerCase().includes(q);
     });
   }, [purchases, debouncedQuery, periodFilter, statusFilter]);
 
-  const totalAmount = useMemo(() => filtered.reduce((s, p) => s + p.total_amount, 0), [filtered]);
+  const activeRows = useMemo(() => filtered.filter((p) => p.deleted_at === null), [filtered]);
+  const voidCount = filtered.length - activeRows.length;
+  const totalAmount = useMemo(() => activeRows.reduce((s, p) => s + p.total_amount, 0), [activeRows]);
   const periodLabel = PERIOD_OPTIONS.find((o) => o.value === periodFilter)?.label ?? 'This month';
 
   return (
@@ -79,7 +84,8 @@ export function S13_PurchasesListScreen() {
         </div>
         <C06_SectionHeader title="Records" />
         <p className="text-[12px] text-muted -mt-1">
-          {filtered.length} {filtered.length === 1 ? 'purchase' : 'purchases'} {periodLabel.toLowerCase()} — {formatPKR(totalAmount)}
+          {activeRows.length} {activeRows.length === 1 ? 'purchase' : 'purchases'} {periodLabel.toLowerCase()} — {formatPKR(totalAmount)}
+          {voidCount > 0 && <span className="text-muted/70"> (+{voidCount} void)</span>}
         </p>
         {loading ? (
           <div className="bg-surface rounded-2xl p-4 text-sm text-muted">Loading purchases...</div>
@@ -92,18 +98,21 @@ export function S13_PurchasesListScreen() {
           />
         ) : (
           <div className="flex flex-col gap-3">
-            {filtered.map((p) => (
-              <C09_RecordCard
-                key={p.id}
-                title={p.supplier_name}
-                subtitle={`${p.bill_no} - ${formatDisplayDate(p.bill_date)}`}
-                rightAmount={formatPKR(p.total_amount)}
-                status={p.status as StoredBillStatus}
-                icon="purchase"
-                tint={STATUS_TINT[p.status]}
-                onClick={() => navigate(`/purchases/${p.id}`)}
-              />
-            ))}
+            {filtered.map((p) => {
+              const isVoid = p.deleted_at !== null;
+              return (
+                <C09_RecordCard
+                  key={p.id}
+                  title={p.supplier_name}
+                  subtitle={`${p.bill_no} - ${formatDisplayDate(p.bill_date)}`}
+                  rightAmount={formatPKR(p.total_amount)}
+                  status={isVoid ? 'void' : (p.status as StoredBillStatus)}
+                  icon="purchase"
+                  tint={isVoid ? 'neutral' : STATUS_TINT[p.status]}
+                  onClick={() => navigate(`/purchases/${p.id}`)}
+                />
+              );
+            })}
           </div>
         )}
       </div>

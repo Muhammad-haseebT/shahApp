@@ -432,4 +432,32 @@
 
 ---
 
-*Last updated: Phase 4.2 — WhatsApp share & remind*
+## 21. Phase 4.3 — Void instead of delete
+
+### Voiding a record
+- [ ] Edit sale (S11): **Void record** asks for confirmation explaining totals/stock/reports impact, then returns to the sales list with `Sale bill voided.`
+- [ ] Edit purchase (S14): same with `Purchase bill voided.`
+- [ ] Expense detail (S31): **Void record** opens the S44 modal titled `Void this record?` with a **Void** button; confirms to `Expense voided.`
+- [ ] Estimate detail: **Void estimate** button (only while status is open) confirms and returns to the list with `Estimate voided.`
+- [ ] Master data (customers, suppliers, products) still uses plain delete — unchanged
+
+### Lists
+- [ ] Sales (S10), Purchases (S13), Expenses (S29), Estimates: voided rows are hidden by default; no void rows appear when a status/category filter is active
+- [ ] With the "all" filter active, voided rows appear with a grey **Void** chip and neutral tint
+- [ ] Header count and money totals exclude voided rows but show a `(+N void)` suffix when any are visible
+- [ ] Voided rows never change dashboard/reports/balance numbers (stock and balances are reversed at void time by the existing soft-delete logic)
+
+### Detail screens (read-only when voided)
+- [ ] Sale detail (S12): void banner shown, **Void** chip shown, Edit/PDF/Share/WhatsApp buttons hidden; items table still renders
+- [ ] Purchase detail (S15): void banner + Void chip, Edit/PDF/Share hidden
+- [ ] Estimate detail: void banner, `void` status pill, Convert/Edit/PDF/Share/WhatsApp/Void buttons hidden
+- [ ] Expense detail (S31): read-only card (category, amount, date, note) instead of the edit form, no save/void buttons
+- [ ] Known limitation (accepted): opening `/sales/:id/edit` for a voided sale shows a blank form; void cannot be undone (no restore)
+
+### Automated tests
+- [ ] `npx vitest run src/repositories/__tests__/phase43Void.test.ts` passes (5 tests)
+- [ ] `npx vitest run` full suite passes (109 tests, 17 files)
+
+---
+
+*Last updated: Phase 4.3 — Void instead of delete*

@@ -41,7 +41,7 @@ export function S10_SalesListScreen() {
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("this_month");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [periodPickerOpen, setPeriodPickerOpen] = useState(false);
-  const { data: sales, loading } = useAsyncData(() => saleRepo.getAll(), []);
+  const { data: sales, loading } = useAsyncData(() => saleRepo.getAll(true), []);
 
   const filtered = useMemo(() => {
     if (!sales) return [];
@@ -51,9 +51,12 @@ export function S10_SalesListScreen() {
     const q = debouncedQuery.trim().toLowerCase();
 
     return sales.filter((s) => {
+      const isVoid = s.deleted_at !== null;
       if (periodFilter === "this_week" && s.bill_date < weekStart) return false;
       if (periodFilter === "this_month" && !s.bill_date.startsWith(monthPrefix))
         return false;
+      // Voided bills only show under the "all" status filter.
+      if (isVoid && statusFilter !== "all") return false;
       if (statusFilter !== "all" && s.computed_status !== statusFilter)
         return false;
       if (!q) return true;
@@ -64,9 +67,15 @@ export function S10_SalesListScreen() {
     });
   }, [sales, debouncedQuery, periodFilter, statusFilter]);
 
-  const totalAmount = useMemo(
-    () => filtered.reduce((sum, s) => sum + s.total_amount, 0),
+  const activeRows = useMemo(
+    () => filtered.filter((s) => s.deleted_at === null),
     [filtered],
+  );
+  const voidCount = filtered.length - activeRows.length;
+
+  const totalAmount = useMemo(
+    () => activeRows.reduce((sum, s) => sum + s.total_amount, 0),
+    [activeRows],
   );
 
   const periodLabel =
@@ -84,8 +93,11 @@ export function S10_SalesListScreen() {
       <div className="flex-1 px-4 pb-28 flex flex-col gap-3.5">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[12px] text-muted">
-            {filtered.length} {filtered.length === 1 ? "sale" : "sales"}{" "}
+            {activeRows.length} {activeRows.length === 1 ? "sale" : "sales"}{" "}
             {periodLabel.toLowerCase()} - {formatPKR(totalAmount)}
+            {voidCount > 0 && (
+              <span className="text-muted/70"> (+{voidCount} void)</span>
+            )}
           </p>
           <button
             type="button"
@@ -135,25 +147,30 @@ export function S10_SalesListScreen() {
           />
         ) : (
           <div className="flex flex-col gap-3">
-            {filtered.map((sale) => (
-              <C09_RecordCard
-                key={sale.id}
-                title={sale.customer_name}
-                subtitle={`${sale.bill_no} - ${formatDisplayDate(sale.bill_date)}`}
-                rightAmount={formatPKR(sale.total_amount)}
-                status={sale.computed_status}
-                icon="sale"
-                tint={
-                  sale.computed_status === "overdue" ||
-                  sale.computed_status === "unpaid"
-                    ? "danger"
-                    : sale.computed_status === "partial"
-                      ? "warning"
-                      : "success"
-                }
-                onClick={() => navigate(`/sales/${sale.id}`)}
-              />
-            ))}
+            {filtered.map((sale) => {
+              const isVoid = sale.deleted_at !== null;
+              return (
+                <C09_RecordCard
+                  key={sale.id}
+                  title={sale.customer_name}
+                  subtitle={`${sale.bill_no} - ${formatDisplayDate(sale.bill_date)}`}
+                  rightAmount={formatPKR(sale.total_amount)}
+                  status={isVoid ? "void" : sale.computed_status}
+                  icon="sale"
+                  tint={
+                    isVoid
+                      ? "neutral"
+                      : sale.computed_status === "overdue" ||
+                          sale.computed_status === "unpaid"
+                        ? "danger"
+                        : sale.computed_status === "partial"
+                          ? "warning"
+                          : "success"
+                  }
+                  onClick={() => navigate(`/sales/${sale.id}`)}
+                />
+              );
+            })}
           </div>
         )}
       </div>
