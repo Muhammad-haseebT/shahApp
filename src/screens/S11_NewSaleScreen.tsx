@@ -287,6 +287,14 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
           await shareOrDownloadPdf(res, true);
         }
       }
+      if (andAnother) {
+        // Stay on the screen: reset entry fields, keep dates + customer
+        showToast(`Estimate ${created.estimate_no} saved. Ready for the next estimate.`);
+        setLines([createDefaultLine()]);
+        setNotes('');
+        setManualNumber('');
+        return;
+      }
       showToast(`Estimate ${created.estimate_no} saved.`);
       navigate(`/estimates/${created.id}`, { replace: true });
     } catch (err) {
@@ -528,12 +536,38 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
 
         {isEstimateMode ? (
           <>
-            <C10_FormField
-              label="Valid until"
-              type="date"
-              value={validUntil}
-              onChange={(e) => setValidUntil(e.target.value)}
-            />
+            {isBackdated(estimateDate) && (
+              <C15_InfoBanner variant="warning" message={`Backdated entry: ${estimateDate}`} />
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <C10_FormField
+                label="Estimate date"
+                type="date"
+                value={estimateDate}
+                onChange={(e) => setEstimateDate(e.target.value)}
+                {...entryDateInputProps()}
+              />
+              <C10_FormField
+                label="Valid until"
+                type="date"
+                min={estimateDate}
+                value={validUntil}
+                onChange={(e) => setValidUntil(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <C10_FormField
+                label="Invoice no. (leave empty for automatic)"
+                value={manualNumber}
+                onChange={(e) => setManualNumber(e.target.value)}
+                placeholder="EST-0042"
+              />
+              <p className="text-[11px] text-muted px-1">
+                Leave empty to auto-generate. Must be unique.
+              </p>
+            </div>
+
             <C10_FormField
               label="Notes (optional)"
               value={notes}
@@ -639,23 +673,34 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
             </C11_Button>
           </div>
         ) : isEstimateMode ? (
-          <div className="mt-auto grid grid-cols-2 gap-3 pt-2">
+          <div className="mt-auto pt-2 flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-3">
+              <C11_Button
+                type="button"
+                variant="soft"
+                fullWidth
+                onClick={() => handleSaveEstimate(false)}
+                disabled={saving}
+              >
+                {saving ? 'Saving...' : 'Save estimate'}
+              </C11_Button>
+              <C11_Button
+                type="button"
+                fullWidth
+                onClick={() => handleSaveEstimate(true)}
+                disabled={saving}
+              >
+                {saving ? 'Saving...' : 'Save and share PDF'}
+              </C11_Button>
+            </div>
             <C11_Button
               type="button"
               variant="soft"
               fullWidth
-              onClick={() => handleSaveEstimate(false)}
+              onClick={() => handleSaveEstimate(false, true)}
               disabled={saving}
             >
-              {saving ? 'Saving...' : 'Save estimate'}
-            </C11_Button>
-            <C11_Button
-              type="button"
-              fullWidth
-              onClick={() => handleSaveEstimate(true)}
-              disabled={saving}
-            >
-              {saving ? 'Saving...' : 'Save and share PDF'}
+              {saving ? 'Saving...' : 'Save and add another'}
             </C11_Button>
           </div>
         ) : (

@@ -171,6 +171,39 @@ describe('Phase 3 — Backdated records', () => {
       );
       expect(sale.bill_date).toBe(oldDate);
     });
+
+    it('accepts a backdated estimate and stores its estimate_date', async () => {
+      const { estimateRepo } = await import('../index');
+      const customer = await makeCustomer('Old Est Buyer');
+      const oldDate = addDaysISODate(getTodayISODate(), -120);
+      const valid = addDaysISODate(oldDate, 7);
+
+      const est = await estimateRepo.createEstimate(
+        {
+          customer_id: customer.id,
+          customer_name: customer.name,
+          estimate_date: oldDate,
+          valid_until: valid,
+          items: eggLine(1, 850),
+        },
+        TEST_USER
+      );
+      expect(est.estimate_date).toBe(oldDate);
+      expect(est.valid_until).toBe(valid);
+
+      await expect(
+        estimateRepo.createEstimate(
+          {
+            customer_id: customer.id,
+            customer_name: customer.name,
+            estimate_date: addDaysISODate(getTodayISODate(), 1),
+            valid_until: addDaysISODate(getTodayISODate(), 8),
+            items: eggLine(1, 850),
+          },
+          TEST_USER
+        )
+      ).rejects.toThrow(/cannot be in the future/);
+    });
   });
 
   // -------------------------------------------------- 3.1 month placement

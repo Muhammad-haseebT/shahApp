@@ -330,4 +330,45 @@
 
 ---
 
-*Last updated: Steps 1–3 complete*
+## 18. Phase 3 — Backdated Records (manual entry of ~1 year of history)
+
+### Date fields & policy
+- [ ] Every entry form has an editable **Date** defaulting to today: S11 sale (Bill date), S14 purchase, New Estimate, S23 customer payment, S28 supplier payment, S30/S31 expense, S18 stock entry
+- [ ] Date inputs refuse future dates (native picker caps at today) and show an inline error if forced
+- [ ] Dates older than **Max days back** (Settings > Backdated entries, default 1825) are rejected with a clear message
+- [ ] `due_date` may be in the future but is never before the bill date; `valid_until` may be in the future but is never before the estimate date
+- [ ] Changing **Max days back** in Settings takes effect immediately on all forms
+
+### Backdated banner & Save and add another
+- [ ] Any date before today shows an amber banner `Backdated entry: YYYY-MM-DD` on S11, S14, NewEstimate, S23, S28, S30, S18
+- [ ] `Save and add another` on those forms saves, toasts, clears amounts/lines, and KEEPS the date (and customer/supplier) so consecutive old entries are fast
+- [ ] Edit screens keep the original date until it is deliberately changed
+
+### Stock as of date (S18)
+- [ ] Picking a past date shows `Stock on <date>: X` AND `Current stock: Y`
+- [ ] A quantity that would drive past-date stock negative shows a warning with the tip `Add an Opening stock entry dated at the start of your history first.` — saving is never blocked
+- [ ] Opening stock helper text explains it is stock at the START of history, not today's stock
+
+### Invoice numbers
+- [ ] S11 / S14 / New Estimate expose `Invoice no. (leave empty for automatic)`
+- [ ] Duplicate manual number is rejected with `Invoice number "X" is already in use` — including when the original bill was voided/deleted
+- [ ] Automatic numbering skips a number already taken by a manual entry (manual `INV-0001` present -> next automatic is `INV-0002`)
+- [ ] Editing a bill and keeping its own number does not raise a duplicate error
+
+### Correct placement in reports
+- [ ] A sale/purchase/expense dated last month appears in last month's report and NOT in this month's
+- [ ] Dashboard "Today" cards only count today's dated records
+- [ ] Month-end summary opening/closing stock is correct for an old month
+- [ ] Customer/supplier statements order rows by (date, created_at) and `opening + debits - credits = closing`
+- [ ] Invoice "Previous balance" is the balance as of that bill, not today's balance
+- [ ] Global search finds a record by its backdated date and shows that date
+
+### Opening balance helper
+- [ ] S20/S21 (customer) and S25/S26 (supplier) show the opening-balance helper text explaining it is the balance BEFORE the earliest entry (often 0 when entering full history)
+
+### Automated tests
+- [ ] `npx vitest run src/repositories/__tests__/phase3Backdated.test.ts` passes (26 tests)
+
+---
+
+*Last updated: Phase 3 — Backdated Records*
