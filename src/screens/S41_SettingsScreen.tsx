@@ -62,6 +62,7 @@ export function S41_SettingsScreen() {
   const showToast = useUIStore((s) => s.showToast);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const { data: failedSyncs, reload: reloadFailedSyncs } = useAsyncData(() => getFailedSyncEntries(), []);
 
@@ -632,10 +633,19 @@ export function S41_SettingsScreen() {
               </div>
               <button
                 type="button"
-                onClick={() => void syncNow()}
-                className="min-h-[36px] px-3 rounded-lg bg-soft text-primary text-[12px] font-semibold shrink-0"
+                disabled={syncing}
+                onClick={async () => {
+                  setSyncing(true);
+                  try {
+                    await syncNow();
+                  } finally {
+                    setSyncing(false);
+                  }
+                }}
+                className="min-h-[36px] px-3 rounded-lg bg-soft text-primary text-[12px] font-semibold shrink-0 disabled:opacity-60 flex items-center"
               >
-                Sync now
+                <span className={syncing ? 'inline-block animate-spin mr-1.5' : 'hidden'}>◌</span>
+                {syncing ? 'Syncing...' : 'Sync now'}
               </button>
             </div>
           )}
