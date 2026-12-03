@@ -130,9 +130,16 @@ export function getInitials(name: string): string {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-/** Auto-format 11-digit Pakistani mobile numbers (03001234567 -> 0300-1234567). */
+/**
+ * Normalize Pakistani mobile numbers from any form (+92, 0092, 92, spaces, dashes,
+ * brackets, or leading 3 without 0) into canonical `03XX-XXXXXXX` format.
+ */
 export function formatPakistanPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '').slice(0, 11);
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('0092')) digits = '0' + digits.slice(4);
+  else if (digits.startsWith('92') && digits.length >= 12) digits = '0' + digits.slice(2);
+  else if (digits.startsWith('3') && digits.length === 10) digits = '0' + digits;
+  digits = digits.slice(0, 11);
   if (digits.length <= 4) return digits;
   return `${digits.slice(0, 4)}-${digits.slice(4)}`;
 }
