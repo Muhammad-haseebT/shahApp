@@ -2,14 +2,16 @@
 
 ## Vercel Deployment
 1. Set environment variable `VITE_BACKEND_MODE=local` (or leave default `local`).
-2. Build command: `npm run build`
-3. Output directory: `dist`
-4. Verify `dist/sw.js` and `dist/manifest.webmanifest` are served with HTTPS.
+2. Build command: `npm run build`, Output directory: `dist`.
+3. **SPA Rewrite (`vercel.json`)**: `vercel.json` is currently **NOT PRESENT** — add a `vercel.json` rewriting all routes to `/index.html` and test a deep-link refresh (e.g. `/sales/new`).
+4. **Cache Headers**: Ensure `sw.js` and `index.html` have `Cache-Control: no-cache, no-store, must-revalidate` so updates propagate immediately.
+5. **One Stable Production URL**: Always use ONE stable production URL. Preview URLs, `localhost`, and other origins have separate IndexedDB storage.
+6. **One-Device Rule**: Data lives only in this browser until remote sync is enabled — use one device.
+7. **Private Git Remote**: Keep the repository on a private git remote.
 
 ## Installing PWA on Phone
-- **Android (Chrome)**: Open the deployed URL -> tap browser menu -> **Install app** / **Add to Home screen**.
-- **iOS (Safari)**: Open URL -> Share icon -> **Add to Home Screen**.
+- **Android (Chrome)**: Open the deployed URL -> menu -> **Install app** / **Add to Home screen**.
+- **iOS (Safari)**: Open URL -> Share -> **Add to Home Screen**. *(Note: iOS home-screen PWA storage is isolated from Safari tabs; this is unverified on physical iOS hardware.)*
 
-## Update Prompt
-- When a new build is deployed, the PWA update banner prompts the user to reload for the latest version.
-- Always advise users to **Export JSON** before clearing browser site data.
+## Update Prompt & Backups
+- Always **Export JSON** before every app update or clearing browser site data.
