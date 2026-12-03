@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 // Auth screens
