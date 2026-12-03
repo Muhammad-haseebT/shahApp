@@ -94,6 +94,7 @@ export function AppRouter() {
           element={<S07_PasswordRecoveryScreen />}
         />
         <Route path="/recovery-sent" element={<S08_RecoverySentScreen />} />
+        <Route path="/reset-password" element={<ResetPasswordScreen />} />
 
         {/* Dashboard */}
         <Route path="/dashboard" element={<S09_DashboardScreen />} />
