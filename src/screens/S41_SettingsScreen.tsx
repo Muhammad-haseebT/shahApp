@@ -653,7 +653,24 @@ export function S41_SettingsScreen() {
         </div>
 
         {/* Sync problems */}
-        <C06_SectionHeader title="Sync problems" />
+        <div className="flex items-center justify-between">
+          <C06_SectionHeader title="Sync problems" />
+          {failedSyncs && failedSyncs.length > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                for (const entry of failedSyncs) {
+                  await retryFailedSyncEntry(entry.id);
+                }
+                await reloadFailedSyncs();
+                showToast('Retrying all failed sync entries...');
+              }}
+              className="min-h-[30px] px-3 rounded-lg bg-soft text-primary text-[12px] font-semibold"
+            >
+              Retry all
+            </button>
+          )}
+        </div>
         <div id="sync-problems" className="bg-surface rounded-2xl p-4 shadow-card flex flex-col gap-2.5">
           {!failedSyncs || failedSyncs.length === 0 ? (
             <p className="text-[12px] text-muted">No failed sync entries.</p>
