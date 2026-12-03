@@ -1,21 +1,20 @@
 # MASTER_PROGRESS.md
 
-## Current Phase: Phase 7 Complete -> Ready for Phase 8
+## Current Phase: Phase 8 Complete -> Ready for Phase 9
 
-### Phase 7 Status Table
+### Phase 8 Status Table
 | Item | Status | Evidence |
 | --- | --- | --- |
-| `standard_rate` on `SaleItemRecord`/`EstimateItemRecord` & `discount_amount` on `SaleRecord`/`EstimateRecord` | DONE | `src/types/models.ts`, `src/repositories/interfaces.ts` |
-| `saleRepo` discount validation (`<= subtotal`), net total (`subtotal - discount`), `paid <= netTotal`, integrity check | DONE | `src/repositories/dexie/saleRepo.ts`, `src/repositories/dexie/productRepo.ts` |
-| `SUGGESTIONS.md` updated with "Customer standing special rate" | DONE | `SUGGESTIONS.md` |
-| Phase 7 discount & integrity tests | DONE | `src/repositories/__tests__/phase7Discount.test.ts` (2/2 passed) |
+| S38 dynamic months (earliest to current, newest first) | DONE | `buildMonthRangeLabels` in `src/screens/S38_MonthEndSummaryScreen.tsx`, `src/lib/__tests__/phase8AuditBugs.test.ts` |
+| `monthEndTemplate`: `totalSale === 0` shows `0%` bars (not `baseSale = 1` overflow) | DONE | `src/pdf/templates/monthEndTemplate.ts` |
+| `permissions.ts`: RLS security boundary comment | DONE | `src/lib/permissions.ts` |
 | `npm run typecheck` | DONE | `tsc --noEmit` exited with code 0 |
-| `npx vitest run src` | DONE | `26 passed (26)`, `134 passed (134)` |
+| `npx vitest run src` | DONE | `27 passed (27)`, `135 passed (135)` |
 | `npm run build` | DONE | `tsc -b && vite build` exited with code 0 |
-| `npm run test:e2e -- --workers=1` | DONE | `31 passed (47.9s)` |
+| `npm run test:e2e -- --workers=1` | DONE | `31 passed (42.4s)` |
 
 ### Next Step
-- Phase 8: Audit bugs (S38 dynamic months, `monthEndTemplate` zero totalSale, S23/S28 reload profile on Save and add another, S42 password re-auth, `permissions.ts` RLS comment).
+- Phase 9: Reachability & UX (header search icon on S09, remove dead `SettingsScreen.tsx`, phone auto-format `03001234567` -> `0300-1234567`, modal Escape/backdrop-close, safe-area padding).
 
 ### Open Questions
 - None.

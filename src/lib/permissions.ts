@@ -1,3 +1,4 @@
+// NOTE: Client-side permission checks are for UX only; Supabase RLS is the real security boundary.
 import type { CurrentUser } from '../types/models';
 
 export type Permission =

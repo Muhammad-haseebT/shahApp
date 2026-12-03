@@ -5,8 +5,8 @@ import { escapeHtml, renderHtmlPagesToPdf, type PdfGenerationResult } from './le
 
 export async function generateMonthEndPdf(summary: PeriodSummary): Promise<PdfGenerationResult> {
   const eggsPerTray = getEggsPerTray();
-  const baseSale = Math.max(summary.totalSale, 1);
-  const pctOfSale = (val: number) => Math.round((val / baseSale) * 100);
+  const pctOfSale = (val: number) =>
+    summary.totalSale > 0 ? Math.round((val / summary.totalSale) * 100) : 0;
 
   const breakdownRows = [
     { label: 'Sale', amount: summary.totalSale, color: '#0B193D', pct: summary.totalSale > 0 ? 100 : 0 },

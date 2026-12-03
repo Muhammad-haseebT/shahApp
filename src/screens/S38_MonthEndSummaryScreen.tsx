@@ -1,3 +1,4 @@
+import { getTodayISODate } from '../lib/formatters';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
@@ -14,7 +15,28 @@ import { useUIStore } from '../store/uiStore';
 // We use the app's standard formatPKR (comma-grouped) and note the discrepancy.
 
 type MonthKey = 'Sep 2026' | 'Oct 2026' | 'Nov 2026';
-const MONTHS: MonthKey[] = ['Sep 2026', 'Oct 2026', 'Nov 2026'];
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function buildMonthRangeLabels(earliestYM: string | null, currentYM: string): string[] {
+  const startYM = earliestYM && earliestYM <= currentYM ? earliestYM : currentYM;
+  const [sy, sm] = startYM.split('-').map(Number);
+  const [cy, cm] = currentYM.split('-').map(Number);
+  const out: string[] = [];
+  let y = cy;
+  let m = cm;
+  while (y > sy || (y === sy && m >= sm)) {
+    out.push(`${MONTH_NAMES[m - 1]} ${y}`);
+    m -= 1;
+    if (m === 0) {
+      m = 12;
+      y -= 1;
+    }
+    if (out.length > 120) break;
+  }
+  return out;
+}
+
+const MONTHS: MonthKey[] = buildMonthRangeLabels('2026-09', getTodayISODate().slice(0, 7)) as MonthKey[];
 
 function monthRange(label: MonthKey): { startDate: string; endDate: string } {
   const [mon, yr] = label.split(' ');
