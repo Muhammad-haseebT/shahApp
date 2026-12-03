@@ -1,17 +1,29 @@
-# DEPLOY_CHECKLIST.md (Local-Mode Static PWA)
+# DEPLOY_CHECKLIST.md (GitHub, Vercel & Supabase)
 
-## Vercel Deployment
-1. Set environment variable `VITE_BACKEND_MODE=local` (or leave default `local`).
-2. Build command: `npm run build`, Output directory: `dist`.
-3. **SPA Rewrite (`vercel.json`)**: `vercel.json` is currently **NOT PRESENT** — add a `vercel.json` rewriting all routes to `/index.html` and test a deep-link refresh (e.g. `/sales/new`).
-4. **Cache Headers**: Ensure `sw.js` and `index.html` have `Cache-Control: no-cache, no-store, must-revalidate` so updates propagate immediately.
-5. **One Stable Production URL**: Always use ONE stable production URL. Preview URLs, `localhost`, and other origins have separate IndexedDB storage.
-6. **One-Device Rule**: Data lives only in this browser until remote sync is enabled — use one device.
-7. **Private Git Remote**: Keep the repository on a private git remote.
+## 1. Private GitHub Repository
+1. Create a **private** repository on GitHub (do not initialize with README).
+2. Add remote and push: `git remote add origin <repo-url> && git push -u origin master`.
 
-## Installing PWA on Phone
-- **Android (Chrome)**: Open the deployed URL -> menu -> **Install app** / **Add to Home screen**.
-- **iOS (Safari)**: Open URL -> Share -> **Add to Home Screen**. *(Note: iOS home-screen PWA storage is isolated from Safari tabs; this is unverified on physical iOS hardware.)*
+## 2. Vercel Deployment
+1. Import the private GitHub repo into Vercel (auto-deploys on push).
+2. **Node version**: `20` (pinned in `.nvmrc`).
+3. **Build command**: `npm run build`, **Output directory**: `dist`.
+4. **SPA Rewrite & Cache Headers**: Configured in `vercel.json` (`/index.html` rewrite; `no-cache` on `sw.js` and `index.html`; `immutable` on `/assets/*`).
+5. **Environment Variables**:
 
-## Update Prompt & Backups
-- Always **Export JSON** before every app update or clearing browser site data.
+| Environment | `VITE_BACKEND_MODE` | `VITE_SUPABASE_URL` | `VITE_SUPABASE_ANON_KEY` |
+| --- | --- | --- | --- |
+| **Production** | `supabase` | Your Supabase project URL | Publishable anon key only (NEVER service role or DB password) |
+| **Preview** | `local` | *(unset)* | *(unset)* |
+| **Development** | `local` | *(unset)* | *(unset)* |
+
+## 3. Supabase Auth URL Configuration
+1. In Supabase Dashboard -> **Authentication > URL Configuration**:
+   - **Site URL**: Your single stable Vercel production URL.
+   - **Redirect URLs**: `<production-url>/reset-password` and `http://localhost:5173/reset-password` (for local dev).
+2. **Email Rate Limit Note**: Built-in Supabase email is heavily rate-limited; use `ALLOW_REMOTE_DB=yes node scripts/set-password.mjs` as fallback for owner password resets.
+
+## 4. Installing PWA & Backups
+- **One Stable Production URL**: Preview URLs and `localhost` have separate IndexedDB storage.
+- **iOS Safari**: Home-screen PWA storage is isolated from Safari tabs *(unverified on physical iOS hardware)*.
+- Always **Export JSON** before every update.
