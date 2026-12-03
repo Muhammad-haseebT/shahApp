@@ -114,7 +114,7 @@ export function S05_LoginScreen({ initialErrorMode = false }: LoginScreenProps) 
         {/* Brand Pill */}
         <div className="mt-6 flex justify-center">
           <span className="inline-flex items-center justify-center px-8 h-10 rounded-full bg-soft text-primary text-[16px] font-bold tracking-wider">
-            KHATA
+            KAZMI EGGS
           </span>
         </div>
 

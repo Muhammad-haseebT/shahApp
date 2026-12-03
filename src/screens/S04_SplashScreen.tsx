@@ -51,7 +51,7 @@ export function S04_SplashScreen() {
             <span className="w-[60px] h-2 rounded bg-mint" />
           </div>
 
-          <h1 className="mt-8 text-[28px] font-bold text-white tracking-tight">Khata App</h1>
+          <h1 className="mt-8 text-[28px] font-bold text-white tracking-tight">Kazmi Eggs</h1>
           <p className="mt-2 text-[14px] text-mint">Your business, clearly managed.</p>
         </div>
 

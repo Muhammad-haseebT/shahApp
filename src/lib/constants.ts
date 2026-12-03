@@ -1,4 +1,4 @@
-export const APP_NAME = import.meta.env.VITE_APP_NAME || 'Khata App';
+export const APP_NAME = import.meta.env.VITE_APP_NAME || 'Kazmi Eggs';
 export const CURRENCY = import.meta.env.VITE_CURRENCY || 'PKR';
 export const DEFAULT_BUSINESS_ID = import.meta.env.VITE_DEFAULT_BUSINESS_ID || 'local_business';
 export const DEFAULT_USER_ID = import.meta.env.VITE_DEFAULT_USER_ID || 'local_owner';

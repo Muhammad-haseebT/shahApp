@@ -36,7 +36,7 @@ export function S45_LogoutConfirmModal({ open, onClose }: Props) {
       {/* Dialog card */}
       <div className="relative z-10 bg-surface rounded-2xl mx-4 w-full max-w-sm p-6 flex flex-col items-center gap-4">
         <h2 className="text-[16px] font-semibold text-deep text-center">
-          Log out of Khata App?
+          Log out of Kazmi Eggs?
         </h2>
         <p className="text-[14px] text-muted text-center">
           You will need to sign in again to continue.
