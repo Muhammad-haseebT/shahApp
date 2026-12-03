@@ -322,4 +322,32 @@ export class DexieProductRepo implements IProductRepo {
       );
     });
   }
+
+  async renameProduct(id: string, name: string, user: CurrentUser): Promise<void> {
+    assertPermission(user, 'settings:manage');
+    const trimmed = name.trim();
+    if (!trimmed || trimmed.length > 40) {
+      throw new Error('Egg type name must be 1–40 characters.');
+    }
+    const existing = await db.products
+      .filter((p) => p.deleted_at === null && p.id !== id && p.name.toLowerCase() === trimmed.toLowerCase())
+      .first();
+    if (existing) {
+      throw new Error(`Egg type "${trimmed}" already exists.`);
+    }
+    const prod = await db.products.get(id);
+    if (!prod || prod.deleted_at !== null) throw new Error('Product not found.');
+    const patch = { name: trimmed, ...buildUpdateMeta() };
+    await db.products.update(id, patch);
+    await enqueueSync('products', id, 'update', { ...prod, ...patch } as unknown as Record<string, unknown>, user);
+  }
+
+  async setProductActive(id: string, isActive: boolean, user: CurrentUser): Promise<void> {
+    assertPermission(user, 'settings:manage');
+    const prod = await db.products.get(id);
+    if (!prod || prod.deleted_at !== null) throw new Error('Product not found.');
+    const patch = { is_active: isActive, ...buildUpdateMeta() };
+    await db.products.update(id, patch);
+    await enqueueSync('products', id, 'update', { ...prod, ...patch } as unknown as Record<string, unknown>, user);
+  }
 }

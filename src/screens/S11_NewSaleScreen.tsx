@@ -199,16 +199,19 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
     : null;
   const balanceAmount = totalAmount - Math.min(paidNum, totalAmount);
 
-  // Stock banner: egg product's current stock + edit-mode own-movement correction
-  const eggProduct = products?.find((p) => p.id === EGG_PRODUCT_ID);
+  // Stock banner: selected product's current stock + edit-mode own-movement correction
+  const bannerProductId = computedLines[0]?.productId || products?.[0]?.id || EGG_PRODUCT_ID;
+  const eggProduct = products?.find((p) => p.id === bannerProductId) ?? products?.[0];
   const currentStockPieces = (eggProduct?.stock_qty ?? 0) + ownSaleMovementPieces;
-  // Pieces this form would take out
+  // Pieces this form would take out (using registry pack_size, summed per product)
   const requestedPieces = computedLines
-    .filter((l) => l.productId === EGG_PRODUCT_ID)
-    .reduce((sum, l) => sum + toBasePieces(l.qtyNum, l.unit, eggsPerTray), 0);
+    .filter((l) => l.productId === bannerProductId)
+    .reduce((sum, l) => sum + toBasePieces(l.qtyNum, l.unit), 0);
   const afterSalePieces = currentStockPieces - requestedPieces;
   const stockBannerMsg = requestedPieces > 0
-    ? `Available: ${formatStock(currentStockPieces, eggsPerTray)}  •  After this sale: ${formatStock(afterSalePieces, eggsPerTray)}`
+    ? afterSalePieces < 0
+      ? `Available: ${formatStock(currentStockPieces, eggsPerTray)}  •  Not enough stock: short by ${formatStock(Math.abs(afterSalePieces), eggsPerTray)}`
+      : `Available: ${formatStock(currentStockPieces, eggsPerTray)}  •  After this sale: ${formatStock(afterSalePieces, eggsPerTray)}`
     : `Available: ${formatStock(currentStockPieces, eggsPerTray)}`;
   const stockWarning = requestedPieces > 0 && afterSalePieces < 0;
 

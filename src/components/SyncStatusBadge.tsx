@@ -29,7 +29,7 @@ export function SyncStatusBadge() {
         className="min-h-[36px] px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap bg-soft text-primary"
       >
         <CloudOff size={14} />
-        <span>Local mode</span>
+        <span className="hidden min-[380px]:inline">Local mode</span>
       </span>
     );
   }
@@ -71,7 +71,7 @@ export function SyncStatusBadge() {
         ) : (
           <Cloud size={14} />
         )}
-        <span>{label}</span>
+        <span className="hidden min-[380px]:inline">{label}</span>
       </button>
 
       {open && (

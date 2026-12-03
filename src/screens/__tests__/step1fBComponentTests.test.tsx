@@ -232,7 +232,7 @@ describe('Step 1f-B: Component Tests (RTL + fake-indexeddb)', () => {
     fireEvent.change(qtyInputs3[2], { target: { value: '10' } });
 
     await waitFor(() => {
-      expect(screen.getByText(/After this sale:/i)).toBeTruthy();
+      expect(screen.getByText(/After this sale:|Not enough stock: short by/i)).toBeTruthy();
     });
   });
 });

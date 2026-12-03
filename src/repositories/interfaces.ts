@@ -60,6 +60,8 @@ export interface IProductRepo {
   getStockAsOf(productId: string, asOfDate: string): Promise<number>;
   checkStockLedgerIntegrity(): Promise<{ ok: boolean; issues: string[] }>;
   softDelete(id: string, user: CurrentUser): Promise<void>;
+  renameProduct(id: string, name: string, user: CurrentUser): Promise<void>;
+  setProductActive(id: string, isActive: boolean, user: CurrentUser): Promise<void>;
 }
 
 export interface CustomerInput {

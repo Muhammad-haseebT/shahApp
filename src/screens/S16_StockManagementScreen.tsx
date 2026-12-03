@@ -43,18 +43,17 @@ export function S16_StockManagementScreen() {
 
   return (
     <C01_MobileShell>
-      <C03_Header
-        title="Stock"
-        variant="list"
-        onRightClick={() => navigate('/purchases')}
-        rightAriaLabel="Purchases"
-        rightAction={
-          <span className="px-2.5 py-1 text-primary text-[12px] font-semibold whitespace-nowrap">
-            Purchases &gt;
-          </span>
-        }
-      />
+      <C03_Header title="Stock" variant="list" />
       <div className="flex-1 px-4 pb-28 flex flex-col gap-3.5">
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => navigate('/purchases')}
+            className="min-h-[36px] px-3 rounded-xl bg-soft text-primary text-[12px] font-semibold whitespace-nowrap"
+          >
+            Purchases &gt;
+          </button>
+        </div>
         <C04_SearchInput value={query} onChange={setQuery} />
         <div className="flex gap-2">
           <C05_FilterChip

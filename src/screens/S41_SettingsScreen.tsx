@@ -49,6 +49,9 @@ import {
   type ReminderSettings,
 } from '../lib/whatsapp';
 import { productRepo, settingsRepo } from '../repositories';
+
+declare const __APP_COMMIT_HASH__: string | undefined;
+declare const __APP_BUILD_TIME__: string | undefined;
 import { useUIStore } from '../store/uiStore';
 import { getFailedSyncEntries, retryFailedSyncEntry, syncNow } from '../sync';
 import { S45_LogoutConfirmModal } from './S45_LogoutConfirmModal';
@@ -66,6 +69,52 @@ export function S41_SettingsScreen() {
   const [profile, setProfile] = useState<BusinessProfile>(() => getBusinessProfile());
   const [showBusinessModal, setShowBusinessModal] = useState(false);
   const [draftProfile, setDraftProfile] = useState<BusinessProfile>(() => getBusinessProfile());
+  const { data: eggProducts, reload: reloadEggProducts } = useAsyncData(() => productRepo.getAllWithStock(), []);
+  const [newEggName, setNewEggName] = useState('');
+  const [editingEggId, setEditingEggId] = useState<string | null>(null);
+  const [editingEggName, setEditingEggName] = useState('');
+  const [eggTypeError, setEggTypeError] = useState<string | null>(null);
+
+  const handleRenameEggType = async (id: string) => {
+    setEggTypeError(null);
+    try {
+      await productRepo.renameProduct(id, editingEggName, user);
+      setEditingEggId(null);
+      setEditingEggName('');
+      await reloadEggProducts();
+      showToast('Egg type renamed.');
+    } catch (err) {
+      setEggTypeError(err instanceof Error ? err.message : 'Failed to rename.');
+    }
+  };
+
+  const handleAddEggType = async () => {
+    setEggTypeError(null);
+    const trimmed = newEggName.trim();
+    if (!trimmed || trimmed.length > 40) {
+      setEggTypeError('Egg type name must be 1–40 characters.');
+      return;
+    }
+    try {
+      await productRepo.createItemOrStockEntry({ name: trimmed, unit: 'pcs', quantity: 0, entry_type: 'stock_in' }, user);
+      setNewEggName('');
+      await reloadEggProducts();
+      showToast('Egg type added.');
+    } catch (err) {
+      setEggTypeError(err instanceof Error ? err.message : 'Failed to add.');
+    }
+  };
+
+  const handleToggleEggActive = async (id: string, currentActive: boolean) => {
+    setEggTypeError(null);
+    try {
+      await productRepo.setProductActive(id, !currentActive, user);
+      await reloadEggProducts();
+      showToast(currentActive ? 'Egg type deactivated.' : 'Egg type reactivated.');
+    } catch (err) {
+      setEggTypeError(err instanceof Error ? err.message : 'Failed to update.');
+    }
+  };
   const [sigSettings, setSigSettings] = useState<SignatureSettings>(() => getSignatureSettings());
   const [sigError, setSigError] = useState<string | null>(null);
 
@@ -472,6 +521,91 @@ export function S41_SettingsScreen() {
           >
             Erase all local data
           </C11_Button>
+        </div>
+
+        {/* Egg types (Phase 13A) */}
+        <C06_SectionHeader title="Egg types" />
+        <div className="bg-surface rounded-2xl p-4 shadow-card flex flex-col gap-3">
+          {eggTypeError && <p className="text-[12px] text-danger">{eggTypeError}</p>}
+          {(eggProducts ?? []).map((prod) => (
+            <div key={prod.id} className="flex items-center justify-between gap-2 py-1.5 border-b border-soft last:border-b-0">
+              {editingEggId === prod.id ? (
+                <div className="flex-1 flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={editingEggName}
+                    onChange={(e) => setEditingEggName(e.target.value)}
+                    aria-label="Edit egg type name"
+                    className="flex-1 h-9 px-2.5 rounded-lg bg-soft border border-border-subtle text-[13px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleRenameEggType(prod.id)}
+                    className="text-[12px] font-semibold text-primary px-2 py-1"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingEggId(null)}
+                    className="text-[12px] text-muted px-1 py-1"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="min-w-0">
+                    <p className={`text-[14px] font-medium truncate ${prod.is_active === false ? 'line-through text-muted' : 'text-ink'}`}>
+                      {prod.name}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingEggId(prod.id);
+                        setEditingEggName(prod.name);
+                      }}
+                      className="text-[12px] font-semibold text-primary px-2 py-1"
+                    >
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleEggActive(prod.id, prod.is_active !== false)}
+                      className="text-[12px] font-semibold text-muted px-2 py-1"
+                    >
+                      {prod.is_active === false ? 'Activate' : 'Deactivate'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+          <div className="flex items-center gap-2 pt-1">
+            <input
+              type="text"
+              placeholder="New egg type..."
+              value={newEggName}
+              onChange={(e) => setNewEggName(e.target.value)}
+              className="flex-1 h-9 px-3 rounded-xl bg-soft border border-border-subtle text-[13px]"
+            />
+            <C11_Button type="button" size="md" variant="soft" onClick={() => void handleAddEggType()}>
+              Add
+            </C11_Button>
+          </div>
+        </div>
+
+        {/* About / Build Info (Phase 13A) */}
+        <C06_SectionHeader title="About" />
+        <div className="bg-surface rounded-2xl p-4 shadow-card flex flex-col gap-1 text-[12px] text-muted">
+          <p>
+            Version: <strong className="text-ink font-mono">{typeof __APP_COMMIT_HASH__ !== 'undefined' ? __APP_COMMIT_HASH__ : 'dev'}</strong>
+          </p>
+          <p>
+            Built: <span className="font-mono">{typeof __APP_BUILD_TIME__ !== 'undefined' ? __APP_BUILD_TIME__ : 'local'}</span>
+          </p>
         </div>
 
         {/* Sync status & configuration */}
