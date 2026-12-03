@@ -1,4 +1,5 @@
 import { resetBusinessProfile } from '../lib/businessProfile';
+import { isSupabaseConfigured } from '../lib/authSession';
 import { DEFAULT_BUSINESS_ID, DEFAULT_USER_ID } from '../lib/constants';
 import { DEFAULT_EGGS_PER_TRAY, setEggsPerTray } from '../lib/eggUnits';
 import { generateUUID } from '../lib/uuid';
@@ -22,6 +23,7 @@ function baseMeta(timestamp: string) {
 }
 
 export async function seedDatabaseIfEmpty(): Promise<void> {
+  if (isSupabaseConfigured()) return;
   const existingProducts = await db.products.count();
   if (existingProducts > 0) return;
 
