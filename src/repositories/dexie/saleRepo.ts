@@ -21,6 +21,7 @@ import {
   enqueueSync,
   getNextBillNumber,
   reserveManualBillNumber,
+  resolveProduct,
 } from './helpers';
 
 export class DexieSaleRepo implements ISaleRepo {
@@ -99,7 +100,7 @@ export class DexieSaleRepo implements ISaleRepo {
         const stockMovements: StockMovementRecord[] = [];
 
         for (const line of input.items) {
-          const product = await db.products.get(line.product_id);
+          const product = await resolveProduct(line.product_id);
           if (!product || product.deleted_at !== null) {
             throw new Error('Product not found');
           }
@@ -269,7 +270,7 @@ export class DexieSaleRepo implements ISaleRepo {
         const newMovements: StockMovementRecord[] = [];
 
         for (const line of input.items) {
-          const product = await db.products.get(line.product_id);
+          const product = await resolveProduct(line.product_id);
           if (!product || product.deleted_at !== null) {
             throw new Error('Product not found');
           }

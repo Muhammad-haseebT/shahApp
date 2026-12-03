@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { generateUUID } from '../lib/uuid';
 import type {
   CounterRecord,
   CustomerRecord,
@@ -272,6 +273,120 @@ export class EggKhataDB extends Dexie {
       sync_queue: 'id, table_name, record_id, sync_status, timestamp',
       sync_meta: 'key',
     });
+
+    this.version(8)
+      .stores({
+        roles: 'id, name, business_id, deleted_at',
+        users: 'id, phone_or_email, role_id, business_id, deleted_at',
+        products: 'id, name, unit, business_id, deleted_at',
+        stock_movements: 'id, product_id, type, reference_id, movement_date, business_id, deleted_at',
+        customers: 'id, name, phone, business_id, deleted_at',
+        suppliers: 'id, name, phone, business_id, deleted_at',
+        sales: 'id, bill_no, customer_id, bill_date, due_date, status, business_id, deleted_at',
+        sale_items: 'id, sale_id, product_id, business_id, deleted_at',
+        purchases: 'id, bill_no, supplier_id, bill_date, status, business_id, deleted_at',
+        purchase_items: 'id, purchase_id, product_id, business_id, deleted_at',
+        estimates: 'id, estimate_no, customer_id, estimate_date, status, business_id, deleted_at',
+        estimate_items: 'id, estimate_id, product_id, business_id, deleted_at',
+        payments: 'id, party_type, party_id, payment_date, direction, business_id, deleted_at',
+        expenses: 'id, category, expense_date, business_id, deleted_at',
+        counters: 'id, key, business_id, deleted_at',
+        daily_rates: 'id, rate_date, product_id, [rate_date+product_id+unit+kind], business_id, deleted_at',
+        app_settings: 'id, key, business_id, deleted_at',
+        sync_queue: 'id, table_name, record_id, sync_status, timestamp',
+        sync_meta: 'key',
+      })
+      .upgrade(async (tx) => {
+        const now = new Date().toISOString();
+        const productsTable = tx.table('products');
+        const allProducts = await productsTable.toArray();
+        let fullProduct = allProducts.find(
+          (p) => !p.deleted_at && (p.id === 'prod_egg' || p.name === 'Egg' || p.name === 'Full')
+        );
+        if (fullProduct) {
+          await productsTable.update(fullProduct.id, {
+            name: 'Full',
+            is_active: true,
+            updated_at: now,
+          });
+        } else {
+          fullProduct = {
+            id: generateUUID(),
+            business_id: allProducts[0]?.business_id ?? 'biz_default',
+            name: 'Full',
+            sku: 'EGG-FULL',
+            unit: 'pcs',
+            default_sale_rate: 850,
+            default_purchase_rate: 780,
+            reorder_level: 300,
+            note: 'Full egg product (stock tracked in pieces)',
+            is_active: true,
+            created_by: 'system',
+            created_at: now,
+            updated_at: now,
+            deleted_at: null,
+            sync_status: 'pending',
+          };
+          await productsTable.add(fullProduct);
+        }
+
+        const hasGram = allProducts.some(
+          (p) => !p.deleted_at && p.name.toLowerCase() === 'gram'
+        );
+        if (!hasGram) {
+          await productsTable.add({
+            id: generateUUID(),
+            business_id: fullProduct.business_id,
+            name: 'Gram',
+            sku: 'EGG-GRAM',
+            unit: 'pcs',
+            default_sale_rate: 800,
+            default_purchase_rate: 730,
+            reorder_level: 300,
+            note: 'Gram egg product (stock tracked in pieces)',
+            is_active: true,
+            created_by: 'system',
+            created_at: now,
+            updated_at: now,
+            deleted_at: null,
+            sync_status: 'pending',
+          });
+        }
+
+        // Migrate legacy wide daily_rates rows into normalized (rate_date, product_id, unit, kind, rate)
+        const ratesTable = tx.table('daily_rates');
+        const oldRates = await ratesTable.toArray();
+        const legacyRows = oldRates.filter(
+          (r) => r.product_id === undefined && (r.sale_rate_tray !== undefined || r.sale_rate_crate !== undefined)
+        );
+        for (const r of legacyRows) {
+          const pairs: Array<{ unit: 'crate' | 'tray'; kind: 'sale' | 'purchase'; rate: number | undefined }> = [
+            { unit: 'crate', kind: 'sale', rate: r.sale_rate_crate },
+            { unit: 'tray', kind: 'sale', rate: r.sale_rate_tray },
+            { unit: 'crate', kind: 'purchase', rate: r.purchase_rate_crate },
+            { unit: 'tray', kind: 'purchase', rate: r.purchase_rate_tray },
+          ];
+          for (const pair of pairs) {
+            if (typeof pair.rate === 'number' && pair.rate > 0) {
+              await ratesTable.add({
+                id: generateUUID(),
+                business_id: r.business_id,
+                rate_date: r.rate_date,
+                product_id: fullProduct.id,
+                unit: pair.unit,
+                kind: pair.kind,
+                rate: Math.round(pair.rate),
+                created_by: r.created_by ?? 'system',
+                created_at: r.created_at ?? now,
+                updated_at: now,
+                deleted_at: r.deleted_at ?? null,
+                sync_status: 'pending',
+              });
+            }
+          }
+          await ratesTable.delete(r.id);
+        }
+      });
   }
 }
 

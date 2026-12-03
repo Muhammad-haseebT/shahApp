@@ -14,6 +14,7 @@ import {
   enqueueSync,
   getNextBillNumber,
   reserveManualBillNumber,
+  resolveProduct,
 } from './helpers';
 
 export class DexieEstimateRepo implements IEstimateRepo {
@@ -82,7 +83,7 @@ export class DexieEstimateRepo implements IEstimateRepo {
         const estimateItems: EstimateItemRecord[] = [];
 
         for (const line of input.items) {
-          const product = await db.products.get(line.product_id);
+          const product = await resolveProduct(line.product_id);
           if (!product || product.deleted_at !== null) {
             throw new Error('Product not found');
           }
@@ -223,7 +224,7 @@ export class DexieEstimateRepo implements IEstimateRepo {
         let totalAmount = 0;
         const newItems: EstimateItemRecord[] = [];
         for (const line of input.items) {
-          const product = await db.products.get(line.product_id);
+          const product = await resolveProduct(line.product_id);
           if (!product || product.deleted_at !== null) {
             throw new Error('Product not found');
           }

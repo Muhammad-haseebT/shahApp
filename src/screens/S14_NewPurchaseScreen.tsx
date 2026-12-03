@@ -16,11 +16,9 @@ import { entryDateInputProps, isBackdated } from '../lib/entryDates';
 import { dailyRateRepo, productRepo, purchaseRepo, supplierRepo } from '../repositories';
 import { useUIStore } from '../store/uiStore';
 import {
-  EGG_BILL_UNITS,
   EGG_PRODUCT_ID,
   formatPerEggRate,
   getLastUsedUnit,
-  getRateForUnit,
   getUnitPackSize,
   normalizeEggUnit,
   setLastUsedUnit,
@@ -58,7 +56,11 @@ export function S14_NewPurchaseScreen() {
   const [billDate, setBillDate] = useState(getTodayISODate());
   const [manualNumber, setManualNumber] = useState('');
   // Rate in effect for the selected bill date (latest daily rate on or before it)
-  const { data: dailyRate } = useAsyncData(() => dailyRateRepo.getForDate(billDate), [billDate]);
+  const { data: dailyRates } = useAsyncData(() => dailyRateRepo.getRatesForDate(billDate), [billDate]);
+  const findPurchaseRate = (productId: string, unit: 'crate' | 'tray'): number | null => {
+    const found = dailyRates?.find((r) => r.product_id === productId && r.unit === unit && r.kind === 'purchase');
+    return found ? found.rate : null;
+  };
   const ratePrefillDateRef = useRef('');
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -114,17 +116,17 @@ export function S14_NewPurchaseScreen() {
   // Prefill line rates from the selected date's rate. Runs once per date so a
   // background data refresh (or a hand-edited rate) is never clobbered.
   useEffect(() => {
-    if (isEdit || !dailyRate) return;
+    if (isEdit || !dailyRates?.length) return;
     if (ratePrefillDateRef.current === billDate) return;
     ratePrefillDateRef.current = billDate;
     setLines((prev) =>
       prev.map((line) => {
-        if (line.rateTouched) return line;
-        const r = getRateForUnit(dailyRate, line.unit, 'purchase');
-        return { ...line, rate: r > 0 ? String(r) : '' };
+        if (line.rateTouched || line.unit === 'pc') return line;
+        const r = findPurchaseRate(line.productId, line.unit);
+        return r !== null ? { ...line, rate: r > 0 ? String(r) : '' } : line;
       })
     );
-  }, [dailyRate, billDate, isEdit]);
+  }, [dailyRates, billDate, isEdit]);
 
   const selectedSupplier = suppliers?.find((s) => s.id === supplierId);
 
@@ -182,12 +184,14 @@ export function S14_NewPurchaseScreen() {
   // Single fresh line used by "Save and add another"
   const createDefaultLine = (): PurchaseLineDraft => {
     const prod = products?.find((p) => p.id === prefillProductId) ?? products?.[0];
+    const rateUnit = prefillUnit === 'pc' ? 'tray' : prefillUnit;
+    const foundRate = findPurchaseRate(prod?.id ?? prefillProductId, rateUnit);
     return {
       productId: prod?.id ?? prefillProductId,
-      unit: prefillUnit,
+      unit: rateUnit,
       quantity: '1',
-      rate: dailyRate
-        ? String(getRateForUnit(dailyRate, prefillUnit, 'purchase') || '')
+      rate: foundRate !== null
+        ? String(foundRate || '')
         : prod
           ? String(prod.default_purchase_rate)
           : '0',
@@ -287,14 +291,14 @@ export function S14_NewPurchaseScreen() {
             </div>
             <div className="space-y-1.5">
               <span className="block text-[12px] font-medium text-muted">Unit (Egg)</span>
-              <div className="grid grid-cols-3 gap-2">
-                {EGG_BILL_UNITS.map((u) => (
+              <div className="grid grid-cols-2 gap-2">
+                {(['crate', 'tray'] as const).map((u) => (
                   <button
                     key={u}
                     type="button"
                     onClick={() => {
                       setLastUsedUnit(u);
-                      const nextRate = !line.rateTouched ? getRateForUnit(dailyRate, u, 'purchase') : null;
+                      const nextRate = !line.rateTouched ? findPurchaseRate(line.productId, u) : null;
                       updateLine(index, {
                         unit: u,
                         ...(nextRate !== null ? { rate: nextRate > 0 ? String(nextRate) : '' } : {}),
@@ -306,7 +310,7 @@ export function S14_NewPurchaseScreen() {
                         : 'bg-surface text-ink border-border-subtle'
                     }`}
                   >
-                    {u === 'crate' ? `Crate (${getUnitPackSize('crate')})` : u === 'tray' ? `Tray (${getUnitPackSize('tray')})` : 'Pc (1)'}
+                    {u === 'crate' ? `Crate (${getUnitPackSize('crate')})` : `Tray (${getUnitPackSize('tray')})`}
                   </button>
                 ))}
               </div>

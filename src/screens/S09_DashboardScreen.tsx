@@ -12,8 +12,8 @@ import { SyncStatusBadge } from '../components/SyncStatusBadge';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { formatHeaderDatePill, formatPKR, getGreeting, getTodayISODate, toIntegerPKR } from '../lib/formatters';
-import { formatPerEggRate, getUnitPackSize } from '../lib/eggUnits';
-import { dailyRateRepo, dashboardRepo } from '../repositories';
+import { dailyRateRepo, dashboardRepo, productRepo } from '../repositories';
+import type { DailyRateEntryInput } from '../repositories/interfaces';
 import { useUIStore } from '../store/uiStore';
 
 export function S09_DashboardScreen() {
@@ -22,74 +22,50 @@ export function S09_DashboardScreen() {
   const showToast = useUIStore((s) => s.showToast);
   const { data, loading } = useAsyncData(() => dashboardRepo.getSummary(), []);
   const today = getTodayISODate();
-  const { data: todayRate, reload: reloadRate } = useAsyncData(
-    () => dailyRateRepo.getForDate(today),
+  const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
+  const activeProducts = (products ?? []).filter((p) => p.is_active !== false);
+  const { data: todayRates, reload: reloadRate } = useAsyncData(
+    () => dailyRateRepo.getRatesForDate(today),
     []
   );
   const [showRateModal, setShowRateModal] = useState(false);
-  const [draftRate, setDraftRate] = useState({
-    sale_rate_crate: '0',
-    sale_rate_tray: '0',
-    sale_rate_piece: '0',
-    purchase_rate_crate: '0',
-    purchase_rate_tray: '0',
-    purchase_rate_piece: '0',
-  });
-  const [perEggSide, setPerEggSide] = useState<'sale' | 'purchase'>('sale');
-  const [perEggInput, setPerEggInput] = useState('');
+  const [draftRates, setDraftRates] = useState<
+    Record<string, { sale_crate: string; sale_tray: string; purchase_crate: string; purchase_tray: string }>
+  >({});
+
+  const findRate = (productId: string, unit: 'crate' | 'tray', kind: 'sale' | 'purchase') =>
+    todayRates?.find((r) => r.product_id === productId && r.unit === unit && r.kind === kind)?.rate ?? 0;
 
   const openRateModal = () => {
-    setDraftRate({
-      sale_rate_crate: String(todayRate?.sale_rate_crate ?? 0),
-      sale_rate_tray: String(todayRate?.sale_rate_tray ?? 0),
-      sale_rate_piece: String(todayRate?.sale_rate_piece ?? 0),
-      purchase_rate_crate: String(todayRate?.purchase_rate_crate ?? 0),
-      purchase_rate_tray: String(todayRate?.purchase_rate_tray ?? 0),
-      purchase_rate_piece: String(todayRate?.purchase_rate_piece ?? 0),
-    });
-    setPerEggInput('');
-    setShowRateModal(true);
-  };
-
-  const applyPerEggRate = () => {
-    const val = Number.parseFloat(perEggInput);
-    if (!Number.isFinite(val) || val < 0) return;
-    const crateRate = Math.round(val * getUnitPackSize('crate'));
-    const trayRate = Math.round(val * getUnitPackSize('tray'));
-    const pcRate = Math.round(val * getUnitPackSize('pc'));
-    if (perEggSide === 'sale') {
-      setDraftRate((p) => ({
-        ...p,
-        sale_rate_crate: String(crateRate),
-        sale_rate_tray: String(trayRate),
-        sale_rate_piece: String(pcRate),
-      }));
-    } else {
-      setDraftRate((p) => ({
-        ...p,
-        purchase_rate_crate: String(crateRate),
-        purchase_rate_tray: String(trayRate),
-        purchase_rate_piece: String(pcRate),
-      }));
+    const next: Record<string, { sale_crate: string; sale_tray: string; purchase_crate: string; purchase_tray: string }> = {};
+    for (const p of activeProducts) {
+      next[p.id] = {
+        sale_crate: String(findRate(p.id, 'crate', 'sale')),
+        sale_tray: String(findRate(p.id, 'tray', 'sale')),
+        purchase_crate: String(findRate(p.id, 'crate', 'purchase')),
+        purchase_tray: String(findRate(p.id, 'tray', 'purchase')),
+      };
     }
+    setDraftRates(next);
+    setShowRateModal(true);
   };
 
   const handleSaveRate = async (e: FormEvent) => {
     e.preventDefault();
-    await dailyRateRepo.setForDate(
-      {
-        rate_date: today,
-        sale_rate_crate: toIntegerPKR(draftRate.sale_rate_crate),
-        sale_rate_tray: toIntegerPKR(draftRate.sale_rate_tray),
-        sale_rate_piece: toIntegerPKR(draftRate.sale_rate_piece),
-        purchase_rate_crate: toIntegerPKR(draftRate.purchase_rate_crate),
-        purchase_rate_tray: toIntegerPKR(draftRate.purchase_rate_tray),
-        purchase_rate_piece: toIntegerPKR(draftRate.purchase_rate_piece),
-      },
-      user
-    );
+    const entries: DailyRateEntryInput[] = [];
+    for (const p of activeProducts) {
+      const d = draftRates[p.id];
+      if (!d) continue;
+      entries.push(
+        { product_id: p.id, unit: 'crate', kind: 'sale', rate: toIntegerPKR(d.sale_crate) },
+        { product_id: p.id, unit: 'tray', kind: 'sale', rate: toIntegerPKR(d.sale_tray) },
+        { product_id: p.id, unit: 'crate', kind: 'purchase', rate: toIntegerPKR(d.purchase_crate) },
+        { product_id: p.id, unit: 'tray', kind: 'purchase', rate: toIntegerPKR(d.purchase_tray) }
+      );
+    }
+    await dailyRateRepo.setRatesForDate(today, entries, user);
     await reloadRate();
-    showToast('Today\'s rate saved.');
+    showToast("Today's rate saved.");
     setShowRateModal(false);
   };
 
@@ -179,18 +155,18 @@ export function S09_DashboardScreen() {
           onClick={() => navigate('/ledger?tab=suppliers')}
         />
 
-        {/* Today's rate (Phase 4.1) */}
+        {/* Today's rate (Phase 3 per-product) */}
         <C08_KpiCard
           label="Today's rate"
           value={
-            todayRate
-              ? `${todayRate.sale_rate_tray} / ${todayRate.sale_rate_piece}`
+            activeProducts[0] && todayRates?.length
+              ? `${findRate(activeProducts[0].id, 'crate', 'sale')} / ${findRate(activeProducts[0].id, 'tray', 'sale')}`
               : 'Set rate'
           }
           subtitle={
-            todayRate
-              ? `Tray / piece • Buy ${todayRate.purchase_rate_tray} / ${todayRate.purchase_rate_piece}`
-              : 'Sale tray / piece — tap to update'
+            activeProducts[0] && todayRates?.length
+              ? `${activeProducts[0].name} Crate / Tray • Buy ${findRate(activeProducts[0].id, 'crate', 'purchase')} / ${findRate(activeProducts[0].id, 'tray', 'purchase')}`
+              : 'Crate / Tray — tap to update'
           }
           accent="warning"
           icon="item"
@@ -266,111 +242,59 @@ export function S09_DashboardScreen() {
             <p className="text-[12px] text-muted">
               {formatHeaderDatePill()} — used to prefill new sales and purchases. Always editable.
             </p>
-            <div className="bg-soft/60 rounded-xl p-2.5 flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-ink">Enter per-egg rate</span>
-                <div className="flex gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setPerEggSide('sale')}
-                    className={`px-2 py-0.5 rounded text-[11px] font-semibold ${perEggSide === 'sale' ? 'bg-primary text-white' : 'bg-surface text-muted'}`}
-                  >
-                    Sale
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPerEggSide('purchase')}
-                    className={`px-2 py-0.5 rounded text-[11px] font-semibold ${perEggSide === 'purchase' ? 'bg-primary text-white' : 'bg-surface text-muted'}`}
-                  >
-                    Purchase
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  step="0.1"
-                  min={0}
-                  placeholder="e.g. 28.5"
-                  value={perEggInput}
-                  onChange={(e) => setPerEggInput(e.target.value)}
-                  className="flex-1 h-8 px-2.5 rounded-lg bg-surface border border-border-subtle text-[12px]"
-                />
-                <C11_Button type="button" size="md" variant="soft" onClick={applyPerEggRate}>
-                  Apply
-                </C11_Button>
-              </div>
-              {Number.parseFloat(perEggInput) > 0 && (
-                <p className="text-[10px] text-muted">
-                  Crate: PKR {Math.round(Number.parseFloat(perEggInput) * getUnitPackSize('crate'))} · Tray: PKR {Math.round(Number.parseFloat(perEggInput) * getUnitPackSize('tray'))} · Pc: PKR {Math.round(Number.parseFloat(perEggInput))}
-                </p>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <C10_FormField
-                  label="Sale — crate (PKR)"
-                  type="number"
-                  min={0}
-                  value={draftRate.sale_rate_crate}
-                  onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_crate: e.target.value }))}
-                />
-                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.sale_rate_crate), getUnitPackSize('crate'))} per egg</p>
-              </div>
-              <div>
-                <C10_FormField
-                  label="Purchase — crate (PKR)"
-                  type="number"
-                  min={0}
-                  value={draftRate.purchase_rate_crate}
-                  onChange={(e) => setDraftRate((p) => ({ ...p, purchase_rate_crate: e.target.value }))}
-                />
-                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.purchase_rate_crate), getUnitPackSize('crate'))} per egg</p>
-              </div>
-              <div>
-                <C10_FormField
-                  label="Sale — tray (PKR)"
-                  type="number"
-                  min={0}
-                  value={draftRate.sale_rate_tray}
-                  onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_tray: e.target.value }))}
-                />
-                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.sale_rate_tray), getUnitPackSize('tray'))} per egg</p>
-              </div>
-              <div>
-                <C10_FormField
-                  label="Purchase — tray (PKR)"
-                  type="number"
-                  min={0}
-                  value={draftRate.purchase_rate_tray}
-                  onChange={(e) =>
-                    setDraftRate((p) => ({ ...p, purchase_rate_tray: e.target.value }))
-                  }
-                />
-                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.purchase_rate_tray), getUnitPackSize('tray'))} per egg</p>
-              </div>
-              <div>
-                <C10_FormField
-                  label="Sale — pc (PKR)"
-                  type="number"
-                  min={0}
-                  value={draftRate.sale_rate_piece}
-                  onChange={(e) => setDraftRate((p) => ({ ...p, sale_rate_piece: e.target.value }))}
-                />
-                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.sale_rate_piece), 1)} per egg</p>
-              </div>
-              <div>
-                <C10_FormField
-                  label="Purchase — pc (PKR)"
-                  type="number"
-                  min={0}
-                  value={draftRate.purchase_rate_piece}
-                  onChange={(e) =>
-                    setDraftRate((p) => ({ ...p, purchase_rate_piece: e.target.value }))
-                  }
-                />
-                <p className="text-[10px] text-muted mt-0.5">about PKR {formatPerEggRate(toIntegerPKR(draftRate.purchase_rate_piece), 1)} per egg</p>
-              </div>
+            <div className="flex flex-col gap-4 max-h-[60vh] overflow-y-auto pr-1">
+              {activeProducts.map((prod) => {
+                const d = draftRates[prod.id] ?? {
+                  sale_crate: '0',
+                  sale_tray: '0',
+                  purchase_crate: '0',
+                  purchase_tray: '0',
+                };
+                const updateField = (
+                  field: 'sale_crate' | 'sale_tray' | 'purchase_crate' | 'purchase_tray',
+                  val: string
+                ) => {
+                  setDraftRates((prev) => ({
+                    ...prev,
+                    [prod.id]: { ...d, [field]: val },
+                  }));
+                };
+                return (
+                  <div key={prod.id} className="rounded-xl bg-soft/60 p-3 flex flex-col gap-2">
+                    <p className="text-[13px] font-bold text-deep">{prod.name}</p>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <C10_FormField
+                        label="Sale — crate (PKR)"
+                        type="number"
+                        min={0}
+                        value={d.sale_crate}
+                        onChange={(e) => updateField('sale_crate', e.target.value)}
+                      />
+                      <C10_FormField
+                        label="Purchase — crate (PKR)"
+                        type="number"
+                        min={0}
+                        value={d.purchase_crate}
+                        onChange={(e) => updateField('purchase_crate', e.target.value)}
+                      />
+                      <C10_FormField
+                        label="Sale — tray (PKR)"
+                        type="number"
+                        min={0}
+                        value={d.sale_tray}
+                        onChange={(e) => updateField('sale_tray', e.target.value)}
+                      />
+                      <C10_FormField
+                        label="Purchase — tray (PKR)"
+                        type="number"
+                        min={0}
+                        value={d.purchase_tray}
+                        onChange={(e) => updateField('purchase_tray', e.target.value)}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             <div className="grid grid-cols-2 gap-3 pt-2">
               <C11_Button type="button" variant="soft" size="md" onClick={() => setShowRateModal(false)}>

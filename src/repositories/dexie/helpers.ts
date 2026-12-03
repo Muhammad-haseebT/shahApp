@@ -1,4 +1,6 @@
 import { db } from '../../db/database';
+import { EGG_PRODUCT_ID } from '../../lib/eggUnits';
+import type { ProductRecord } from '../../types/models';
 import { emitDataChanged } from '../../lib/dataEvents';
 import {
   validateDerivedDate,
@@ -200,4 +202,16 @@ export function computeSaleStatus(sale: SaleRecord): ComputedSaleStatus {
     return 'overdue';
   }
   return sale.paid_amount > 0 ? 'partial' : 'unpaid';
+}
+
+export async function resolveProduct(productId: string): Promise<ProductRecord | undefined> {
+  const direct = await db.products.get(productId);
+  if (direct && !direct.deleted_at) return direct;
+  if (productId === EGG_PRODUCT_ID) {
+    return (
+      (await db.products.filter((p) => p.deleted_at === null && p.name === 'Full').first()) ??
+      (await db.products.filter((p) => p.deleted_at === null).first())
+    );
+  }
+  return undefined;
 }

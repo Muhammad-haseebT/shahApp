@@ -12,7 +12,6 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import {
-  EGG_BILL_UNITS,
   EGG_PRODUCT_ID,
   getLastUsedUnit,
   getUnitPackSize,
@@ -252,8 +251,8 @@ export function NewEstimateScreen() {
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {EGG_BILL_UNITS.map((u) => (
+            <div className="grid grid-cols-2 gap-2">
+              {(['crate', 'tray'] as const).map((u) => (
                 <button
                   key={u}
                   type="button"
@@ -267,7 +266,7 @@ export function NewEstimateScreen() {
                       : 'bg-surface border-border-subtle text-muted'
                   }`}
                 >
-                  {u === 'crate' ? `Crate (${getUnitPackSize('crate')})` : u === 'tray' ? `Tray (${eggsPerTray} pcs)` : 'Pc (1)'}
+                  {u === 'crate' ? `Crate (${getUnitPackSize('crate')})` : `Tray (${eggsPerTray} pcs)`}
                 </button>
               ))}
             </div>

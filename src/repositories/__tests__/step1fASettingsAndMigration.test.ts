@@ -59,16 +59,14 @@ describe('Step 1f-A: Settings to Dexie & Migration Safety', () => {
     await persistAppSetting('eggs_per_tray', 24, TEST_USER);
     await persistAppSetting('trays_per_crate', 10, TEST_USER);
     await persistAppSetting('low_stock_threshold_pieces', 240, TEST_USER);
-    await dailyRateRepo.setForDate(
-      {
-        rate_date: '2026-11-02',
-        sale_rate_crate: 7200,
-        sale_rate_tray: 720,
-        sale_rate_piece: 30,
-        purchase_rate_crate: 6800,
-        purchase_rate_tray: 680,
-        purchase_rate_piece: 28,
-      },
+    await dailyRateRepo.setRatesForDate(
+      '2026-11-02',
+      [
+        { product_id: EGG_PRODUCT_ID, unit: 'crate', kind: 'sale', rate: 7200 },
+        { product_id: EGG_PRODUCT_ID, unit: 'tray', kind: 'sale', rate: 720 },
+        { product_id: EGG_PRODUCT_ID, unit: 'crate', kind: 'purchase', rate: 6800 },
+        { product_id: EGG_PRODUCT_ID, unit: 'tray', kind: 'purchase', rate: 680 },
+      ],
       TEST_USER
     );
 
@@ -95,8 +93,8 @@ describe('Step 1f-A: Settings to Dexie & Migration Safety', () => {
     expect(getEggsPerTray()).toBe(24);
     expect(getTraysPerCrate()).toBe(10);
     expect(getLowStockThresholdPieces()).toBe(240);
-    const rate = await dailyRateRepo.getForDate('2026-11-02');
-    expect(rate?.sale_rate_crate).toBe(7200);
+    const rate = await dailyRateRepo.getRateFor('2026-11-02', EGG_PRODUCT_ID, 'crate', 'sale');
+    expect(rate).toBe(7200);
     const integrity = await productRepo.checkStockLedgerIntegrity();
     expect(integrity.ok).toBe(true);
     expect(integrity.issues).toEqual([]);

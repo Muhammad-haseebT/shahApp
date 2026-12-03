@@ -8,7 +8,6 @@ import {
   formatPerEggRate,
   formatStock,
   formatUnitDescription,
-  getRateForUnit,
   setEggsPerTray,
   setTraysPerCrate,
 } from '../../lib/eggUnits';
@@ -159,21 +158,19 @@ describe('Step 1: Units, Rate Card & Stock Integrity', () => {
     expect(formatUnitDescription('pc', 1)).toBe('Egg (Piece)');
   });
 
-  it('resolves crate/tray/pc rates from dailyRate and formats per-egg rate', async () => {
-    const rate = await dailyRateRepo.setForDate(
-      {
-        rate_date: '2026-11-02',
-        sale_rate_crate: 10800,
-        sale_rate_tray: 900,
-        sale_rate_piece: 32,
-        purchase_rate_crate: 10080,
-        purchase_rate_tray: 840,
-        purchase_rate_piece: 29,
-      },
+  it('resolves crate/tray rates from dailyRateRepo and formats per-egg rate', async () => {
+    await dailyRateRepo.setRatesForDate(
+      '2026-11-02',
+      [
+        { product_id: EGG_PRODUCT_ID, unit: 'crate', kind: 'sale', rate: 10800 },
+        { product_id: EGG_PRODUCT_ID, unit: 'tray', kind: 'sale', rate: 900 },
+        { product_id: EGG_PRODUCT_ID, unit: 'crate', kind: 'purchase', rate: 10080 },
+        { product_id: EGG_PRODUCT_ID, unit: 'tray', kind: 'purchase', rate: 840 },
+      ],
       TEST_USER
     );
-    expect(getRateForUnit(rate, 'crate', 'sale')).toBe(10800);
-    expect(getRateForUnit(rate, 'tray', 'purchase')).toBe(840);
+    expect(await dailyRateRepo.getRateFor('2026-11-02', EGG_PRODUCT_ID, 'crate', 'sale')).toBe(10800);
+    expect(await dailyRateRepo.getRateFor('2026-11-02', EGG_PRODUCT_ID, 'tray', 'purchase')).toBe(840);
     expect(formatPerEggRate(10800, 360)).toBe('30.0');
   });
 });

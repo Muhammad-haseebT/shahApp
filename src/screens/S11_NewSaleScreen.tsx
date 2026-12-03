@@ -19,13 +19,11 @@ import { generateEstimatePdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
 import { useUIStore } from '../store/uiStore';
 import { SuccessModal } from './SuccessModal';
 import {
-  EGG_BILL_UNITS,
   EGG_PRODUCT_ID,
   formatPerEggRate,
   formatStock,
   getEggsPerTray,
   getLastUsedUnit,
-  getRateForUnit,
   getUnitPackSize,
   normalizeEggUnit,
   setLastUsedUnit,
@@ -73,7 +71,11 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
   const [billDate, setBillDate] = useState(getTodayISODate());
   const [manualNumber, setManualNumber] = useState('');
   // Rate in effect for the selected bill date (latest daily rate on or before it)
-  const { data: dailyRate } = useAsyncData(() => dailyRateRepo.getForDate(billDate), [billDate]);
+  const { data: dailyRates } = useAsyncData(() => dailyRateRepo.getRatesForDate(billDate), [billDate]);
+  const findSaleRate = (productId: string, unit: 'crate' | 'tray'): number | null => {
+    const found = dailyRates?.find((r) => r.product_id === productId && r.unit === unit && r.kind === 'sale');
+    return found ? found.rate : null;
+  };
   const ratePrefillDateRef = useRef('');
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -164,17 +166,17 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
   // Prefill line rates from the selected date's rate. Runs once per date so a
   // background data refresh (or a hand-edited rate) is never clobbered.
   useEffect(() => {
-    if (isEdit || fromEstimateId || !dailyRate) return;
+    if (isEdit || fromEstimateId || !dailyRates?.length) return;
     if (ratePrefillDateRef.current === billDate) return;
     ratePrefillDateRef.current = billDate;
     setLines((prev) =>
       prev.map((line) => {
-        if (line.rateTouched) return line;
-        const r = getRateForUnit(dailyRate, line.unit, 'sale');
-        return { ...line, rate: r > 0 ? String(r) : '' };
+        if (line.rateTouched || line.unit === 'pc') return line;
+        const r = findSaleRate(line.productId, line.unit);
+        return r !== null ? { ...line, rate: r > 0 ? String(r) : '' } : line;
       })
     );
-  }, [dailyRate, billDate, isEdit, fromEstimateId]);
+  }, [dailyRates, billDate, isEdit, fromEstimateId]);
 
   const selectedCustomer = customers?.find((c) => c.id === customerId);
 
@@ -248,14 +250,15 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
 
   // Single fresh line used by "Save and add another"
   const createDefaultLine = (): SaleLineDraft => {
-    const productId = searchParams.get('productId') ?? EGG_PRODUCT_ID;
+    const productId = searchParams.get('productId') ?? products?.[0]?.id ?? EGG_PRODUCT_ID;
     const prod = products?.find((p) => p.id === productId) ?? products?.[0];
+    const trayRate = findSaleRate(prod?.id ?? productId, 'tray');
     return {
       productId: prod?.id ?? productId,
       unit: 'tray',
       quantity: '1',
-      rate: dailyRate
-        ? String(dailyRate.sale_rate_tray)
+      rate: trayRate !== null
+        ? String(trayRate)
         : prod
           ? String(prod.default_sale_rate)
           : '0',
@@ -502,14 +505,14 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
 
             <div className="space-y-1.5">
               <span className="block text-[12px] font-medium text-muted">Unit (Egg)</span>
-              <div className="grid grid-cols-3 gap-2">
-                {EGG_BILL_UNITS.map((u) => (
+              <div className="grid grid-cols-2 gap-2">
+                {(['crate', 'tray'] as const).map((u) => (
                   <button
                     key={u}
                     type="button"
                     onClick={() => {
                       setLastUsedUnit(u);
-                      const nextRate = !line.rateTouched ? getRateForUnit(dailyRate, u, 'sale') : null;
+                      const nextRate = !line.rateTouched ? findSaleRate(line.productId, u) : null;
                       updateLine(index, {
                         unit: u,
                         ...(nextRate !== null ? { rate: nextRate > 0 ? String(nextRate) : '' } : {}),
@@ -521,7 +524,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
                         : 'bg-surface text-ink border-border-subtle'
                     }`}
                   >
-                    {u === 'crate' ? `Crate (${getUnitPackSize('crate')})` : u === 'tray' ? `Tray (${getUnitPackSize('tray')})` : 'Pc (1)'}
+                    {u === 'crate' ? `Crate (${getUnitPackSize('crate')})` : `Tray (${getUnitPackSize('tray')})`}
                   </button>
                 ))}
               </div>

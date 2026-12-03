@@ -54,14 +54,27 @@ export async function seedDatabaseIfEmpty(): Promise<void> {
 
   const products: ProductRecord[] = [
     {
-      id: 'prod_egg',
-      name: 'Egg',
-      sku: 'EGG-01',
+      id: generateUUID(),
+      name: 'Full',
+      sku: 'EGG-FULL',
       unit: 'pcs',
       default_sale_rate: 850,
       default_purchase_rate: 780,
       reorder_level: 300,
-      note: 'Single egg product (stock tracked in pieces)',
+      note: 'Full egg product (stock tracked in pieces)',
+      is_active: true,
+      ...baseMeta(nowIso),
+    },
+    {
+      id: generateUUID(),
+      name: 'Gram',
+      sku: 'EGG-GRAM',
+      unit: 'pcs',
+      default_sale_rate: 800,
+      default_purchase_rate: 730,
+      reorder_level: 300,
+      note: 'Gram egg product (stock tracked in pieces)',
+      is_active: true,
       ...baseMeta(nowIso),
     },
   ];

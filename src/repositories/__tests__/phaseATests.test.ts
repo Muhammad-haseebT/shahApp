@@ -32,9 +32,8 @@ describe('Phase A — Cleanup, Opening Balance, and Reports Performance', () => 
 
   it('A1: seeds only the locked Egg product, roles, user, counters — zero dummy customers/suppliers/bills', async () => {
     const products = await productRepo.getAllWithStock();
-    expect(products).toHaveLength(1);
-    expect(products[0].id).toBe(EGG_PRODUCT_ID);
-    expect(products[0].name).toBe('Egg');
+    expect(products).toHaveLength(2);
+    expect(products.map((p) => p.name).sort()).toEqual(['Full', 'Gram']);
 
     expect(await db.customers.count()).toBe(0);
     expect(await db.suppliers.count()).toBe(0);
@@ -50,7 +49,7 @@ describe('Phase A — Cleanup, Opening Balance, and Reports Performance', () => 
 
     await eraseAllLocalData();
     expect(await db.customers.count()).toBe(0);
-    expect(await db.products.count()).toBe(1);
+    expect(await db.products.count()).toBe(2);
   });
 
   it('A3: opening balance supports positive and negative signed PKR without clamping for customers and suppliers', async () => {

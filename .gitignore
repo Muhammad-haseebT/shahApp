@@ -4,3 +4,4 @@ dist
 .env*
 supabase/.env.migrations
 supabase/OWNER_LOGIN.txt
+agency_agents

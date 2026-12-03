@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../db/database';
 import { seedDatabaseIfEmpty } from '../../db/seed';
 import { EGG_PRODUCT_ID, formatStock, getEggsPerTray, toBasePieces } from '../../lib/eggUnits';
-import { customerRepo, purchaseRepo, saleRepo, supplierRepo } from '../index';
+import { customerRepo, productRepo, purchaseRepo, saleRepo, supplierRepo } from '../index';
 import type { CurrentUser } from '../../types/models';
 
 const USER: CurrentUser = {
@@ -149,11 +149,7 @@ describe('Step 1 — Form validation & stock banner', () => {
     expect(ownPieces).toBe(60); // 2 trays × 30
 
     // Available for edit = current stock + own pieces (original quantity not double-counted)
-    const allMovs = await db.stock_movements
-      .where('product_id').equals(EGG_PRODUCT_ID)
-      .filter((m) => m.deleted_at === null)
-      .toArray();
-    const currentStock = allMovs.reduce((sum, m) => sum + m.quantity, 0);
+    const currentStock = (await productRepo.getByIdWithStock(EGG_PRODUCT_ID))?.stock_qty ?? 0;
     const editAvailable = currentStock + ownPieces;
     // Before the sale we had 0 stock (seed has no stock movements); after sale = -60
     // edit available = -60 + 60 = 0 (the original sale is credited back)

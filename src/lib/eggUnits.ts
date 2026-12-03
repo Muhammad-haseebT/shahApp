@@ -205,17 +205,21 @@ export function formatStock(
   return `${sign}${parts.join(' + ')}`;
 }
 
-export function formatUnitDescription(unit: EggBillUnit | string, packSize?: number): string {
+export function formatUnitDescription(
+  unit: EggBillUnit | string,
+  packSize?: number,
+  productName?: string
+): string {
   const norm = normalizeEggUnit(unit);
   if (norm === 'crate') {
     const size = packSize && packSize > 1 ? Math.round(packSize) : UNIT_REGISTRY.crate.getPackSize();
-    return `Egg (Crate of ${size})`;
+    return productName ? `${productName} - Crate of ${size}` : `Egg (Crate of ${size})`;
   }
   if (norm === 'tray') {
     const size = packSize && packSize > 1 ? Math.round(packSize) : UNIT_REGISTRY.tray.getPackSize();
-    return `Egg (Tray of ${size})`;
+    return productName ? `${productName} - Tray of ${size}` : `Egg (Tray of ${size})`;
   }
-  return 'Egg (Piece)';
+  return productName ? `${productName} - Piece` : 'Egg (Piece)';
 }
 
 export function formatPerEggRate(unitRate: number, packSize: number): string {

@@ -66,16 +66,14 @@ describe('Step 1f-B: Component Tests (RTL + fake-indexeddb)', () => {
 
   it('S11 uses sale_rate_* and S14 uses purchase_rate_* across crate/tray/pc, keeps hand-edited rate, and shows hint when missing', async () => {
     const today = getTodayISODate();
-    await dailyRateRepo.setForDate(
-      {
-        rate_date: today,
-        sale_rate_crate: 10800,
-        sale_rate_tray: 900,
-        sale_rate_piece: 32,
-        purchase_rate_crate: 10080,
-        purchase_rate_tray: 840,
-        purchase_rate_piece: 29,
-      },
+    await dailyRateRepo.setRatesForDate(
+      today,
+      [
+        { product_id: EGG_PRODUCT_ID, unit: 'crate', kind: 'sale', rate: 10800 },
+        { product_id: EGG_PRODUCT_ID, unit: 'tray', kind: 'sale', rate: 900 },
+        { product_id: EGG_PRODUCT_ID, unit: 'crate', kind: 'purchase', rate: 10080 },
+        { product_id: EGG_PRODUCT_ID, unit: 'tray', kind: 'purchase', rate: 840 },
+      ],
       TEST_USER
     );
 
@@ -94,10 +92,6 @@ describe('Step 1f-B: Component Tests (RTL + fake-indexeddb)', () => {
     fireEvent.click(s11.getByRole('button', { name: /Tray \(30\)/i }));
     await waitFor(() => {
       expect((s11.getByLabelText('Rate (PKR)') as HTMLInputElement).value).toBe('900');
-    });
-    fireEvent.click(s11.getByRole('button', { name: /Pc \(1\)/i }));
-    await waitFor(() => {
-      expect((s11.getByLabelText('Rate (PKR)') as HTMLInputElement).value).toBe('32');
     });
     // Hand-edit rate -> rateTouched protects it on unit toggle
     fireEvent.change(s11.getByLabelText('Rate (PKR)'), { target: { value: '35' } });
@@ -119,10 +113,6 @@ describe('Step 1f-B: Component Tests (RTL + fake-indexeddb)', () => {
     fireEvent.click(s14.getByRole('button', { name: /Tray \(30\)/i }));
     await waitFor(() => {
       expect((s14.getByLabelText('Rate (PKR)') as HTMLInputElement).value).toBe('840');
-    });
-    fireEvent.click(s14.getByRole('button', { name: /Pc \(1\)/i }));
-    await waitFor(() => {
-      expect((s14.getByLabelText('Rate (PKR)') as HTMLInputElement).value).toBe('29');
     });
     s14.unmount();
   });
@@ -155,19 +145,17 @@ describe('Step 1f-B: Component Tests (RTL + fake-indexeddb)', () => {
     fireEvent.change(screen.getByLabelText('Sale — crate (PKR)'), { target: { value: '11000' } });
     fireEvent.change(screen.getByLabelText('Purchase — crate (PKR)'), { target: { value: '10200' } });
     fireEvent.change(screen.getByLabelText('Sale — tray (PKR)'), { target: { value: '920' } });
-    fireEvent.change(screen.getByLabelText('Purchase — tray (PKR)'), { target: { value: '850' } });
-    fireEvent.change(screen.getByLabelText('Sale — pc (PKR)'), { target: { value: '33' } });
-    fireEvent.change(screen.getByLabelText('Purchase — pc (PKR)'), { target: { value: '30' } });
+    fireEvent.change(screen.getAllByLabelText('Purchase — tray (PKR)')[0], { target: { value: '850' } });
 
     fireEvent.click(screen.getByRole('button', { name: /^Save$/i }));
     await waitFor(async () => {
-      const saved = await dailyRateRepo.getForDate(getTodayISODate());
-      expect(saved?.sale_rate_crate).toBe(11000);
-      expect(saved?.purchase_rate_crate).toBe(10200);
-      expect(saved?.sale_rate_tray).toBe(920);
-      expect(saved?.purchase_rate_tray).toBe(850);
-      expect(saved?.sale_rate_piece).toBe(33);
-      expect(saved?.purchase_rate_piece).toBe(30);
+      const today = getTodayISODate();
+      const products = await productRepo.getAllWithStock();
+      const fullId = products[0].id;
+      expect(await dailyRateRepo.getRateFor(today, fullId, 'crate', 'sale')).toBe(11000);
+      expect(await dailyRateRepo.getRateFor(today, fullId, 'crate', 'purchase')).toBe(10200);
+      expect(await dailyRateRepo.getRateFor(today, fullId, 'tray', 'sale')).toBe(920);
+      expect(await dailyRateRepo.getRateFor(today, fullId, 'tray', 'purchase')).toBe(850);
     });
   });
 
@@ -239,8 +227,8 @@ describe('Step 1f-B: Component Tests (RTL + fake-indexeddb)', () => {
     // Add Line 3: 10 pc (10) -> total 820, stock after = 180 (6 trays)
     fireEvent.click(screen.getByRole('button', { name: /Add another item/i }));
     const qtyInputs3 = screen.getAllByLabelText('Quantity');
-    const pcButtons = screen.getAllByRole('button', { name: /Pc \(1\)/i });
-    fireEvent.click(pcButtons[2]);
+    const trayButtons3 = screen.getAllByRole('button', { name: /Tray \(30\)/i });
+    fireEvent.click(trayButtons3[2]);
     fireEvent.change(qtyInputs3[2], { target: { value: '10' } });
 
     await waitFor(() => {

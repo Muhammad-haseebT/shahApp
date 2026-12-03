@@ -42,6 +42,7 @@ export interface ProductRecord extends BaseRecord {
   default_purchase_rate: number; // integer PKR
   reorder_level: number;
   note: string;
+  is_active?: boolean;
 }
 
 export interface ProductWithStock extends ProductRecord {
@@ -228,14 +229,15 @@ export interface CounterRecord extends BaseRecord {
   next_seq: number;
 }
 
+export type RateUnit = 'crate' | 'tray';
+export type RateKind = 'sale' | 'purchase';
+
 export interface DailyRateRecord extends BaseRecord {
   rate_date: string; // YYYY-MM-DD
-  sale_rate_crate?: number; // integer PKR
-  sale_rate_tray: number; // integer PKR
-  sale_rate_piece: number;
-  purchase_rate_crate?: number; // integer PKR
-  purchase_rate_tray: number;
-  purchase_rate_piece: number;
+  product_id: string;
+  unit: RateUnit;
+  kind: RateKind;
+  rate: number; // integer PKR
 }
 
 export interface AppSettingRecord extends BaseRecord {

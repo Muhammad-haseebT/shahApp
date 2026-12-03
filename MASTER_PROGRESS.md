@@ -1,21 +1,21 @@
 # MASTER_PROGRESS.md
 
-## Current Phase: Phase 2 Complete -> Ready for Phase 3
+## Current Phase: Phase 3 Complete -> Ready for Phase 4
 
-### Phase 2 Status Table
+### Phase 3 Status Table
 | Item | Status | Evidence |
 | --- | --- | --- |
-| `useSmartBack` hook & `C03_Header` integration | DONE | `src/hooks/useSmartBack.ts`, `src/components/C03_Header.tsx` |
-| `replace: true` on new sale -> bill detail, search `?q=` persistence | DONE | `src/screens/S11_NewSaleScreen.tsx`, `src/screens/S39_SearchScreen.tsx` |
-| `formatQty(qty, unit)` & `formatLineSummary(lines)` helpers + bill detail screens | DONE | `src/lib/eggUnits.ts`, `S12_SaleBillDetailScreen.tsx`, `S15_PurchaseBillDetailScreen.tsx`, `EstimateDetailScreen.tsx`, `src/lib/__tests__/phase2UnitLabels.test.ts` |
-| Playwright navigation & unit-label journey (390x844) | DONE | `e2e/phase2-nav-and-labels.spec.ts` (4/4 journeys passed) |
+| Seed `Full` and `Gram` with UUIDs + Dexie v8 migration | DONE | `src/db/database.ts` (`version(8)`), `src/db/seed.ts`, `src/types/models.ts` |
+| Normalized `daily_rates` `(rate_date, product_id, unit, kind, rate)` | DONE | `src/repositories/dexie/dailyRateRepo.ts`, `src/repositories/interfaces.ts`, `src/repositories/__tests__/phase41DailyRate.test.ts` |
+| S11, S14, NewEstimateScreen: Crate/Tray only + per-product rate autofill; Daily Rate modal per product | DONE | `S09_DashboardScreen.tsx`, `S11_NewSaleScreen.tsx`, `S14_NewPurchaseScreen.tsx`, `NewEstimateScreen.tsx` |
+| Legacy `prod_egg`/`Egg` compatibility + `formatUnitDescription` | DONE | `resolveProduct` in `src/repositories/dexie/helpers.ts`, `src/lib/eggUnits.ts` |
 | `npm run typecheck` | DONE | `tsc --noEmit` exited with code 0 |
-| `npx vitest run src` | DONE | `24 passed (24)`, `135 passed (135)` |
+| `npx vitest run src` | DONE | `24 passed (24)`, `129 passed (129)` |
 | `npm run build` | DONE | `tsc -b && vite build` exited with code 0 |
-| `npm run test:e2e -- --workers=1` | DONE | `29 passed (40.5s)` |
+| `npm run test:e2e -- --workers=1` | DONE | `29 passed (40.7s)` |
 
 ### Next Step
-- Phase 3: Two products (Full and Grams), no `pc` on sale/purchase/estimate, per-product rate card.
+- Phase 4: Signature upload, browser background removal/auto-crop/downscale, per-document toggles, and PDF rendering.
 
 ### Open Questions
 - None.

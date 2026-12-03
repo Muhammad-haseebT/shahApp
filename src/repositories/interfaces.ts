@@ -261,21 +261,25 @@ export interface InvoiceCounterInfo {
   has_sales: boolean;
 }
 
-export interface DailyRateInput {
-  rate_date: string; // YYYY-MM-DD
-  sale_rate_crate?: number;
-  sale_rate_tray: number;
-  sale_rate_piece: number;
-  purchase_rate_crate?: number;
-  purchase_rate_tray: number;
-  purchase_rate_piece: number;
+export interface DailyRateEntryInput {
+  product_id: string;
+  unit: 'crate' | 'tray';
+  kind: 'sale' | 'purchase';
+  rate: number;
 }
 
 export interface IDailyRateRepo {
-  /** Latest rate on or before `date` (the rate in effect for that date), or null. */
-  getForDate(date: string): Promise<DailyRateRecord | null>;
-  /** Create or update the rate row for exactly `date`. */
-  setForDate(input: DailyRateInput, user: CurrentUser): Promise<DailyRateRecord>;
+  /** Latest rate on or before `date` for a specific product, unit, and kind. */
+  getRateFor(
+    date: string,
+    productId: string,
+    unit: 'crate' | 'tray',
+    kind: 'sale' | 'purchase'
+  ): Promise<number | null>;
+  /** All effective rates on or before `date` (latest per product+unit+kind). */
+  getRatesForDate(date: string): Promise<DailyRateRecord[]>;
+  /** Save all rate entries for `date` in a single rw transaction. */
+  setRatesForDate(date: string, entries: DailyRateEntryInput[], user: CurrentUser): Promise<void>;
 }
 
 export interface ISettingsRepo {
