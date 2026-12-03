@@ -67,6 +67,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
     { productId: searchParams.get('productId') ?? EGG_PRODUCT_ID, unit: getLastUsedUnit(), quantity: '1', rate: '0' },
   ]);
   const [paidAmount, setPaidAmount] = useState('0');
+  const [discountAmount, setDiscountAmount] = useState('0');
   const [dueDate, setDueDate] = useState(addDaysISODate(getTodayISODate(), 7));
   const [billDate, setBillDate] = useState(getTodayISODate());
   const [manualNumber, setManualNumber] = useState('');
@@ -192,7 +193,9 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
     };
   });
 
-  const totalAmount = computedLines.reduce((sum, l) => sum + l.lineTotal, 0);
+  const subtotalAmount = computedLines.reduce((sum, l) => sum + l.lineTotal, 0);
+  const discountNum = Math.max(0, toIntegerPKR(discountAmount));
+  const totalAmount = Math.max(0, subtotalAmount - discountNum);
   const paidNum = Math.max(0, toIntegerPKR(paidAmount));
   const paidError = paidNum > totalAmount
     ? `Paid amount cannot exceed bill total (PKR ${totalAmount.toLocaleString('en-PK')})`
@@ -372,6 +375,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
         bill_date: billDate,
         due_date: dueDate,
         paid_amount: paidNum,
+        discount_amount: discountNum,
         from_estimate_id: fromEstimateId ?? undefined,
         manual_number: manualNumber.trim() || undefined,
         items: computedLines.map((l) => ({
