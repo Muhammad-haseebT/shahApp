@@ -25,6 +25,7 @@ if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1])))
   const findings = [];
   for (const f of files) {
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) continue;
+    if (f === 'src/lib/__tests__/secretScan.test.ts') continue;
     if (/\.(png|jpg|jpeg|pdf|woff2?|ico|svg)$/i.test(f)) continue;
     const content = fs.readFileSync(f, 'utf8');
     const hits = scanTextForSecrets(content);
