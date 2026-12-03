@@ -85,6 +85,14 @@ export function S09_DashboardScreen() {
             <SyncStatusBadge />
             <button
               type="button"
+              onClick={() => navigate('/search')}
+              aria-label="Search"
+              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-soft flex items-center justify-center text-primary active:scale-95 transition-transform"
+            >
+              <Icon name="search" size={18} className="text-primary" />
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('/settings')}
               aria-label="Open Settings"
               className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-soft flex items-center justify-center text-primary active:scale-95 transition-transform"
