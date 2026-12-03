@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { StockActionSheet } from '../components/StockActionSheet';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
 import { C04_SearchInput } from '../components/C04_SearchInput';
@@ -15,6 +16,7 @@ import { formatStock, getEggsPerTray } from '../lib/eggUnits';
 
 export function S17_ItemStockHistoryScreen() {
   const { id } = useParams<{ id: string }>();
+  const [sheetOpen, setSheetOpen] = useState(false);
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 200);
@@ -102,10 +104,11 @@ export function S17_ItemStockHistoryScreen() {
 
         {/* Action Row */}
         <div className="mt-auto grid grid-cols-2 gap-3 pt-2">
-          <C11_Button size="md" onClick={() => navigate(`/stock/entry?productId=${id}`)}>Add stock</C11_Button>
+          <C11_Button size="md" onClick={() => setSheetOpen(true)}>Add / Adjust stock</C11_Button>
           <C11_Button size="md" variant="soft" onClick={() => navigate(`/sales/new?productId=${id}`)}>Record sale</C11_Button>
         </div>
       </div>
+      <StockActionSheet open={sheetOpen} onClose={() => setSheetOpen(false)} productId={id} />
     </C01_MobileShell>
   );
 }

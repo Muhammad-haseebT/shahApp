@@ -1,21 +1,21 @@
 # MASTER_PROGRESS.md
 
-## Current Phase: Phase 5 Complete -> Ready for Phase 6
+## Current Phase: Phase 6 Complete -> Ready for Phase 7
 
-### Phase 5 Status Table
+### Phase 6 Status Table
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Root cause diagnosed | DONE | `S12_SaleBillDetailScreen.tsx` had `await` before `openWhatsApp` and `navigator.share`, losing transient user activation |
-| Synchronous WhatsApp handler + party/lines with units | DONE | `src/lib/whatsapp.ts` (`buildInvoiceShareText` with `partyName` & `lines`), `S12_SaleBillDetailScreen.tsx` (zero `await`s in `handleShareWhatsApp`) |
-| Pre-generated PDF blob for Share (`Preparing PDF` -> `Share`) | DONE | `S12_SaleBillDetailScreen.tsx` (`useEffect` pre-generates `cachedPdf`) |
-| Playwright Share & WhatsApp test | DONE | `e2e/phase5-share-whatsapp.spec.ts` (passed) |
+| `StockActionSheet` used by S16 & S17 (`Add / Adjust stock`) | DONE | `src/components/StockActionSheet.tsx`, `S16_StockManagementScreen.tsx`, `S17_ItemStockHistoryScreen.tsx` |
+| `Purchases >` link on S16 + Dashboard `Browse` section (`Sales`, `Purchases`, `Estimates`, `Customers`, `Suppliers`, `Expenses`) | DONE | `S16_StockManagementScreen.tsx`, `S09_DashboardScreen.tsx` |
+| `Full` / `Gram` egg type selector on S11 & S14 with per-product rate autofill | DONE | `S11_NewSaleScreen.tsx`, `S14_NewPurchaseScreen.tsx` |
+| Playwright navigation & screenshots in `docs/screens/` | DONE | `e2e/phase6-navigation.spec.ts`, `docs/screens/dashboard.png`, `docs/screens/stock-sheet.png`, `docs/screens/purchase-egg-types.png` |
 | `npm run typecheck` | DONE | `tsc --noEmit` exited with code 0 |
 | `npx vitest run src` | DONE | `25 passed (25)`, `132 passed (132)` |
 | `npm run build` | DONE | `tsc -b && vite build` exited with code 0 |
-| `npm run test:e2e -- --workers=1` | DONE | `30 passed (39.9s)` |
+| `npm run test:e2e -- --workers=1` | DONE | `31 passed (42.4s)` |
 
 ### Next Step
-- Phase 6: Navigation and Dashboard (`StockActionSheet`, Purchases link on S16, Dashboard quick actions & Browse section, bottom-nav highlight map).
+- Phase 7: Flexible pricing and discounts (sales and estimates).
 
 ### Open Questions
 - None.

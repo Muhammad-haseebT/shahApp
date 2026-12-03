@@ -192,6 +192,32 @@ export function S09_DashboardScreen() {
           </div>
         </div>
 
+        {/* Browse */}
+        <div className="flex flex-col gap-3 mt-1">
+          <C06_SectionHeader title="Browse" />
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                ['Sales', '/sales'],
+                ['Purchases', '/purchases'],
+                ['Estimates', '/estimates'],
+                ['Customers', '/customers'],
+                ['Suppliers', '/suppliers'],
+                ['Expenses', '/expenses'],
+              ] as const
+            ).map(([label, route]) => (
+              <button
+                key={route}
+                type="button"
+                onClick={() => navigate(route)}
+                className="min-h-[44px] px-2 rounded-xl bg-surface border border-border-subtle text-[13px] font-medium text-ink hover:bg-soft transition-colors"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Recent Transactions */}
         <div className="flex flex-col gap-3 mt-1">
           <C06_SectionHeader title="Recent transactions" />

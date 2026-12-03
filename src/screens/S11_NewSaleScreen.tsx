@@ -504,6 +504,37 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
             </div>
 
             <div className="space-y-1.5">
+              <span className="block text-[12px] font-medium text-muted">Egg type</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(products ?? []).filter((p) => p.is_active !== false).map((prod) => (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    onClick={() => {
+                      const unitForRate = line.unit === 'pc' ? 'tray' : line.unit;
+                      const nextRate = !line.rateTouched ? findSaleRate(prod.id, unitForRate) : null;
+                      updateLine(index, {
+                        productId: prod.id,
+                        ...(nextRate !== null
+                          ? { rate: nextRate > 0 ? String(nextRate) : '' }
+                          : !line.rateTouched
+                            ? { rate: String(prod.default_sale_rate) }
+                            : {}),
+                      });
+                    }}
+                    className={`min-h-[44px] rounded-xl text-[13px] font-semibold border transition-colors ${
+                      line.productId === prod.id
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-surface text-ink border-border-subtle'
+                    }`}
+                  >
+                    {prod.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
               <span className="block text-[12px] font-medium text-muted">Unit (Egg)</span>
               <div className="grid grid-cols-2 gap-2">
                 {(['crate', 'tray'] as const).map((u) => (
