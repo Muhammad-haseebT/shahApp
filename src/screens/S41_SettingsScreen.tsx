@@ -7,6 +7,7 @@ import { C06_SectionHeader } from '../components/C06_SectionHeader';
 import { C10_FormField } from '../components/C10_FormField';
 import { C11_Button } from '../components/C11_Button';
 import { Icon } from '../components/Icon';
+import { db } from '../db/database';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { getStoredAuthMeta, isSupabaseConfigured } from '../lib/authSession';
@@ -670,17 +671,30 @@ export function S41_SettingsScreen() {
                     {entry.error_message || 'Sync failed'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await retryFailedSyncEntry(entry.id);
-                    await reloadFailedSyncs();
-                    showToast('Retrying sync entry...');
-                  }}
-                  className="min-h-[34px] px-3 rounded-lg bg-soft text-primary text-[12px] font-semibold shrink-0"
-                >
-                  Retry
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await retryFailedSyncEntry(entry.id);
+                      await reloadFailedSyncs();
+                      showToast('Retrying sync entry...');
+                    }}
+                    className="min-h-[34px] px-3 rounded-lg bg-soft text-primary text-[12px] font-semibold shrink-0"
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await db.sync_queue.delete(entry.id);
+                      await reloadFailedSyncs();
+                      showToast('Dismissed sync entry');
+                    }}
+                    className="min-h-[34px] px-2.5 rounded-lg bg-surface-alt text-muted text-[12px] font-semibold shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                </div>
               </div>
             ))
           )}
