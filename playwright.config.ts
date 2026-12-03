@@ -9,9 +9,16 @@ export default defineConfig({
   projects: [
     {
       name: 'local',
-      testIgnore: /negative-control\.spec\.ts/,
+      testIgnore: /negative-control\.spec\.ts|phase12-offline\.spec\.ts/,
       use: {
         baseURL: 'http://localhost:4180',
+      },
+    },
+    {
+      name: 'preview-offline',
+      testMatch: /phase12-offline\.spec\.ts/,
+      use: {
+        baseURL: 'http://localhost:4182',
       },
     },
     {
@@ -42,6 +49,12 @@ export default defineConfig({
         VITE_SUPABASE_URL: 'https://example-project.supabase.co',
         VITE_SUPABASE_ANON_KEY: 'dummy',
       },
+    },
+    {
+      command: 'npm run preview -- --port 4182',
+      url: 'http://localhost:4182',
+      reuseExistingServer: false,
+      timeout: 30000,
     },
   ],
 });
