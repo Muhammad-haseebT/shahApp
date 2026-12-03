@@ -28,7 +28,7 @@ export function S28_MakePaymentScreen() {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const showToast = useUIStore((s) => s.showToast);
-  const { data: profile } = useAsyncData(() => supplierRepo.getByIdWithProfile(id!), [id]);
+  const { data: profile, reload: reloadProfile } = useAsyncData(() => supplierRepo.getByIdWithProfile(id!), [id]);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(getTodayISODate());
   const [method, setMethod] = useState<PaymentMethod>('cash');
@@ -54,6 +54,7 @@ export function S28_MakePaymentScreen() {
     try {
       await paymentRepo.recordSupplierPayment({ party_id: id!, amount: amtNum, payment_date: date, method, note }, user);
       if (andAnother) {
+        await reloadProfile();
         // Stay on the screen: reset amount/note, keep date + party
         showToast('Payment recorded. Ready for the next payment.');
         setErrors({});

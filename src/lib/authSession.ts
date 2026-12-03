@@ -352,11 +352,26 @@ export async function sendSupabasePasswordReset(email: string): Promise<{ error:
   return { error: error ? error.message : null };
 }
 
-export async function updateSupabasePassword(newPassword: string): Promise<{ error: string | null }> {
+export async function updateSupabasePassword(
+  newPassword: string,
+  currentPassword?: string
+): Promise<{ error: string | null }> {
   const supabase = getSupabaseClient();
   if (!supabase) return { error: null };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { error: 'You are offline. Connect to the internet to change your password.' };
+  }
   const { data } = await supabase.auth.getSession();
   if (!data.session) return { error: null };
+  if (currentPassword && data.session.user?.email) {
+    const { error: reauthErr } = await supabase.auth.signInWithPassword({
+      email: data.session.user.email,
+      password: currentPassword,
+    });
+    if (reauthErr) {
+      return { error: 'Current password is incorrect.' };
+    }
+  }
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   return { error: error ? error.message : null };
 }

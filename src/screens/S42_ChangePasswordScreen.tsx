@@ -34,7 +34,7 @@ export function S42_ChangePasswordScreen() {
     setErrorMsg(null);
     setSaving(true);
     try {
-      const { error: updErr } = await updateSupabasePassword(next);
+      const { error: updErr } = await updateSupabasePassword(next, current);
       if (updErr) {
         setErrorMsg(updErr);
         return;

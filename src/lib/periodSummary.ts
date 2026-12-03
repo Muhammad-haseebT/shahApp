@@ -69,6 +69,7 @@ export interface PeriodSummary {
   generatedDate: string;
   periodKind: SummaryPeriodKind;
   totalSale: number;
+  discountGiven: number;
   totalPurchase: number;
   totalExpense: number;
   netProfit: number;
@@ -249,6 +250,7 @@ export function computePeriodSummaryFromData(params: {
     startDate: range.startDate,
     endDate: range.endDate,
     generatedDate: formatDisplayDate(todayIso),
+    discountGiven: sales.reduce((sum, s) => sum + (s.discount_amount ?? 0), 0),
     periodKind,
     totalSale,
     totalPurchase,

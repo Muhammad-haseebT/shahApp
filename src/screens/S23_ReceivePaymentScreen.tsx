@@ -29,7 +29,7 @@ export function S23_ReceivePaymentScreen() {
   const user = useCurrentUser();
   const showToast = useUIStore((s) => s.showToast);
 
-  const { data: profile } = useAsyncData(() => customerRepo.getByIdWithProfile(id!), [id]);
+  const { data: profile, reload: reloadProfile } = useAsyncData(() => customerRepo.getByIdWithProfile(id!), [id]);
 
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(getTodayISODate());
@@ -56,6 +56,7 @@ export function S23_ReceivePaymentScreen() {
     try {
       await paymentRepo.recordCustomerPayment({ party_id: id!, amount: amtNum, payment_date: date, method, note }, user);
       if (andAnother) {
+        await reloadProfile();
         // Stay on the screen: reset amount/note, keep date + party
         showToast('Payment recorded. Ready for the next payment.');
         setErrors({});
