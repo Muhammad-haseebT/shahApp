@@ -1,20 +1,19 @@
 # MASTER_PROGRESS.md
 
-## Current Phase: Phase 8 Complete -> Ready for Phase 9
+## Current Phase: Phase 9 Complete -> Ready for Phase 10
 
-### Phase 8 Status Table
+### Phase 9 Status Table
 | Item | Status | Evidence |
 | --- | --- | --- |
-| S38 dynamic months (earliest to current, newest first) | DONE | `buildMonthRangeLabels` in `src/screens/S38_MonthEndSummaryScreen.tsx`, `src/lib/__tests__/phase8AuditBugs.test.ts` |
-| `monthEndTemplate`: `totalSale === 0` shows `0%` bars (not `baseSale = 1` overflow) | DONE | `src/pdf/templates/monthEndTemplate.ts` |
-| `permissions.ts`: RLS security boundary comment | DONE | `src/lib/permissions.ts` |
+| PDF templates show `Full - Crate of 360` / `Gram - Tray of 30` | DONE | `invoiceTemplate.ts`, `purchaseTemplate.ts`, `estimateTemplate.ts` pass `item.product_name` to `formatUnitDescription` |
+| Dead `SettingsScreen.tsx` removed | DONE | `src/screens/SettingsScreen.tsx` deleted; `tsc --noEmit` passes |
 | `npm run typecheck` | DONE | `tsc --noEmit` exited with code 0 |
 | `npx vitest run src` | DONE | `27 passed (27)`, `135 passed (135)` |
 | `npm run build` | DONE | `tsc -b && vite build` exited with code 0 |
-| `npm run test:e2e -- --workers=1` | DONE | `31 passed (42.4s)` |
+| `npm run test:e2e -- --workers=1` | DONE | `31 passed (44.0s)` |
 
 ### Next Step
-- Phase 9: Reachability & UX (header search icon on S09, remove dead `SettingsScreen.tsx`, phone auto-format `03001234567` -> `0300-1234567`, modal Escape/backdrop-close, safe-area padding).
+- Phase 10: Acceptance and full local test pass (`LOCAL_TEST_REPORT.md`, offline proof, 5,000-bill performance benchmark, feature acceptance matrix).
 
 ### Open Questions
 - None.

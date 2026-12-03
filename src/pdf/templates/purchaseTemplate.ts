@@ -14,7 +14,7 @@ export interface PurchaseLineView {
 }
 
 export function formatEggPurchaseLineDescription(item: PurchaseLineView): string {
-  return formatUnitDescription(item.unit, item.pack_size);
+  return formatUnitDescription(item.unit, item.pack_size, item.product_name);
 }
 
 export interface GeneratePurchaseInvoicePdfParams {

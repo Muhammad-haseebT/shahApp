@@ -56,7 +56,7 @@ export async function generateEstimatePdf(input: EstimatePdfInput): Promise<PdfG
         (item, idx) => `
         <tr style="border-bottom:1px solid #E5E7EB;">
           <td style="padding:7px 6px;font-size:10.5pt;color:#4B5563;">${startIdx + idx + 1}</td>
-          <td style="padding:7px 6px;font-size:10.5pt;font-weight:600;color:#111827;" dir="auto">${escapeHtml(formatUnitDescription(item.unit, item.pack_size))}</td>
+          <td style="padding:7px 6px;font-size:10.5pt;font-weight:600;color:#111827;" dir="auto">${escapeHtml(formatUnitDescription(item.unit, item.pack_size, item.product_name))}</td>
           <td style="padding:7px 6px;font-size:10.5pt;text-transform:capitalize;color:#4B5563;">${escapeHtml(item.unit)}</td>
           <td style="padding:7px 6px;font-size:10.5pt;text-align:right;color:#111827;">${item.quantity}</td>
           <td style="padding:7px 6px;font-size:10.5pt;text-align:right;color:#4B5563;">${formatPKR(item.rate)}</td>

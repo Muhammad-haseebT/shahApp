@@ -19,7 +19,7 @@ export interface InvoiceLineView {
 }
 
 export function formatEggLineDescription(item: InvoiceLineView): string {
-  return formatUnitDescription(item.unit, item.pack_size);
+  return formatUnitDescription(item.unit, item.pack_size, item.product_name);
 }
 
 export async function generateSaleInvoicePdf(params: {
