@@ -217,7 +217,6 @@ export function S14_NewPurchaseScreen() {
           quantity: l.qtyNum,
           rate: l.rateNum,
           unit: l.unit,
-          pack_size: getUnitPackSize(l.unit),
         })),
       };
       if (isEdit && id) {

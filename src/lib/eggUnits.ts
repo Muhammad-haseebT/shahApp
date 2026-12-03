@@ -117,6 +117,27 @@ export function getUnitPackSize(
 }
 
 /**
+ * Normalize unit, compute pack_size from UNIT_REGISTRY, and reject unknown units
+ * or conflicting client-supplied pack_size values.
+ */
+export function resolveLineUnitAndPackSize(
+  rawUnit: string | null | undefined,
+  clientPackSize?: number
+): { unit: EggBillUnit; packSize: number } {
+  const unit = normalizeEggUnit(rawUnit);
+  if (!unit) {
+    throw new Error('Valid unit (crate, tray, or pc) is required.');
+  }
+  const packSize = getUnitPackSize(unit);
+  if (clientPackSize !== undefined && clientPackSize !== packSize) {
+    throw new Error(
+      `Conflicting pack_size ${clientPackSize} for unit ${unit}; expected ${packSize}.`
+    );
+  }
+  return { unit, packSize };
+}
+
+/**
  * Convert a bill line quantity + unit to integer base pieces.
  * Uses explicit packSize when provided, otherwise resolves from UNIT_REGISTRY.
  */

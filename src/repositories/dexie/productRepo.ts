@@ -1,5 +1,5 @@
 import { db } from '../../db/database';
-import { getLowStockThresholdPieces } from '../../lib/eggUnits';
+import { getLowStockThresholdPieces, getUnitPackSize } from '../../lib/eggUnits';
 import { getTodayISODate } from '../../lib/formatters';
 import { generateUUID } from '../../lib/uuid';
 import type {
@@ -247,8 +247,23 @@ export class DexieProductRepo implements IProductRepo {
       }
     }
 
+    const trayPackSize = getUnitPackSize('tray');
+    const checkLineIntegrity = (
+      line: { id: string; unit?: string; pack_size?: number; quantity: number; quantity_base?: number },
+      label: string
+    ) => {
+      const packSize = line.pack_size ?? 1;
+      if (line.unit === 'crate' && packSize <= trayPackSize) {
+        issues.push(`${label} ${line.id} crate pack_size (${packSize}) must be > tray pack_size (${trayPackSize})`);
+      }
+      if (line.quantity_base !== undefined && line.quantity_base !== line.quantity * packSize) {
+        issues.push(`${label} ${line.id} quantity_base (${line.quantity_base}) != quantity (${line.quantity}) x pack_size (${packSize})`);
+      }
+    };
+
     for (const s of sales) {
       const lines = saleItems.filter((i) => i.sale_id === s.id);
+      lines.forEach((l) => checkLineIntegrity(l, `Sale ${s.bill_no} line`));
       const lineTotalSum = lines.reduce((sum, l) => sum + l.line_total, 0);
       if (s.total_amount !== lineTotalSum) {
         issues.push(`Sale ${s.bill_no} total (${s.total_amount}) does not match lines sum (${lineTotalSum})`);
@@ -264,6 +279,7 @@ export class DexieProductRepo implements IProductRepo {
 
     for (const p of purchases) {
       const lines = purchaseItems.filter((i) => i.purchase_id === p.id);
+      lines.forEach((l) => checkLineIntegrity(l, `Purchase ${p.bill_no} line`));
       const lineTotalSum = lines.reduce((sum, l) => sum + l.line_total, 0);
       if (p.total_amount !== lineTotalSum) {
         issues.push(`Purchase ${p.bill_no} total (${p.total_amount}) does not match lines sum (${lineTotalSum})`);

@@ -296,7 +296,6 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
             quantity: l.qtyNum,
             rate: l.rateNum,
             unit: l.unit,
-            pack_size: getUnitPackSize(l.unit),
           })),
         },
         user
@@ -373,7 +372,6 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
           quantity: l.qtyNum,
           rate: l.rateNum,
           unit: l.unit,
-          pack_size: l.unit === 'tray' ? eggsPerTray : 1,
         })),
       };
 

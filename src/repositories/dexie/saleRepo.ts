@@ -1,5 +1,5 @@
 import { db } from '../../db/database';
-import { getUnitPackSize, normalizeEggUnit, toBasePieces } from '../../lib/eggUnits';
+import { resolveLineUnitAndPackSize, toBasePieces } from '../../lib/eggUnits';
 import { addDaysISODate, getTodayISODate } from '../../lib/formatters';
 import { generateUUID } from '../../lib/uuid';
 import type {
@@ -112,11 +112,7 @@ export class DexieSaleRepo implements ISaleRepo {
           const qty = line.quantity;
           const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
-          const unit = normalizeEggUnit(line.unit);
-          if (!unit) {
-            throw new Error('Valid unit (crate, tray, or pc) is required.');
-          }
-          const packSize = line.pack_size ?? getUnitPackSize(unit);
+          const { unit, packSize } = resolveLineUnitAndPackSize(line.unit, line.pack_size);
           const quantityBase = toBasePieces(qty, unit, packSize);
           totalAmount += lineTotal;
 
@@ -286,11 +282,7 @@ export class DexieSaleRepo implements ISaleRepo {
           const qty = line.quantity;
           const rate = line.rate;
           const lineTotal = Math.round(qty * rate);
-          const unit = normalizeEggUnit(line.unit);
-          if (!unit) {
-            throw new Error('Valid unit (crate, tray, or pc) is required.');
-          }
-          const packSize = line.pack_size ?? getUnitPackSize(unit);
+          const { unit, packSize } = resolveLineUnitAndPackSize(line.unit, line.pack_size);
           const quantityBase = toBasePieces(qty, unit, packSize);
           totalAmount += lineTotal;
 

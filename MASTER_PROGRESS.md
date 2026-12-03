@@ -1,24 +1,21 @@
 # MASTER_PROGRESS.md
 
-## AMENDMENT
-- Phase 4 = signature upload with background removal and per-document toggles (Invoice ON, Reports ON, Estimate OFF, Statements OFF, Purchase OFF).
-- Phase 5 = Share and WhatsApp must work in production (bill actions Edit, PDF, Share, WhatsApp text; customer Remind via WhatsApp; WhatsApp is NOT removed).
-
-## Current Phase: Phase 1 (Critical Bug: 10 crates deduct only 10 trays) — COMPLETE
+## Current Phase: Phase 1 Complete -> Ready for Phase 2
 
 ### Phase 1 Status Table
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Reproduce 10-crates bug in Playwright + IndexedDB check | DONE (not reproducible; already fixed in repo) | `e2e/crate-stock.spec.ts` (`unit: 'crate'`, `pack_size: 360`, `quantity_base: 3600`, `stock_movements.quantity: -3600`, `/stock` shows `10 crates`); `e2e/crate-stock-bug.spec.ts` (sale, purchase, estimate->sale, edit) |
-| Repository `pack_size` & `quantity_base` computation + rejection of unknown/conflicting `pack_size` | DONE | `resolveLineUnitAndPackSize` in `src/repositories/dexie/saleRepo.ts`, `purchaseRepo.ts`, `estimateRepo.ts` |
-| Integrity rules (`crate` `pack_size <= tray`, `quantity_base !== quantity * pack_size`) | DONE | `productRepo.checkStockLedgerIntegrity()` (`src/repositories/dexie/productRepo.ts:221`), `src/repositories/__tests__/phase1PackSize.test.ts` (2 tests) |
-| `npm run typecheck` | DONE | `tsc --noEmit` exited 0 |
-| `npx vitest run src` | DONE | 23 files, 133 tests passed |
-| `npm run build` | DONE | `tsc -b && vite build` exited 0 |
-| `npm run test:e2e` | DONE | 28 passed (23.9s) |
+| Reproduce 10-crate bug in Playwright (390x844) | DONE | `e2e/crate-stock-bug.spec.ts` failed before fix (`Expected: 360, Received: 1` on `sale_items.pack_size`) |
+| Root cause identified with evidence | DONE | `src/screens/S11_NewSaleScreen.tsx:376` passed `pack_size: l.unit === 'tray' ? eggsPerTray : 1`, and `saleRepo.ts` trusted `line.pack_size ?? getUnitPackSize(unit)` |
+| Fix at source (repositories compute `pack_size`, UI omits it, reject unknown/conflicting) | DONE | `resolveLineUnitAndPackSize` in `src/lib/eggUnits.ts`; used in `saleRepo.ts`, `purchaseRepo.ts`, `estimateRepo.ts`; `pack_size` removed from `S11_NewSaleScreen.tsx` & `S14_NewPurchaseScreen.tsx` |
+| Integrity rules (`crate pack_size <= tray`, `quantity_base != quantity * pack_size`) | DONE | `checkStockLedgerIntegrity` in `src/repositories/dexie/productRepo.ts`; tested in `src/repositories/__tests__/phase1PackSize.test.ts` |
+| `npm run typecheck` | DONE | `tsc --noEmit` exited with code 0 |
+| `npx vitest run src` | DONE | `23 passed (23)`, `133 passed (133)` |
+| `npm run build` | DONE | `tsc -b && vite build` exited with code 0 |
+| `npm run test:e2e -- --workers=1` | DONE | `28 passed (43.0s)` |
 
 ### Next Step
-- Proceed to Phase 2: Smart Back Navigation and Unit Labels.
+- Phase 2: Smart back navigation (`useSmartBack`) and unit labels (`formatQty`, `formatLineSummary`) across the app.
 
 ### Open Questions
 - None.
