@@ -20,9 +20,9 @@ export class DexieDashboardRepo implements IDashboardRepo {
       [db.sales, db.purchases, db.expenses],
       async () =>
         Promise.all([
-          db.sales.filter((s) => s.deleted_at === null).toArray(),
-          db.purchases.filter((p) => p.deleted_at === null).toArray(),
-          db.expenses.filter((e) => e.deleted_at === null).toArray(),
+          db.sales.where('bill_date').equals(today).filter((s) => s.deleted_at === null && !s.is_void).toArray(),
+          db.purchases.where('bill_date').equals(today).filter((p) => p.deleted_at === null && !p.is_void).toArray(),
+          db.expenses.where('expense_date').equals(today).filter((e) => e.deleted_at === null && !e.is_void).toArray(),
         ])
     );
 
