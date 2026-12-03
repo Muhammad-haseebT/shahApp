@@ -16,6 +16,13 @@ import {
   type BusinessProfile,
 } from '../lib/businessProfile';
 import {
+  getSignatureSettings,
+  processSignatureFileToDataUrl,
+  saveSignatureSettings,
+  type SignatureSettings,
+  type SignatureToggles,
+} from '../lib/signature';
+import {
   formatBillNumber,
   getInvoiceSettings,
   setInvoiceSettings,
@@ -59,6 +66,38 @@ export function S41_SettingsScreen() {
   const [profile, setProfile] = useState<BusinessProfile>(() => getBusinessProfile());
   const [showBusinessModal, setShowBusinessModal] = useState(false);
   const [draftProfile, setDraftProfile] = useState<BusinessProfile>(() => getBusinessProfile());
+  const [sigSettings, setSigSettings] = useState<SignatureSettings>(() => getSignatureSettings());
+  const [sigError, setSigError] = useState<string | null>(null);
+
+  const handleSignatureUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setSigError(null);
+    try {
+      const dataUrl = await processSignatureFileToDataUrl(file);
+      const next: SignatureSettings = { ...sigSettings, dataUrl };
+      await saveSignatureSettings(next, user);
+      setSigSettings(next);
+      showToast('Signature saved.');
+    } catch (err) {
+      setSigError(err instanceof Error ? err.message : 'Failed to process signature.');
+    }
+  };
+
+  const handleSignatureRemove = async () => {
+    const next: SignatureSettings = { ...sigSettings, dataUrl: null };
+    await saveSignatureSettings(next, user);
+    setSigSettings(next);
+    showToast('Signature removed.');
+  };
+
+  const handleToggleSignatureDoc = async (key: keyof SignatureToggles) => {
+    const next: SignatureSettings = {
+      ...sigSettings,
+      toggles: { ...sigSettings.toggles, [key]: !sigSettings.toggles[key] },
+    };
+    await saveSignatureSettings(next, user);
+    setSigSettings(next);
+  };
 
   // Invoice numbering settings (B4)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
@@ -260,6 +299,57 @@ export function S41_SettingsScreen() {
             </div>
             <Icon name="back" size={18} className="text-muted rotate-180 shrink-0" />
           </button>
+          <div className="px-4 py-4 border-t border-soft flex flex-col gap-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[14px] font-medium text-ink">Authorized Signature</p>
+                <p className="text-[12px] text-muted">PNG or JPG photo; paper background removed automatically</p>
+              </div>
+              <label className="min-h-[36px] px-3 rounded-xl bg-soft text-primary text-[12px] font-semibold flex items-center cursor-pointer">
+                {sigSettings.dataUrl ? 'Replace' : 'Upload'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={(e) => void handleSignatureUpload(e.target.files?.[0])}
+                />
+              </label>
+            </div>
+            {sigError && <p className="text-[12px] text-danger">{sigError}</p>}
+            {sigSettings.dataUrl && (
+              <div className="flex items-center justify-between gap-3 bg-gray-200 rounded-xl p-3">
+                <img src={sigSettings.dataUrl} alt="Authorized signature preview" className="max-h-16 object-contain" />
+                <button
+                  type="button"
+                  onClick={() => void handleSignatureRemove()}
+                  className="text-[12px] font-semibold text-danger px-2 py-1"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              {(
+                [
+                  ['invoice', 'Invoice'],
+                  ['reports', 'Reports'],
+                  ['estimate', 'Estimate'],
+                  ['statements', 'Statements'],
+                  ['purchase', 'Purchase'],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="flex items-center gap-2 text-[12px] text-ink cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={sigSettings.toggles[key]}
+                    onChange={() => void handleToggleSignatureDoc(key)}
+                    className="rounded border-border-subtle"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
           <div className="h-px bg-soft mx-4" />
           <button
             type="button"

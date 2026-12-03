@@ -1,6 +1,7 @@
 import { formatUnitDescription } from '../../lib/eggUnits';
 import { formatDisplayDate, formatPKR } from '../../lib/formatters';
 import { getInvoiceSettings } from '../../lib/invoiceSettings';
+import { renderSignatureBlock } from '../../lib/signature';
 import type {
   CustomerWithBalance,
   SaleItemRecord,
@@ -148,7 +149,7 @@ export async function generateSaleInvoicePdf(params: {
 
         <div style="margin-top:22px;padding-top:10px;border-top:1px solid #E5E7EB;display:flex;justify-content:space-between;align-items:flex-end;font-size:9pt;color:#4B5563;">
           <div>Received by: ___________________________</div>
-          <div>Signature: ___________________________</div>
+          ${renderSignatureBlock('invoice')}
         </div>
         <div style="margin-top:10px;text-align:center;font-size:9pt;color:#4B5563;font-style:italic;">
           Thank you for your business!
