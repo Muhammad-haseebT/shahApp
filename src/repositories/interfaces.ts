@@ -116,6 +116,7 @@ export interface BillLineInput {
   rate: number;
   unit?: EggUnit;
   pack_size?: number;
+  standard_rate?: number | null;
 }
 
 export interface CreateSaleInput {
@@ -123,6 +124,7 @@ export interface CreateSaleInput {
   bill_date?: string;
   due_date?: string;
   paid_amount: number;
+  discount_amount?: number;
   notes?: string;
   items: BillLineInput[];
   from_estimate_id?: string;

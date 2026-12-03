@@ -119,6 +119,7 @@ export interface SaleRecord extends BaseRecord {
   bill_date: string; // YYYY-MM-DD
   due_date: string; // YYYY-MM-DD (used to compute 'overdue' at read time)
   total_amount: number; // integer PKR
+  discount_amount?: number; // integer PKR >= 0
   paid_amount: number; // integer PKR
   balance_amount: number; // integer PKR
   status: StoredBillStatus;
@@ -138,6 +139,7 @@ export interface SaleItemRecord extends BaseRecord {
   pack_size?: number;
   quantity_base?: number;
   rate: number; // integer PKR
+  standard_rate?: number | null; // rate-card rate at creation
   line_total: number; // integer PKR
 }
 
@@ -147,6 +149,7 @@ export interface PurchaseRecord extends BaseRecord {
   supplier_name: string;
   bill_date: string; // YYYY-MM-DD
   total_amount: number; // integer PKR
+  discount_amount?: number; // integer PKR >= 0
   paid_amount: number; // integer PKR
   balance_amount: number; // integer PKR
   status: StoredBillStatus;
@@ -162,6 +165,7 @@ export interface PurchaseItemRecord extends BaseRecord {
   pack_size?: number;
   quantity_base?: number;
   rate: number; // integer PKR
+  standard_rate?: number | null; // rate-card rate at creation
   line_total: number; // integer PKR
 }
 
@@ -220,6 +224,7 @@ export interface EstimateItemRecord extends BaseRecord {
   pack_size?: number;
   quantity_base?: number;
   rate: number; // integer PKR
+  standard_rate?: number | null; // rate-card rate at creation
   line_total: number; // integer PKR
 }
 

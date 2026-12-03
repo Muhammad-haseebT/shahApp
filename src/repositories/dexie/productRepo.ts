@@ -273,8 +273,9 @@ export class DexieProductRepo implements IProductRepo {
       const lines = saleItems.filter((i) => i.sale_id === s.id);
       lines.forEach((l) => checkLineIntegrity(l, `Sale ${s.bill_no} line`));
       const lineTotalSum = lines.reduce((sum, l) => sum + l.line_total, 0);
-      if (s.total_amount !== lineTotalSum) {
-        issues.push(`Sale ${s.bill_no} total (${s.total_amount}) does not match lines sum (${lineTotalSum})`);
+      const expectedTotal = lineTotalSum - (s.discount_amount ?? 0);
+      if (s.total_amount !== expectedTotal) {
+        issues.push(`Sale ${s.bill_no} total (${s.total_amount}) does not match lines sum minus discount (${expectedTotal})`);
       }
       const expectedPieces = -lines.reduce((sum, l) => sum + (l.quantity_base ?? l.quantity), 0);
       const actualPieces = movements

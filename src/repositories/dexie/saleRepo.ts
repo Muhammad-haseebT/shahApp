@@ -127,6 +127,7 @@ export class DexieSaleRepo implements ISaleRepo {
             pack_size: packSize,
             quantity_base: quantityBase,
             rate,
+            standard_rate: line.standard_rate ?? null,
             line_total: lineTotal,
             ...meta,
           };
@@ -149,6 +150,11 @@ export class DexieSaleRepo implements ISaleRepo {
           stockMovements.push(movement);
         }
 
+        const discountAmount = Math.max(0, Math.round(input.discount_amount ?? 0));
+        if (discountAmount > totalAmount) {
+          throw new Error(`Discount (PKR ${discountAmount}) cannot exceed subtotal (PKR ${totalAmount})`);
+        }
+        totalAmount -= discountAmount;
         const paidRaw = Math.round(input.paid_amount);
         if (paidRaw < 0 || paidRaw > totalAmount) {
           throw new Error(`Paid amount cannot exceed bill total (PKR ${totalAmount})`);
@@ -164,6 +170,7 @@ export class DexieSaleRepo implements ISaleRepo {
           bill_date: billDate,
           due_date: dueDate,
           total_amount: totalAmount,
+          discount_amount: discountAmount,
           paid_amount: paidAmount,
           balance_amount: balanceAmount,
           status: deriveStoredBillStatus(totalAmount, paidAmount),
@@ -297,6 +304,7 @@ export class DexieSaleRepo implements ISaleRepo {
             pack_size: packSize,
             quantity_base: quantityBase,
             rate,
+            standard_rate: line.standard_rate ?? null,
             line_total: lineTotal,
             ...meta,
           });
@@ -316,6 +324,11 @@ export class DexieSaleRepo implements ISaleRepo {
           });
         }
 
+        const discountAmount = Math.max(0, Math.round(input.discount_amount ?? 0));
+        if (discountAmount > totalAmount) {
+          throw new Error(`Discount (PKR ${discountAmount}) cannot exceed subtotal (PKR ${totalAmount})`);
+        }
+        totalAmount -= discountAmount;
         const paidRaw2 = Math.round(input.paid_amount);
         if (paidRaw2 < 0 || paidRaw2 > totalAmount) {
           throw new Error(`Paid amount cannot exceed bill total (PKR ${totalAmount})`);
@@ -330,6 +343,7 @@ export class DexieSaleRepo implements ISaleRepo {
           bill_date: billDate,
           due_date: dueDate,
           total_amount: totalAmount,
+          discount_amount: discountAmount,
           paid_amount: paidAmount,
           balance_amount: balanceAmount,
           status: deriveStoredBillStatus(totalAmount, paidAmount),
@@ -394,3 +408,5 @@ export class DexieSaleRepo implements ISaleRepo {
     );
   }
 }
+
+  // Note: getLastCustomerRate helper is exposed on DexieSaleRepo via prototype or method

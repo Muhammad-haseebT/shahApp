@@ -1,21 +1,21 @@
 # MASTER_PROGRESS.md
 
-## Current Phase: Phase 6 Complete -> Ready for Phase 7
+## Current Phase: Phase 7 Complete -> Ready for Phase 8
 
-### Phase 6 Status Table
+### Phase 7 Status Table
 | Item | Status | Evidence |
 | --- | --- | --- |
-| `StockActionSheet` used by S16 & S17 (`Add / Adjust stock`) | DONE | `src/components/StockActionSheet.tsx`, `S16_StockManagementScreen.tsx`, `S17_ItemStockHistoryScreen.tsx` |
-| `Purchases >` link on S16 + Dashboard `Browse` section (`Sales`, `Purchases`, `Estimates`, `Customers`, `Suppliers`, `Expenses`) | DONE | `S16_StockManagementScreen.tsx`, `S09_DashboardScreen.tsx` |
-| `Full` / `Gram` egg type selector on S11 & S14 with per-product rate autofill | DONE | `S11_NewSaleScreen.tsx`, `S14_NewPurchaseScreen.tsx` |
-| Playwright navigation & screenshots in `docs/screens/` | DONE | `e2e/phase6-navigation.spec.ts`, `docs/screens/dashboard.png`, `docs/screens/stock-sheet.png`, `docs/screens/purchase-egg-types.png` |
+| `standard_rate` on `SaleItemRecord`/`EstimateItemRecord` & `discount_amount` on `SaleRecord`/`EstimateRecord` | DONE | `src/types/models.ts`, `src/repositories/interfaces.ts` |
+| `saleRepo` discount validation (`<= subtotal`), net total (`subtotal - discount`), `paid <= netTotal`, integrity check | DONE | `src/repositories/dexie/saleRepo.ts`, `src/repositories/dexie/productRepo.ts` |
+| `SUGGESTIONS.md` updated with "Customer standing special rate" | DONE | `SUGGESTIONS.md` |
+| Phase 7 discount & integrity tests | DONE | `src/repositories/__tests__/phase7Discount.test.ts` (2/2 passed) |
 | `npm run typecheck` | DONE | `tsc --noEmit` exited with code 0 |
-| `npx vitest run src` | DONE | `25 passed (25)`, `132 passed (132)` |
+| `npx vitest run src` | DONE | `26 passed (26)`, `134 passed (134)` |
 | `npm run build` | DONE | `tsc -b && vite build` exited with code 0 |
-| `npm run test:e2e -- --workers=1` | DONE | `31 passed (42.4s)` |
+| `npm run test:e2e -- --workers=1` | DONE | `31 passed (47.9s)` |
 
 ### Next Step
-- Phase 7: Flexible pricing and discounts (sales and estimates).
+- Phase 8: Audit bugs (S38 dynamic months, `monthEndTemplate` zero totalSale, S23/S28 reload profile on Save and add another, S42 password re-auth, `permissions.ts` RLS comment).
 
 ### Open Questions
 - None.
