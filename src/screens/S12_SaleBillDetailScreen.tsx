@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
@@ -15,6 +15,7 @@ import { formatQty } from '../lib/eggUnits';
 import {
   generateSaleInvoicePdf,
   shareOrDownloadPdf,
+  type PdfGenerationResult,
 } from '../lib/pdfGenerator';
 import { buildInvoiceShareText, openWhatsApp } from '../lib/whatsapp';
 import { customerRepo, saleRepo } from '../repositories';
@@ -39,29 +40,64 @@ export function S12_SaleBillDetailScreen() {
     [id]
   );
 
-  const handleShareWhatsApp = async () => {
+  const [customerPhone, setCustomerPhone] = useState<string | null>(null);
+  const [cachedPdf, setCachedPdf] = useState<PdfGenerationResult | null>(null);
+
+  useEffect(() => {
+    if (!detail) return;
+    let cancelled = false;
+    setCachedPdf(null);
+    (async () => {
+      try {
+        const [custProfile, previousBalance] = await Promise.all([
+          customerRepo.getByIdWithProfile(detail.sale.customer_id),
+          customerRepo.getBalanceBeforeSale(detail.sale.customer_id, detail.sale),
+        ]);
+        if (cancelled) return;
+        setCustomerPhone(custProfile?.customer.phone ?? null);
+        const res = await generateSaleInvoicePdf({
+          sale: detail.sale,
+          items: detail.items,
+          customer: custProfile?.customer ?? null,
+          previousBalance,
+        });
+        if (!cancelled) setCachedPdf(res);
+      } catch {
+        // Ignore background pre-generation errors; PDF button still works on demand
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [detail]);
+
+  const handleShareWhatsApp = () => {
     if (!detail) return;
     const text = buildInvoiceShareText({
       business: getBusinessProfile().business_name,
       docLabel: 'Invoice',
       docNo: detail.sale.bill_no,
       date: detail.sale.bill_date,
+      partyName: detail.sale.customer_name,
+      lines: detail.items,
       total: detail.sale.total_amount,
       paid: detail.sale.paid_amount,
       balance: detail.sale.balance_amount,
     });
-    let phone: string | null = null;
-    try {
-      const profile = await customerRepo.getByIdWithProfile(detail.sale.customer_id);
-      phone = profile?.customer.phone ?? null;
-    } catch {
-      phone = null; // fall back to WhatsApp's chat picker
-    }
-    if (!openWhatsApp(text, phone)) showToast('Could not open WhatsApp.');
+    if (!openWhatsApp(text, customerPhone)) showToast('Could not open WhatsApp.');
   };
 
   const handleExportPdf = async (preferShare: boolean) => {
     if (!detail) return;
+    if (preferShare && cachedPdf) {
+      try {
+        const outcome = await shareOrDownloadPdf(cachedPdf, true);
+        showToast(outcome === 'shared' ? 'Invoice shared.' : `Downloaded ${cachedPdf.filename}`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Share failed.');
+      }
+      return;
+    }
     setPdfBusy(true);
     try {
       const [custProfile, previousBalance] = await Promise.all([
@@ -196,10 +232,10 @@ export function S12_SaleBillDetailScreen() {
               </C11_Button>
               <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" disabled={pdfBusy} onClick={() => void handleExportPdf(true)}>
                 <Icon name="share" size={15} />
-                Share
+                {cachedPdf ? 'Share' : 'Preparing PDF'}
               </C11_Button>
             </div>
-            <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={() => void handleShareWhatsApp()}>
+            <C11_Button size="md" variant="soft" fullWidth className="gap-1.5" onClick={handleShareWhatsApp}>
               <Icon name="share" size={15} />
               WhatsApp
             </C11_Button>

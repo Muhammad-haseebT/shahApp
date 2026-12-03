@@ -1,4 +1,5 @@
 import { getBusinessProfile } from './businessProfile';
+import { formatQty } from './eggUnits';
 import { formatPKR } from './formatters';
 
 /**
@@ -154,6 +155,14 @@ export interface InvoiceShareInput {
   docLabel: string; // 'Invoice' | 'Estimate'
   docNo: string;
   date: string; // YYYY-MM-DD
+  partyName?: string;
+  lines?: Array<{
+    product_name: string;
+    quantity: number;
+    unit: string;
+    rate: number;
+    line_total: number;
+  }>;
   total: number;
   paid?: number;
   balance?: number;
@@ -161,13 +170,19 @@ export interface InvoiceShareInput {
 
 /** Short plain-text summary for sharing a bill/estimate on WhatsApp. */
 export function buildInvoiceShareText(i: InvoiceShareInput): string {
-  const lines = [
+  const out = [
     `${i.business}`,
     `${i.docLabel}: ${i.docNo}`,
     `Date: ${i.date}`,
-    `Total: ${formatPKR(i.total)}`,
   ];
-  if (typeof i.paid === 'number') lines.push(`Paid: ${formatPKR(i.paid)}`);
-  if (typeof i.balance === 'number' && i.balance > 0) lines.push(`Balance due: ${formatPKR(i.balance)}`);
-  return lines.join('\n');
+  if (i.partyName) out.push(`Party: ${i.partyName}`);
+  if (i.lines?.length) {
+    for (const l of i.lines) {
+      out.push(`${l.product_name} - ${formatQty(l.quantity, l.unit)} @ ${formatPKR(l.rate)} = ${formatPKR(l.line_total)}`);
+    }
+  }
+  out.push(`Total: ${formatPKR(i.total)}`);
+  if (typeof i.paid === 'number') out.push(`Paid: ${formatPKR(i.paid)}`);
+  if (typeof i.balance === 'number' && i.balance > 0) out.push(`Balance due: ${formatPKR(i.balance)}`);
+  return out.join('\n');
 }

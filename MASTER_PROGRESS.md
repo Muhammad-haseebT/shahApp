@@ -1,21 +1,21 @@
 # MASTER_PROGRESS.md
 
-## Current Phase: Phase 4 Complete -> Ready for Phase 5
+## Current Phase: Phase 5 Complete -> Ready for Phase 6
 
-### Phase 4 Status Table
+### Phase 5 Status Table
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Signature validation, browser background removal, auto-crop, downscale, Dexie `app_settings` | DONE | `src/lib/signature.ts` (`validateSignatureFile`, `processSignaturePixels`, `processSignatureFileToDataUrl`, `saveSignatureSettings`) |
-| Settings > Business: upload/replace/remove + grey preview + 5 per-document toggles | DONE | `src/screens/S41_SettingsScreen.tsx` |
-| PDF rendering (`Authorized Signature`, toggle-gated) | DONE | `renderSignatureBlock` in `src/lib/signature.ts`, `invoiceTemplate.ts`, `purchaseTemplate.ts` |
-| Signature unit tests (validation, white-bg removal + crop, export/erase/import, toggle) | DONE | `src/lib/__tests__/phase4Signature.test.ts` (3/3 passed) |
+| Root cause diagnosed | DONE | `S12_SaleBillDetailScreen.tsx` had `await` before `openWhatsApp` and `navigator.share`, losing transient user activation |
+| Synchronous WhatsApp handler + party/lines with units | DONE | `src/lib/whatsapp.ts` (`buildInvoiceShareText` with `partyName` & `lines`), `S12_SaleBillDetailScreen.tsx` (zero `await`s in `handleShareWhatsApp`) |
+| Pre-generated PDF blob for Share (`Preparing PDF` -> `Share`) | DONE | `S12_SaleBillDetailScreen.tsx` (`useEffect` pre-generates `cachedPdf`) |
+| Playwright Share & WhatsApp test | DONE | `e2e/phase5-share-whatsapp.spec.ts` (passed) |
 | `npm run typecheck` | DONE | `tsc --noEmit` exited with code 0 |
 | `npx vitest run src` | DONE | `25 passed (25)`, `132 passed (132)` |
 | `npm run build` | DONE | `tsc -b && vite build` exited with code 0 |
-| `npm run test:e2e -- --workers=1` | DONE | `29 passed (39.8s)` |
+| `npm run test:e2e -- --workers=1` | DONE | `30 passed (39.9s)` |
 
 ### Next Step
-- Phase 5: Share & WhatsApp in production (`vite build` + `vite preview`), synchronous `window.open` / `navigator.share` inside click handler, pre-generated PDF blob, Pakistani phone normalization.
+- Phase 6: Navigation and Dashboard (`StockActionSheet`, Purchases link on S16, Dashboard quick actions & Browse section, bottom-nav highlight map).
 
 ### Open Questions
 - None.
