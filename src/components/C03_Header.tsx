@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useSmartBack } from '../hooks/useSmartBack';
 import { Icon, type IconName } from './Icon';
 import { SyncStatusBadge } from './SyncStatusBadge';
 
@@ -24,15 +24,13 @@ export function C03_Header({
   onRightClick,
   rightAriaLabel = 'Action',
 }: HeaderProps) {
-  const navigate = useNavigate();
+  const smartBack = useSmartBack(backTo ?? '/');
 
   const handleBack = () => {
     if (onBack) {
       onBack();
-    } else if (backTo) {
-      navigate(backTo);
     } else {
-      navigate(-1);
+      smartBack();
     }
   };
 

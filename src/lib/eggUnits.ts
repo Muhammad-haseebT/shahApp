@@ -120,6 +120,25 @@ export function getUnitPackSize(
  * Normalize unit, compute pack_size from UNIT_REGISTRY, and reject unknown units
  * or conflicting client-supplied pack_size values.
  */
+export function formatQty(quantity: number, unit: string): string {
+  const norm = normalizeEggUnit(unit) ?? unit;
+  const abs = Math.abs(quantity);
+  if (norm === 'crate') return `${quantity} ${abs === 1 ? 'crate' : 'crates'}`;
+  if (norm === 'tray') return `${quantity} ${abs === 1 ? 'tray' : 'trays'}`;
+  if (norm === 'pc') return `${quantity} ${abs === 1 ? 'pc' : 'pcs'}`;
+  return `${quantity} ${norm}`;
+}
+
+export function formatLineSummary(
+  lines: Array<{ product_name?: string; quantity: number; unit: string }>
+): string {
+  return lines
+    .map((l) =>
+      l.product_name ? `${l.product_name} - ${formatQty(l.quantity, l.unit)}` : formatQty(l.quantity, l.unit)
+    )
+    .join(', ');
+}
+
 export function resolveLineUnitAndPackSize(
   rawUnit: string | null | undefined,
   clientPackSize?: number

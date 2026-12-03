@@ -11,6 +11,7 @@ import { useAsyncData } from '../hooks/useAsyncData';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { getBusinessProfile } from '../lib/businessProfile';
 import { formatDisplayDate, formatPKR } from '../lib/formatters';
+import { formatQty } from '../lib/eggUnits';
 import { generateEstimatePdf, shareOrDownloadPdf } from '../lib/pdfGenerator';
 import { buildInvoiceShareText, openWhatsApp } from '../lib/whatsapp';
 import { customerRepo, estimateRepo } from '../repositories';
@@ -154,7 +155,7 @@ export function EstimateDetailScreen() {
                 <span className="col-span-4 text-[13px] text-ink font-medium leading-tight">
                   {item.product_name} ({item.unit})
                 </span>
-                <span className="col-span-2 text-[12px] text-muted text-right">{item.quantity}</span>
+                <span className="col-span-2 text-[12px] text-muted text-right whitespace-nowrap">{formatQty(item.quantity, item.unit)}</span>
                 <span className="col-span-3 text-[12px] text-muted text-right">
                   {formatPKR(item.rate)}
                 </span>

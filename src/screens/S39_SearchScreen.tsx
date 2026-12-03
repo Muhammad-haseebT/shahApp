@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
 import { C07_StatusChip } from '../components/C07_StatusChip';
@@ -21,8 +21,17 @@ function useDebounce<T>(value: T, delay = 300): T {
 
 export function S39_SearchScreen() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const debouncedQuery = useDebounce(query, 300);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    const current = searchParams.get('q') ?? '';
+    if (trimmed !== current) {
+      setSearchParams(trimmed ? { q: trimmed } : {}, { replace: true });
+    }
+  }, [query, searchParams, setSearchParams]);
 
   const { data: customers } = useAsyncData(() => customerRepo.getAllWithBalances(), []);
   const { data: sales } = useAsyncData(() => saleRepo.getAll(), []);

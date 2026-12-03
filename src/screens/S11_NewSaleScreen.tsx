@@ -78,6 +78,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successBillNo, setSuccessBillNo] = useState('');
+  const [createdSaleId, setCreatedSaleId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   useUnsavedChanges(
     !showSuccess &&
@@ -389,6 +390,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
           setManualNumber('');
         } else {
           setSuccessBillNo(created.bill_no);
+          setCreatedSaleId(created.id);
           setShowSuccess(true);
         }
       }
@@ -796,8 +798,8 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
         open={showSuccess}
         title="Sale saved"
         body={`Sale ${successBillNo} was recorded and stock was updated automatically.`}
-        buttonLabel="Back to sales"
-        onAction={() => navigate('/sales', { replace: true })}
+        buttonLabel="View bill"
+        onAction={() => navigate(createdSaleId ? `/sales/${createdSaleId}` : '/sales', { replace: true })}
       />
     </C01_MobileShell>
   );

@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { getBusinessProfile } from '../lib/businessProfile';
 import { formatDisplayDateTime, formatPKR } from '../lib/formatters';
+import { formatQty } from '../lib/eggUnits';
 import {
   generateSaleInvoicePdf,
   shareOrDownloadPdf,
@@ -164,7 +165,7 @@ export function S12_SaleBillDetailScreen() {
             {items.map((item) => (
               <div key={item.id} className="px-4 py-2.5 grid grid-cols-12 gap-1 items-center">
                 <span className="col-span-4 text-[13px] text-ink font-medium leading-tight">{item.product_name}</span>
-                <span className="col-span-2 text-[12px] text-muted text-right whitespace-nowrap">{item.quantity}</span>
+                <span className="col-span-2 text-[12px] text-muted text-right whitespace-nowrap">{formatQty(item.quantity, item.unit)}</span>
                 <span className="col-span-3 text-[12px] text-muted text-right whitespace-nowrap">{formatPKR(item.rate)}</span>
                 <span className="col-span-3 text-[12px] font-semibold text-primary text-right whitespace-nowrap">{formatPKR(item.line_total)}</span>
               </div>
