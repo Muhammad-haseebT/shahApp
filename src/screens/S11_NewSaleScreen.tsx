@@ -684,6 +684,13 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
             />
             <div className="grid grid-cols-2 gap-3">
               <C10_FormField
+                label="Discount (PKR)"
+                type="number"
+                min={0}
+                value={discountAmount}
+                onChange={(e) => setDiscountAmount(e.target.value)}
+              />
+              <C10_FormField
                 label="Paid amount (PKR)"
                 type="number"
                 min={0}
