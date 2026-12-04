@@ -193,6 +193,70 @@ export class DexiePaymentRepo implements IPaymentRepo {
     return updated;
   }
 
+  async updateSupplierPayment(
+    paymentId: string,
+    patch: { amount: number; payment_date: string; method: PaymentRecord['method']; note?: string },
+    user: CurrentUser
+  ): Promise<PaymentRecord> {
+    assertPermission(user, 'payment:create');
+    assertEntryDate(patch.payment_date, 'payment date');
+
+    const existing = await db.payments.get(paymentId);
+    if (!existing || existing.deleted_at !== null || existing.party_type !== 'supplier') {
+      throw new Error('Payment not found');
+    }
+
+    const nextAmount = Math.max(1, Math.round(patch.amount));
+    const delta = nextAmount - existing.amount;
+    const updated: PaymentRecord = {
+      ...existing,
+      amount: nextAmount,
+      payment_date: patch.payment_date,
+      method: patch.method,
+      note: patch.note?.trim() ?? '',
+      ...buildUpdateMeta(),
+    };
+
+    await db.transaction('rw', [db.payments, db.purchases, db.sync_queue], async () => {
+      await db.payments.put(updated);
+      await enqueueSync('payments', updated.id, 'update', updated as unknown as Record<string, unknown>, user);
+
+      if (delta > 0) {
+        let remaining = delta;
+        const openPurchases = (await db.purchases.where('supplier_id').equals(existing.party_id).toArray())
+          .filter((p) => p.deleted_at === null && p.paid_amount < p.total_amount)
+          .sort((a, b) => a.created_at.localeCompare(b.created_at));
+        for (const purchase of openPurchases) {
+          if (remaining <= 0) break;
+          const due = Math.max(0, purchase.total_amount - purchase.paid_amount);
+          const apply = Math.min(remaining, due);
+          if (apply <= 0) continue;
+          const newPaid = purchase.paid_amount + apply;
+          const pPatch = { paid_amount: newPaid, balance_amount: Math.max(0, purchase.total_amount - newPaid), ...buildUpdateMeta() };
+          await db.purchases.update(purchase.id, pPatch);
+          await enqueueSync('purchases', purchase.id, 'update', { ...purchase, ...pPatch } as unknown as Record<string, unknown>, user);
+          remaining -= apply;
+        }
+      } else if (delta < 0) {
+        let toDeduct = Math.abs(delta);
+        const paidPurchases = (await db.purchases.where('supplier_id').equals(existing.party_id).toArray())
+          .filter((p) => p.deleted_at === null && p.paid_amount > 0)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at));
+        for (const purchase of paidPurchases) {
+          if (toDeduct <= 0) break;
+          const deduct = Math.min(toDeduct, purchase.paid_amount);
+          const newPaid = purchase.paid_amount - deduct;
+          const pPatch = { paid_amount: newPaid, balance_amount: Math.max(0, purchase.total_amount - newPaid), ...buildUpdateMeta() };
+          await db.purchases.update(purchase.id, pPatch);
+          await enqueueSync('purchases', purchase.id, 'update', { ...purchase, ...pPatch } as unknown as Record<string, unknown>, user);
+          toDeduct -= deduct;
+        }
+      }
+    });
+
+    return updated;
+  }
+
   async softDelete(id: string, user: CurrentUser): Promise<void> {
     assertPermission(user, 'payment:delete');
     const now = new Date().toISOString();

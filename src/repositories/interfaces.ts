@@ -190,6 +190,11 @@ export interface IPaymentRepo {
     patch: { amount: number; payment_date: string; method: PaymentRecord['method']; note?: string },
     user: CurrentUser
   ): Promise<PaymentRecord>;
+  updateSupplierPayment(
+    paymentId: string,
+    patch: { amount: number; payment_date: string; method: PaymentRecord['method']; note?: string },
+    user: CurrentUser
+  ): Promise<PaymentRecord>;
   softDelete(id: string, user: CurrentUser): Promise<void>;
 }
 
