@@ -185,6 +185,11 @@ export interface RecordPaymentInput {
 export interface IPaymentRepo {
   recordCustomerPayment(input: RecordPaymentInput, user: CurrentUser): Promise<PaymentRecord>;
   recordSupplierPayment(input: RecordPaymentInput, user: CurrentUser): Promise<PaymentRecord>;
+  updateCustomerPayment(
+    paymentId: string,
+    patch: { amount: number; payment_date: string; method: PaymentRecord['method']; note?: string },
+    user: CurrentUser
+  ): Promise<PaymentRecord>;
   softDelete(id: string, user: CurrentUser): Promise<void>;
 }
 

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
 import { C03_Header } from '../components/C03_Header';
-import { C06_SectionHeader } from '../components/C06_SectionHeader';
 import { C07_StatusChip } from '../components/C07_StatusChip';
 import { C08_KpiCard } from '../components/C08_KpiCard';
 import { C09_RecordCard } from '../components/C09_RecordCard';
@@ -22,6 +21,7 @@ export function S27_SupplierProfileScreen() {
   const showToast = useUIStore((s) => s.showToast);
   const [stmtOpen, setStmtOpen] = useState(false);
   const [stmtBusy, setStmtBusy] = useState(false);
+  const [activeTab, setActiveTab] = useState<'bills' | 'transactions'>('bills');
   const { data: profile, loading } = useAsyncData(() => supplierRepo.getByIdWithProfile(id!), [id]);
 
   if (loading) return (
@@ -93,22 +93,67 @@ export function S27_SupplierProfileScreen() {
           <C11_Button size="md" variant="soft" fullWidth className="col-span-2" onClick={() => setStmtOpen(true)}>Statement PDF</C11_Button>
         </div>
 
-        <C06_SectionHeader title="Recent bills" />
-        {recent_bills.length === 0 ? (
-          <div className="bg-surface rounded-2xl p-4 text-sm text-muted text-center">No bills recorded yet.</div>
+        <div className="grid grid-cols-2 gap-2 bg-surface-alt p-1 rounded-xl">
+          <button
+            type="button"
+            onClick={() => setActiveTab('bills')}
+            className={`py-2 rounded-lg text-[13px] font-semibold transition-colors ${
+              activeTab === 'bills' ? 'bg-surface text-deep shadow-sm' : 'text-muted'
+            }`}
+          >
+            Recent bills ({recent_bills.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('transactions')}
+            className={`py-2 rounded-lg text-[13px] font-semibold transition-colors ${
+              activeTab === 'transactions' ? 'bg-surface text-deep shadow-sm' : 'text-muted'
+            }`}
+          >
+            Transactions ({profile.payments.length})
+          </button>
+        </div>
+
+        {activeTab === 'bills' ? (
+          recent_bills.length === 0 ? (
+            <div className="bg-surface rounded-2xl p-4 text-sm text-muted text-center">No bills recorded yet.</div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {recent_bills.map((bill) => (
+                <C09_RecordCard
+                  key={bill.id}
+                  title={`${bill.bill_no}`}
+                  subtitle={formatDisplayDate(bill.bill_date)}
+                  rightAmount={formatPKR(bill.total_amount)}
+                  status={bill.status}
+                  tint={bill.status === 'paid' ? 'success' : bill.status === 'partial' ? 'warning' : 'danger'}
+                  onClick={() => navigate(`/purchases/${bill.id}`)}
+                />
+              ))}
+            </div>
+          )
+        ) : profile.payments.length === 0 ? (
+          <div className="bg-surface rounded-2xl p-4 text-sm text-muted text-center">No payment transactions yet.</div>
         ) : (
-          <div className="flex flex-col gap-3">
-            {recent_bills.slice(0, 5).map((bill) => (
-              <C09_RecordCard
-                key={bill.id}
-                title={`${bill.bill_no}`}
-                subtitle={formatDisplayDate(bill.bill_date)}
-                rightAmount={formatPKR(bill.total_amount)}
-                status={bill.status}
-                tint={bill.status === 'paid' ? 'success' : bill.status === 'partial' ? 'warning' : 'danger'}
-                onClick={() => navigate(`/purchases/${bill.id}`)}
-              />
-            ))}
+          <div className="flex flex-col gap-2.5">
+            {profile.payments
+              .slice()
+              .sort((a, b) => b.payment_date.localeCompare(a.payment_date) || b.created_at.localeCompare(a.created_at))
+              .map((pmt) => (
+                <div key={pmt.id} className="bg-surface rounded-2xl p-3.5 shadow-card flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-semibold text-ink">
+                      {formatDisplayDate(pmt.payment_date)}
+                    </p>
+                    <p className="text-[12px] text-muted truncate">
+                      {pmt.method.toUpperCase()}{pmt.note ? ` · ${pmt.note}` : ''}
+                    </p>
+                  </div>
+                  <span className="text-[15px] font-bold text-primary shrink-0">
+                    -{formatPKR(pmt.amount)}
+                  </span>
+                </div>
+              ))}
           </div>
         )}
       </div>

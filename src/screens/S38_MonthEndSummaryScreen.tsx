@@ -52,10 +52,18 @@ export function S38_MonthEndSummaryScreen() {
   const navigate = useNavigate();
   const showToast = useUIStore((s) => s.showToast);
   const [pdfBusy, setPdfBusy] = useState(false);
-  // Default to the last chip (most recent)
-  const [activeMonth, setActiveMonth] = useState<MonthKey>('Nov 2026');
+  const [activeMonth, setActiveMonth] = useState<string>(() => {
+    const [y, m] = getTodayISODate().slice(0, 7).split('-').map(Number);
+    return `${MONTH_NAMES[m - 1]} ${y}`;
+  });
+  const activeYM = (() => {
+    const [mon, yr] = activeMonth.split(' ');
+    const idx = MONTH_NAMES.indexOf(mon);
+    if (idx < 0) return getTodayISODate().slice(0, 7);
+    return `${yr}-${String(idx + 1).padStart(2, '0')}`;
+  })();
 
-  const bounds = monthRange(activeMonth);
+  const bounds = monthRange(activeMonth as MonthKey);
   const { data: summary } = useAsyncData(
     () => buildPeriodSummary({ ...bounds, label: activeMonth, period: 'month' }),
     [bounds.startDate, bounds.endDate, activeMonth]
@@ -73,6 +81,23 @@ export function S38_MonthEndSummaryScreen() {
       <C03_Header title="Month-End Summary" backTo="/reports" />
 
       <div className="flex-1 px-4 pb-8 flex flex-col gap-5">
+        {/* Calendar Month & Year Picker */}
+        <label className="flex items-center justify-between gap-3 bg-surface rounded-2xl px-4 py-2.5 shadow-card border border-border-subtle">
+          <span className="text-[13px] font-semibold text-ink">Select month & year</span>
+          <input
+            type="month"
+            value={activeYM}
+            max={getTodayISODate().slice(0, 7)}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (!val) return;
+              const [y, m] = val.split('-').map(Number);
+              if (y && m) setActiveMonth(`${MONTH_NAMES[m - 1]} ${y}`);
+            }}
+            className="text-[13px] font-semibold text-primary bg-transparent outline-none"
+          />
+        </label>
+
         {/* Month chips — switch in place */}
         <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Month">
           {MONTHS.map((m) => {

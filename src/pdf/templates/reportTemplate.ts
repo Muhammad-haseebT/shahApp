@@ -1,5 +1,6 @@
 import { formatStock, getEggsPerTray } from '../../lib/eggUnits';
 import { formatPKR } from '../../lib/formatters';
+import { renderSignatureBlock } from '../../lib/signature';
 import type { PeriodChartBucket, PeriodSummary } from '../../lib/periodSummary';
 import { escapeHtml, renderHtmlPagesToPdf, type PdfGenerationResult } from './letterheadLayout';
 
@@ -242,6 +243,9 @@ export async function generateSalesReportPdf(summary: PeriodSummary): Promise<Pd
         </thead>
         <tbody>${expenseCatRows}</tbody>
       </table>
+    </div>
+    <div style="margin-top:16px;display:flex;justify-content:flex-end;">
+      ${renderSignatureBlock('reports')}
     </div>
   `;
 

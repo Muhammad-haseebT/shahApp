@@ -1,5 +1,6 @@
 import { formatStock, getEggsPerTray } from '../../lib/eggUnits';
 import { formatPKR } from '../../lib/formatters';
+import { renderSignatureBlock } from '../../lib/signature';
 import type { PeriodSummary } from '../../lib/periodSummary';
 import { escapeHtml, renderHtmlPagesToPdf, type PdfGenerationResult } from './letterheadLayout';
 
@@ -166,7 +167,8 @@ export async function generateMonthEndPdf(summary: PeriodSummary): Promise<PdfGe
 
     <div style="border-top:1px solid #E5E7EB;padding-top:14px;display:flex;justify-content:space-between;align-items:flex-end;">
       <div style="font-size:9pt;color:#4B5563;">Formula: <strong>Net profit = Sale - Purchase - Expense</strong></div>
-      <div style="display:flex;gap:32px;font-size:9.5pt;color:#374151;">
+      <div style="display:flex;gap:32px;font-size:9.5pt;color:#374151;align-items:flex-end;">
+        ${renderSignatureBlock('reports')}
         <div style="min-width:140px;border-top:1px solid #374151;padding-top:4px;text-align:center;">Prepared by</div>
         <div style="min-width:140px;border-top:1px solid #374151;padding-top:4px;text-align:center;">Checked by</div>
       </div>

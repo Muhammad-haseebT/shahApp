@@ -55,6 +55,7 @@ declare const __APP_COMMIT_HASH__: string | undefined;
 declare const __APP_BUILD_TIME__: string | undefined;
 import { useUIStore } from '../store/uiStore';
 import { getFailedSyncEntries, retryFailedSyncEntry, syncNow } from '../sync';
+import { isAutoSyncEnabled, setAutoSyncEnabled } from '../sync/syncEngine';
 import { S45_LogoutConfirmModal } from './S45_LogoutConfirmModal';
 
 export function S41_SettingsScreen() {
@@ -64,6 +65,7 @@ export function S41_SettingsScreen() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [autoSync, setAutoSync] = useState(() => isAutoSyncEnabled());
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const { data: failedSyncs, reload: reloadFailedSyncs } = useAsyncData(() => getFailedSyncEntries(), []);
 
@@ -647,6 +649,30 @@ export function S41_SettingsScreen() {
               >
                 <span className={syncing ? 'inline-block animate-spin mr-1.5' : 'hidden'}>◌</span>
                 {syncing ? 'Syncing...' : 'Sync now'}
+              </button>
+            </div>
+          )}
+          {isSupabaseConfigured() && getStoredAuthMeta()?.businessId && (
+            <div className="flex items-center justify-between gap-2 pt-2 mt-2 border-t border-border-subtle">
+              <div>
+                <p className="text-[12px] font-semibold text-ink">Auto-sync</p>
+                <p className="text-[11px] text-muted">Sync automatically in background</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoSync}
+                onClick={() => {
+                  const next = !autoSync;
+                  setAutoSync(next);
+                  setAutoSyncEnabled(next);
+                  showToast(next ? 'Auto-sync enabled' : 'Auto-sync paused');
+                }}
+                className={`px-3 py-1.5 rounded-full text-[12px] font-semibold transition-colors ${
+                  autoSync ? 'bg-primary text-white' : 'bg-surface-alt text-muted'
+                }`}
+              >
+                {autoSync ? 'ON' : 'OFF'}
               </button>
             </div>
           )}

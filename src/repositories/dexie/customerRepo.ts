@@ -23,9 +23,10 @@ function buildCustomerWithBalance(
   payments: PaymentRecord[]
 ): CustomerWithBalance {
   const totalPurchases = sales.reduce((sum, s) => sum + s.total_amount, 0);
-  const billsBalance = sales.reduce((sum, s) => sum + s.balance_amount, 0);
+  const totalBilled = sales.reduce((sum, s) => sum + s.total_amount, 0);
+  const totalPaidOnBills = sales.reduce((sum, s) => sum + s.paid_amount, 0);
   const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
-  const balanceReceivable = customer.opening_balance + billsBalance - paymentsSum;
+  const balanceReceivable = customer.opening_balance + totalBilled - Math.max(totalPaidOnBills, paymentsSum);
 
   const hasOverdue = sales.some((s) => computeSaleStatus(s) === 'overdue');
   let computedStatus: ComputedPartyStatus = 'paid';
@@ -143,13 +144,13 @@ export class DexieCustomerRepo implements ICustomerRepo {
       ])
     );
 
-    const priorSalesBal = sales
-      .filter(
-        (s) =>
-          s.bill_date < sale.bill_date ||
-          (s.bill_date === sale.bill_date && s.created_at < sale.created_at)
-      )
-      .reduce((sum, s) => sum + s.balance_amount, 0);
+    const priorSales = sales.filter(
+      (s) =>
+        s.bill_date < sale.bill_date ||
+        (s.bill_date === sale.bill_date && s.created_at < sale.created_at)
+    );
+    const priorBilled = priorSales.reduce((sum, s) => sum + s.total_amount, 0);
+    const priorPaidOnBills = priorSales.reduce((sum, s) => sum + s.paid_amount, 0);
 
     const priorPayments = payments
       .filter(
@@ -159,7 +160,7 @@ export class DexieCustomerRepo implements ICustomerRepo {
       )
       .reduce((sum, p) => sum + p.amount, 0);
 
-    return customer.opening_balance + priorSalesBal - priorPayments;
+    return customer.opening_balance + priorBilled - Math.max(priorPaidOnBills, priorPayments);
   }
 
   async create(input: CustomerInput, user: CurrentUser): Promise<CustomerRecord> {

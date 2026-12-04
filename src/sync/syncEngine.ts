@@ -66,7 +66,13 @@ export function createSupabaseSyncClient(supabase: SupabaseClient): SyncClient {
     },
     async upsertBatch(table, rows) {
       try {
-        const { error } = await supabase.from(table).upsert(rows, { onConflict: 'id' });
+        const onConflict =
+          table === 'daily_rates'
+            ? 'business_id,rate_date'
+            : table === 'counters'
+              ? 'business_id,key'
+              : 'id';
+        const { error } = await supabase.from(table).upsert(rows, { onConflict });
         return { error: error ? error.message : null };
       } catch (err) {
         return { error: err instanceof Error ? err.message : 'Network error during upsert' };
@@ -352,10 +358,13 @@ export async function retryFailedSyncEntry(queueId: string): Promise<void> {
 }
 
 export async function refreshQueueCounts(): Promise<{ pendingCount: number; failedCount: number }> {
-  const [pendingCount, failedCount] = await Promise.all([
-    db.sync_queue.where('sync_status').equals('pending').count(),
-    db.sync_queue.where('sync_status').equals('failed').count(),
+  const businessId = getStoredAuthMeta()?.businessId;
+  const [pendingRows, failedRows] = await Promise.all([
+    db.sync_queue.where('sync_status').equals('pending').toArray(),
+    db.sync_queue.where('sync_status').equals('failed').toArray(),
   ]);
+  const pendingCount = businessId ? pendingRows.filter((q) => q.business_id === businessId).length : pendingRows.length;
+  const failedCount = businessId ? failedRows.filter((q) => q.business_id === businessId).length : failedRows.length;
   const state: CloudSyncState =
     failedCount > 0
       ? 'needs_attention'
@@ -469,10 +478,29 @@ function scheduleBackoffRetry(): void {
   }, delay);
 }
 
+const AUTO_SYNC_KEY = 'khata_auto_sync_enabled';
+
+export function isAutoSyncEnabled(): boolean {
+  try {
+    return localStorage.getItem(AUTO_SYNC_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function setAutoSyncEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(AUTO_SYNC_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function scheduleSyncPush(): void {
   if (getBackendMode() !== 'supabase') return;
   if (isApplyingPull) return;
   void refreshQueueCounts();
+  if (!isAutoSyncEnabled()) return;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
     void syncNow();
@@ -492,13 +520,13 @@ export function startSyncLifecycle(): () => void {
 
   const handleOnline = () => {
     failureStreak = 0;
-    void syncNow();
+    if (isAutoSyncEnabled()) void syncNow();
   };
   const handleFocus = () => {
-    void syncNow();
+    if (isAutoSyncEnabled()) void syncNow();
   };
   const handleVisibility = () => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && isAutoSyncEnabled()) {
       void syncNow();
     }
   };
@@ -508,7 +536,7 @@ export function startSyncLifecycle(): () => void {
   document.addEventListener('visibilitychange', handleVisibility);
 
   const intervalId = setInterval(() => {
-    void syncNow();
+    if (isAutoSyncEnabled()) void syncNow();
   }, 45_000);
 
   void readLastSyncedAt().then((ts) => {
