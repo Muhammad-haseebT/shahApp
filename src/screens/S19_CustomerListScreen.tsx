@@ -26,14 +26,15 @@ export function S19_CustomerListScreen() {
   const showToast = useUIStore((s) => s.showToast);
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 200);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'partial' | 'overdue'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'unpaid' | 'partial' | 'overdue'>('all');
   const { data: customers, loading } = useAsyncData(() => customerRepo.getAllWithBalances(), []);
 
   const filtered = useMemo(() => {
     if (!customers) return [];
     const q = debouncedQuery.trim().toLowerCase();
     return customers.filter((c) => {
-      if (statusFilter !== 'all' && c.computed_status !== statusFilter) return false;
+      if (statusFilter === 'pending' && c.balance_receivable <= 0) return false;
+      if (statusFilter !== 'all' && statusFilter !== 'pending' && c.computed_status !== statusFilter) return false;
       if (!q) return true;
       return c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q);
     });
@@ -57,10 +58,10 @@ export function S19_CustomerListScreen() {
       <div className="flex-1 px-4 pb-28 flex flex-col gap-3.5">
         <C04_SearchInput value={query} onChange={setQuery} />
         <div className="flex gap-2 overflow-x-auto pb-0.5">
-          {(['all', 'unpaid', 'partial', 'overdue'] as const).map((s) => (
+          {(['all', 'pending', 'unpaid', 'partial', 'overdue'] as const).map((s) => (
             <C05_FilterChip
               key={s}
-              label={s === 'all' ? 'All customers' : s.charAt(0).toUpperCase() + s.slice(1)}
+              label={s === 'all' ? 'All customers' : s === 'pending' ? 'Pending only' : s.charAt(0).toUpperCase() + s.slice(1)}
               active={statusFilter === s}
               dotColor={s === 'all' ? 'primary' : s === 'partial' ? 'warning' : 'danger'}
               onClick={() => setStatusFilter(s)}

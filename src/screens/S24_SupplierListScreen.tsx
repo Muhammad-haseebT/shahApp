@@ -18,14 +18,15 @@ export function S24_SupplierListScreen() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 200);
-  const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'partial'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'unpaid' | 'partial'>('all');
   const { data: suppliers, loading } = useAsyncData(() => supplierRepo.getAllWithBalances(), []);
 
   const filtered = useMemo(() => {
     if (!suppliers) return [];
     const q = debouncedQuery.trim().toLowerCase();
     return suppliers.filter((s) => {
-      if (statusFilter !== 'all' && s.computed_status !== statusFilter) return false;
+      if (statusFilter === 'pending' && s.balance_payable <= 0) return false;
+      if (statusFilter !== 'all' && statusFilter !== 'pending' && s.computed_status !== statusFilter) return false;
       if (!q) return true;
       return s.name.toLowerCase().includes(q) || s.phone.toLowerCase().includes(q);
     });
@@ -39,8 +40,8 @@ export function S24_SupplierListScreen() {
       <div className="flex-1 px-4 pb-28 flex flex-col gap-3.5">
         <C04_SearchInput value={query} onChange={setQuery} />
         <div className="flex gap-2 flex-wrap">
-          {(['all', 'unpaid', 'partial'] as const).map((s) => (
-            <C05_FilterChip key={s} label={s === 'all' ? 'All suppliers' : s.charAt(0).toUpperCase() + s.slice(1)} active={statusFilter === s} dotColor={s === 'all' ? 'primary' : 'danger'} onClick={() => setStatusFilter(s)} />
+          {(['all', 'pending', 'unpaid', 'partial'] as const).map((s) => (
+            <C05_FilterChip key={s} label={s === 'all' ? 'All suppliers' : s === 'pending' ? 'Pending only' : s.charAt(0).toUpperCase() + s.slice(1)} active={statusFilter === s} dotColor={s === 'all' ? 'primary' : 'danger'} onClick={() => setStatusFilter(s)} />
           ))}
         </div>
         <C06_SectionHeader title="Records" />
