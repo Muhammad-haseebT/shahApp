@@ -62,7 +62,32 @@ export function buildPartyStatement(params: {
     end_date,
   } = params;
 
-  let priorDelta = 0;
+  let priorBilled = 0;
+  let priorPaidOnBills = 0;
+  let priorPayments = 0;
+  let inPeriodPaidOnBills = 0;
+  let inPeriodPayments = 0;
+
+  for (const b of bills) {
+    if (b.bill_date < start_date) {
+      priorBilled += Math.round(b.total_amount);
+      priorPaidOnBills += Math.round(b.paid_amount);
+    } else if (b.bill_date >= start_date && b.bill_date <= end_date) {
+      inPeriodPaidOnBills += Math.round(b.paid_amount);
+    }
+  }
+  for (const p of payments) {
+    const amt = Math.round(p.amount);
+    if (p.payment_date < start_date) {
+      priorPayments += amt;
+    } else if (p.payment_date >= start_date && p.payment_date <= end_date) {
+      inPeriodPayments += amt;
+    }
+  }
+
+  const priorDelta = priorBilled - Math.max(priorPaidOnBills, priorPayments);
+  const paymentsCoverBillPaid = inPeriodPayments >= inPeriodPaidOnBills;
+
   const inPeriodEntries: Array<{
     date: string;
     order: number;
@@ -74,10 +99,7 @@ export function buildPartyStatement(params: {
   }> = [];
 
   for (const b of bills) {
-    const net = Math.round(b.total_amount) - Math.round(b.paid_amount);
-    if (b.bill_date < start_date) {
-      priorDelta += net;
-    } else if (b.bill_date >= start_date && b.bill_date <= end_date) {
+    if (b.bill_date >= start_date && b.bill_date <= end_date) {
       inPeriodEntries.push({
         date: b.bill_date,
         order: 0,
@@ -88,16 +110,14 @@ export function buildPartyStatement(params: {
             ? `Sale bill${b.notes ? ` — ${b.notes}` : ''}`
             : `Purchase bill${b.notes ? ` — ${b.notes}` : ''}`,
         debit: Math.round(b.total_amount),
-        credit: Math.round(b.paid_amount),
+        credit: paymentsCoverBillPaid ? 0 : Math.round(b.paid_amount),
       });
     }
   }
 
   for (const p of payments) {
     const amt = Math.round(p.amount);
-    if (p.payment_date < start_date) {
-      priorDelta -= amt;
-    } else if (p.payment_date >= start_date && p.payment_date <= end_date) {
+    if (p.payment_date >= start_date && p.payment_date <= end_date) {
       inPeriodEntries.push({
         date: p.payment_date,
         order: 1,
