@@ -232,7 +232,7 @@ export interface DashboardSummary {
 }
 
 export interface IDashboardRepo {
-  getSummary(): Promise<DashboardSummary>;
+  getSummary(period?: 'today' | 'month'): Promise<DashboardSummary>;
 }
 
 export interface CreateEstimateInput {

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
+import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { C02_BottomNav } from '../components/C02_BottomNav';
 import { C06_SectionHeader } from '../components/C06_SectionHeader';
 import { C08_KpiCard } from '../components/C08_KpiCard';
@@ -20,7 +21,8 @@ export function S09_DashboardScreen() {
   const navigate = useNavigate();
   const user = useCurrentUser();
   const showToast = useUIStore((s) => s.showToast);
-  const { data, loading } = useAsyncData(() => dashboardRepo.getSummary(), []);
+  const [kpiPeriod, setKpiPeriod] = useState<'month' | 'today'>('month');
+  const { data, loading } = useAsyncData(() => dashboardRepo.getSummary(kpiPeriod), [kpiPeriod]);
   const today = getTodayISODate();
   const { data: products } = useAsyncData(() => productRepo.getAllWithStock(), []);
   const activeProducts = (products ?? []).filter((p) => p.is_active !== false);
@@ -112,23 +114,37 @@ export function S09_DashboardScreen() {
         </div>
 
         {/* 2x2 KPI Grid */}
+        <div className="flex items-center justify-end gap-1.5">
+          {(['month', 'today'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setKpiPeriod(p)}
+              className={`px-3 py-1 rounded-full text-[12px] font-semibold transition-colors ${
+                kpiPeriod === p ? 'bg-primary text-white' : 'bg-surface text-muted border border-border-subtle'
+              }`}
+            >
+              {p === 'month' ? 'This Month' : 'Today'}
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <C08_KpiCard
-            label="Today's Sale"
+            label={kpiPeriod === 'today' ? "Today's Sale" : "Month Sale"}
             value={loading || !data ? 'PKR 0' : formatPKR(data.today_sale_amount)}
             accent="primary"
             icon="sales"
             onClick={() => navigate('/sales')}
           />
           <C08_KpiCard
-            label="Today's Purchase"
+            label={kpiPeriod === 'today' ? "Today's Purchase" : "Month Purchase"}
             value={loading || !data ? 'PKR 0' : formatPKR(data.today_purchase_amount)}
             accent="primary"
             icon="purchase"
             onClick={() => navigate('/purchases')}
           />
           <C08_KpiCard
-            label="Today's Expense"
+            label={kpiPeriod === 'today' ? "Today's Expense" : "Month Expense"}
             value={loading || !data ? 'PKR 0' : formatPKR(data.today_expense_amount)}
             accent="warning"
             icon="expense"
@@ -343,6 +359,7 @@ export function S09_DashboardScreen() {
       )}
 
       <C02_BottomNav active="home" />
+      <ScrollToTopButton />
     </C01_MobileShell>
   );
 }

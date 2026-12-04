@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { C01_MobileShell } from '../components/C01_MobileShell';
+import { ScrollToTopButton } from '../components/ScrollToTopButton';
 import { C03_Header } from '../components/C03_Header';
 import { C07_StatusChip } from '../components/C07_StatusChip';
 import { C08_KpiCard } from '../components/C08_KpiCard';
@@ -347,6 +348,7 @@ export function S22_CustomerProfileScreen() {
           </form>
         </div>
       )}
+      <ScrollToTopButton />
     </C01_MobileShell>
   );
 }

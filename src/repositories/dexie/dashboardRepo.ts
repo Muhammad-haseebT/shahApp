@@ -9,8 +9,9 @@ export class DexieDashboardRepo implements IDashboardRepo {
   private customerRepo = new DexieCustomerRepo();
   private supplierRepo = new DexieSupplierRepo();
 
-  async getSummary(): Promise<DashboardSummary> {
+  async getSummary(period: 'today' | 'month' = 'month'): Promise<DashboardSummary> {
     const today = getTodayISODate();
+    const monthPrefix = today.slice(0, 7);
 
     // Direct reads share one explicit transaction so concurrent table reads
     // cannot commit their implicit transactions out from under each other
@@ -20,9 +21,9 @@ export class DexieDashboardRepo implements IDashboardRepo {
       [db.sales, db.purchases, db.expenses],
       async () =>
         Promise.all([
-          db.sales.where('bill_date').equals(today).filter((s) => s.deleted_at === null).toArray(),
-          db.purchases.where('bill_date').equals(today).filter((p) => p.deleted_at === null).toArray(),
-          db.expenses.where('expense_date').equals(today).filter((e) => e.deleted_at === null).toArray(),
+          db.sales.filter((s) => s.deleted_at === null).toArray(),
+          db.purchases.filter((p) => p.deleted_at === null).toArray(),
+          db.expenses.filter((e) => e.deleted_at === null).toArray(),
         ])
     );
 
@@ -31,16 +32,19 @@ export class DexieDashboardRepo implements IDashboardRepo {
     const customersWithBal = await this.customerRepo.getAllWithBalances();
     const suppliersWithBal = await this.supplierRepo.getAllWithBalances();
 
+    const inPeriod = (date: string) =>
+      period === 'today' ? date === today : date.startsWith(monthPrefix);
+
     const todaySaleAmount = sales
-      .filter((s) => s.bill_date === today)
+      .filter((s) => inPeriod(s.bill_date))
       .reduce((sum, s) => sum + s.total_amount, 0);
 
     const todayPurchaseAmount = purchases
-      .filter((p) => p.bill_date === today)
+      .filter((p) => inPeriod(p.bill_date))
       .reduce((sum, p) => sum + p.total_amount, 0);
 
     const todayExpenseAmount = expenses
-      .filter((e) => e.expense_date === today)
+      .filter((e) => inPeriod(e.expense_date))
       .reduce((sum, e) => sum + e.amount, 0);
 
     const totalReceivable = customersWithBal.reduce((sum, c) => sum + Math.max(0, c.balance_receivable), 0);
@@ -66,7 +70,7 @@ export class DexieDashboardRepo implements IDashboardRepo {
         amount: s.total_amount,
         status: computeSaleStatus(s),
         route: `/sales/${s.id}`,
-        sortKey: s.created_at,
+        sortKey: `${s.bill_date}|${s.created_at}`,
       })),
       ...purchases.map((p) => ({
         id: p.id,
@@ -76,7 +80,7 @@ export class DexieDashboardRepo implements IDashboardRepo {
         amount: p.total_amount,
         status: p.status,
         route: `/purchases/${p.id}`,
-        sortKey: p.created_at,
+        sortKey: `${p.bill_date}|${p.created_at}`,
       })),
       ...expenses.map((e) => ({
         id: e.id,
@@ -85,7 +89,7 @@ export class DexieDashboardRepo implements IDashboardRepo {
         datetime: formatDisplayDateTime(e.created_at),
         amount: e.amount,
         route: `/expenses/${e.id}`,
-        sortKey: e.created_at,
+        sortKey: `${e.expense_date}|${e.created_at}`,
       })),
     ];
 
@@ -100,7 +104,7 @@ export class DexieDashboardRepo implements IDashboardRepo {
       total_customer_advance: totalCustomerAdvance,
       total_supplier_advance: totalSupplierAdvance,
       payable_ratio: payableRatio,
-      recent_transactions: txItems.slice(0, 5).map(({ sortKey: _k, ...rest }) => rest),
+      recent_transactions: txItems.slice(0, 20).map(({ sortKey: _k, ...rest }) => rest),
     };
   }
 }
