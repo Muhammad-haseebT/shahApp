@@ -55,7 +55,14 @@ declare const __APP_COMMIT_HASH__: string | undefined;
 declare const __APP_BUILD_TIME__: string | undefined;
 import { useUIStore } from '../store/uiStore';
 import { getFailedSyncEntries, retryFailedSyncEntry, syncNow } from '../sync';
-import { isAutoSyncEnabled, setAutoSyncEnabled } from '../sync/syncEngine';
+import {
+  compareLocalAndCloud,
+  getSyncHistory,
+  isAutoSyncEnabled,
+  setAutoSyncEnabled,
+  type SyncHistoryEntry,
+  type TableComparisonRow,
+} from '../sync/syncEngine';
 import { S45_LogoutConfirmModal } from './S45_LogoutConfirmModal';
 
 export function S41_SettingsScreen() {
@@ -66,6 +73,9 @@ export function S41_SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [autoSync, setAutoSync] = useState(() => isAutoSyncEnabled());
+  const [compareRows, setCompareRows] = useState<TableComparisonRow[] | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const [syncHistory, setSyncHistory] = useState<SyncHistoryEntry[]>(() => getSyncHistory());
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const { data: failedSyncs, reload: reloadFailedSyncs } = useAsyncData(() => getFailedSyncEntries(), []);
 
@@ -674,6 +684,71 @@ export function S41_SettingsScreen() {
               >
                 {autoSync ? 'ON' : 'OFF'}
               </button>
+            </div>
+          )}
+          {isSupabaseConfigured() && getStoredAuthMeta()?.businessId && (
+            <div className="pt-2 mt-2 border-t border-border-subtle flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-semibold text-ink">Cloud vs Local</span>
+                <button
+                  type="button"
+                  disabled={comparing}
+                  onClick={async () => {
+                    const bizId = getStoredAuthMeta()?.businessId;
+                    if (!bizId) return;
+                    setComparing(true);
+                    try {
+                      const rows = await compareLocalAndCloud(bizId);
+                      setCompareRows(rows);
+                      setSyncHistory(getSyncHistory());
+                    } finally {
+                      setComparing(false);
+                    }
+                  }}
+                  className="px-3 py-1 rounded-lg bg-soft text-primary text-[12px] font-semibold disabled:opacity-60"
+                >
+                  {comparing ? 'Comparing...' : 'Compare'}
+                </button>
+              </div>
+              {compareRows && (
+                <div className="text-[11px] border border-border-subtle rounded-xl overflow-hidden">
+                  <div className="grid grid-cols-4 bg-surface-alt px-2.5 py-1.5 font-semibold text-muted">
+                    <span>Table</span>
+                    <span className="text-right">Local</span>
+                    <span className="text-right">Cloud</span>
+                    <span className="text-right">Status</span>
+                  </div>
+                  {compareRows.map((r) => (
+                    <div key={r.table} className="grid grid-cols-4 px-2.5 py-1 border-t border-border-subtle">
+                      <span className="truncate text-ink">{r.table}</span>
+                      <span className="text-right">{r.localCount}</span>
+                      <span className="text-right">{r.cloudCount < 0 ? 'ERR' : r.cloudCount}</span>
+                      <span className={`text-right font-semibold ${r.diff === 0 ? 'text-success' : 'text-warning'}`}>
+                        {r.cloudCount < 0 ? 'Error' : r.diff === 0 ? 'Match' : `Diff ${r.diff > 0 ? `+${r.diff}` : r.diff}`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {syncHistory.length > 0 && (
+                <details className="text-[11px] text-muted">
+                  <summary className="cursor-pointer font-semibold text-ink">
+                    Recent Sync History ({syncHistory.length})
+                  </summary>
+                  <div className="mt-1.5 flex flex-col gap-1 max-h-40 overflow-y-auto">
+                    {syncHistory.slice(0, 20).map((h, i) => (
+                      <div key={`${h.timestamp}-${i}`} className="flex justify-between gap-2 border-b border-border-subtle pb-1">
+                        <span className="truncate">
+                          {h.direction.toUpperCase()} {h.table} ({h.count})
+                        </span>
+                        <span className={h.status === 'ok' ? 'text-success' : 'text-danger'}>
+                          {h.status === 'ok' ? 'OK' : 'ERR'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
             </div>
           )}
         </div>

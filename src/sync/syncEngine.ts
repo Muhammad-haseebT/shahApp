@@ -30,6 +30,67 @@ const BATCH_SIZE = 50;
 const PULL_PAGE_SIZE = 200;
 const CURSOR_PREFIX = 'khata_sync_cursor';
 const LAST_SYNC_KEY = 'khata_last_synced_at';
+const SYNC_HISTORY_KEY = 'khata_sync_history';
+
+export interface SyncHistoryEntry {
+  timestamp: string;
+  direction: 'push' | 'pull';
+  table: string;
+  count: number;
+  status: 'ok' | 'error';
+  error?: string;
+}
+
+export function getSyncHistory(): SyncHistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(SYNC_HISTORY_KEY);
+    return raw ? (JSON.parse(raw) as SyncHistoryEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function appendSyncHistory(entry: SyncHistoryEntry): void {
+  try {
+    const list = [entry, ...getSyncHistory()].slice(0, 50);
+    localStorage.setItem(SYNC_HISTORY_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export interface TableComparisonRow {
+  table: string;
+  localCount: number;
+  cloudCount: number;
+  diff: number;
+}
+
+export async function compareLocalAndCloud(businessId: string): Promise<TableComparisonRow[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase || !businessId) return [];
+
+  const rows: TableComparisonRow[] = [];
+  for (const table of SYNC_TABLE_ORDER) {
+    const dexieTable = (db as unknown as Record<string, { filter: (fn: (r: { deleted_at: string | null }) => boolean) => { count: () => Promise<number> } }>)[table];
+    const localCount = dexieTable
+      ? await dexieTable.filter((r) => r.deleted_at === null).count()
+      : 0;
+    const { count, error } = await supabase
+      .from(table)
+      .select('id', { count: 'exact', head: true })
+      .eq('business_id', businessId)
+      .is('deleted_at', null);
+    const cloudCount = error || count === null ? -1 : count;
+    rows.push({
+      table,
+      localCount,
+      cloudCount,
+      diff: cloudCount < 0 ? 0 : localCount - cloudCount,
+    });
+  }
+  return rows;
+}
 const BACKOFF_MS = [5_000, 15_000, 30_000, 60_000];
 
 export type CloudSyncState = 'synced' | 'syncing' | 'offline' | 'pending' | 'needs_attention';
