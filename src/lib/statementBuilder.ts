@@ -20,8 +20,6 @@ export interface PartyStatementData {
   closing_balance: number;
 }
 
-import { computePartyLedger } from './money/partyLedger';
-
 export interface StatementBillInput {
   bill_no: string;
   bill_date: string; // YYYY-MM-DD
@@ -64,24 +62,31 @@ export function buildPartyStatement(params: {
     end_date,
   } = params;
 
-  const priorBills = bills
-    .filter((b) => b.bill_date < start_date)
-    .map((b, idx) => ({
-      id: `prior-b-${idx}`,
-      date: b.bill_date,
-      createdAt: b.created_at ?? '',
-      total: Math.round(b.total_amount),
-      initialPaid: Math.round(b.paid_amount),
-    }));
-  const priorPayments = payments
-    .filter((p) => p.payment_date < start_date)
-    .map((p, idx) => ({
-      id: `prior-p-${idx}`,
-      date: p.payment_date,
-      createdAt: p.created_at ?? '',
-      amount: Math.round(p.amount),
-    }));
-  const priorDelta = computePartyLedger(0, priorBills, priorPayments).balance;
+  let priorBilled = 0;
+  let priorPaidOnBills = 0;
+  let priorPayments = 0;
+  let inPeriodPaidOnBills = 0;
+  let inPeriodPayments = 0;
+
+  for (const b of bills) {
+    if (b.bill_date < start_date) {
+      priorBilled += Math.round(b.total_amount);
+      priorPaidOnBills += Math.round(b.paid_amount);
+    } else if (b.bill_date >= start_date && b.bill_date <= end_date) {
+      inPeriodPaidOnBills += Math.round(b.paid_amount);
+    }
+  }
+  for (const p of payments) {
+    const amt = Math.round(p.amount);
+    if (p.payment_date < start_date) {
+      priorPayments += amt;
+    } else if (p.payment_date >= start_date && p.payment_date <= end_date) {
+      inPeriodPayments += amt;
+    }
+  }
+
+  const priorDelta = priorBilled - Math.max(priorPaidOnBills, priorPayments);
+  const paymentsCoverBillPaid = inPeriodPayments >= inPeriodPaidOnBills;
 
   const inPeriodEntries: Array<{
     date: string;
@@ -105,7 +110,7 @@ export function buildPartyStatement(params: {
             ? `Sale bill${b.notes ? ` — ${b.notes}` : ''}`
             : `Purchase bill${b.notes ? ` — ${b.notes}` : ''}`,
         debit: Math.round(b.total_amount),
-        credit: Math.round(b.paid_amount),
+        credit: paymentsCoverBillPaid ? 0 : Math.round(b.paid_amount),
       });
     }
   }

@@ -463,7 +463,7 @@ describe('Egg Khata Repository Business Logic', () => {
   it('validates Pakistani phone numbers consistently', () => {
     expect(validatePakistanPhone('')).toBeNull();
     expect(validatePakistanPhone('0300-1234567')).toBeNull();
-    expect(validatePakistanPhone('03001234567')).toBe('Format: 0300-1234567 or 051-4935041');
-    expect(validatePakistanPhone('12345')).toBe('Format: 0300-1234567 or 051-4935041');
+    expect(validatePakistanPhone('03001234567')).toBe('Format: 0300-1234567');
+    expect(validatePakistanPhone('12345')).toBe('Format: 0300-1234567');
   });
 });

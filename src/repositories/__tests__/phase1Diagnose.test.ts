@@ -175,7 +175,7 @@ describe("Phase 1 Diagnose — 1a Dashboard, S14/S18/S30, Midnight & 1c Advance"
       TEST_USER,
     );
 
-    const summaryAfterMidnight = await dashboardRepo.getSummary('today');
+    const summaryAfterMidnight = await dashboardRepo.getSummary();
     // Yesterday's sale is no longer in Today's Sale
     expect(summaryAfterMidnight.today_sale_amount).toBe(0);
     // Customer balance reflects 1700 - 500 = 1200

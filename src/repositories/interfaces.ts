@@ -81,7 +81,6 @@ export interface CustomerProfileData {
 export interface ICustomerRepo {
   getAllWithBalances(): Promise<CustomerWithBalance[]>;
   getByIdWithProfile(id: string): Promise<CustomerProfileData | null>;
-  getPartyLedger(partyId: string): Promise<import('../lib/money/partyLedger').PartyLedger>;
   getBalanceBeforeSale(
     customerId: string,
     sale: { id: string; bill_date: string; created_at: string }
@@ -108,7 +107,6 @@ export interface SupplierProfileData {
 export interface ISupplierRepo {
   getAllWithBalances(): Promise<SupplierWithBalance[]>;
   getByIdWithProfile(id: string): Promise<SupplierProfileData | null>;
-  getPartyLedger(partyId: string): Promise<import('../lib/money/partyLedger').PartyLedger>;
   create(input: SupplierInput, user: CurrentUser): Promise<SupplierRecord>;
   update(id: string, input: SupplierInput, user: CurrentUser): Promise<SupplierRecord>;
   softDelete(id: string, user: CurrentUser): Promise<void>;

@@ -1,10 +1,4 @@
 import { db } from '../../db/database';
-import {
-  computePartyLedger,
-  type LedgerBill,
-  type LedgerPayment,
-  type PartyLedger,
-} from '../../lib/money/partyLedger';
 import { generateUUID } from '../../lib/uuid';
 import type {
   CurrentUser,
@@ -16,46 +10,21 @@ import type {
 import type { ISupplierRepo, SupplierInput, SupplierProfileData } from '../interfaces';
 import { assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
 
-function toLedgerBills(purchases: PurchaseRecord[]): LedgerBill[] {
-  return purchases.map((p) => ({
-    id: p.id,
-    date: p.bill_date,
-    createdAt: p.created_at,
-    total: p.total_amount,
-    initialPaid: p.paid_amount,
-    void: false,
-    deleted: p.deleted_at !== null,
-  }));
-}
-
-function toLedgerPayments(payments: PaymentRecord[]): LedgerPayment[] {
-  return payments.map((p) => ({
-    id: p.id,
-    date: p.payment_date,
-    createdAt: p.created_at,
-    amount: p.amount,
-    deleted: p.deleted_at !== null,
-  }));
-}
-
 function buildSupplierWithBalance(
   supplier: SupplierRecord,
   purchases: PurchaseRecord[],
   payments: PaymentRecord[]
 ): SupplierWithBalance {
-  const ledger = computePartyLedger(
-    supplier.opening_balance,
-    toLedgerBills(purchases),
-    toLedgerPayments(payments)
-  );
   const totalSupplied = purchases.reduce((sum, p) => sum + p.total_amount, 0);
-  const balancePayable = ledger.balance;
+  const billsBalance = purchases.reduce((sum, p) => sum + p.balance_amount, 0);
+  const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
+  const balancePayable = supplier.opening_balance + billsBalance - paymentsSum;
 
   let computedStatus: 'paid' | 'partial' | 'unpaid' | 'advance' = 'paid';
   if (balancePayable < 0) {
     computedStatus = 'advance';
   } else if (balancePayable > 0) {
-    if (payments.length > 0 || purchases.some((p) => p.paid_amount > 0)) {
+    if (paymentsSum > 0 || purchases.some((p) => p.paid_amount > 0)) {
       computedStatus = 'partial';
     } else {
       computedStatus = 'unpaid';
@@ -131,32 +100,6 @@ export class DexieSupplierRepo implements ISupplierRepo {
         (a, b) => b.payment_date.localeCompare(a.payment_date) || b.created_at.localeCompare(a.created_at)
       ),
     };
-  }
-
-  async getPartyLedger(partyId: string): Promise<PartyLedger> {
-    const supplier = await db.suppliers.get(partyId);
-    if (!supplier || supplier.deleted_at !== null) {
-      return computePartyLedger(0, [], []);
-    }
-    const [purchases, payments] = await db.transaction('r', [db.purchases, db.payments], async () =>
-      Promise.all([
-        db.purchases
-          .where('supplier_id')
-          .equals(partyId)
-          .filter((p) => p.deleted_at === null)
-          .toArray(),
-        db.payments
-          .where('party_id')
-          .equals(partyId)
-          .filter((p) => p.deleted_at === null && p.party_type === 'supplier')
-          .toArray(),
-      ])
-    );
-    return computePartyLedger(
-      supplier.opening_balance,
-      toLedgerBills(purchases),
-      toLedgerPayments(payments)
-    );
   }
 
   async create(input: SupplierInput, user: CurrentUser): Promise<SupplierRecord> {
