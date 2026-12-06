@@ -72,7 +72,7 @@ test('Phase 12B-3: real Chromium 15,000-bill performance (isolated & 4x CPU thro
   // Isolated dashboard load
   const t0 = Date.now();
   await page.goto('/dashboard');
-  await page.getByText("Today's sale").waitFor({ timeout: 15000 });
+  await page.getByText(/Month Sale|Today's sale/i).waitFor({ timeout: 15000 });
   const dashMs = Date.now() - t0;
 
   // 4x CPU throttling via CDP
@@ -80,7 +80,7 @@ test('Phase 12B-3: real Chromium 15,000-bill performance (isolated & 4x CPU thro
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const t1 = Date.now();
   await page.reload();
-  await page.getByText("Today's sale").waitFor({ timeout: 15000 });
+  await page.getByText(/Month Sale|Today's sale/i).waitFor({ timeout: 15000 });
   const dash4xMs = Date.now() - t1;
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 

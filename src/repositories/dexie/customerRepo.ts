@@ -1,4 +1,13 @@
 import { db } from '../../db/database';
+import { getTodayISODate } from '../../lib/formatters';
+import {
+  balanceBefore,
+  computePartyLedger,
+  isOverdue,
+  type LedgerBill,
+  type LedgerPayment,
+  type PartyLedger,
+} from '../../lib/money/partyLedger';
 import { generateUUID } from '../../lib/uuid';
 import type {
   ComputedPartyStatus,
@@ -17,25 +26,54 @@ import {
   enqueueSync,
 } from './helpers';
 
+function toLedgerBills(sales: SaleRecord[]): LedgerBill[] {
+  return sales.map((s) => ({
+    id: s.id,
+    date: s.bill_date,
+    createdAt: s.created_at,
+    total: s.total_amount,
+    initialPaid: s.paid_amount,
+    void: false,
+    deleted: s.deleted_at !== null,
+  }));
+}
+
+function toLedgerPayments(payments: PaymentRecord[]): LedgerPayment[] {
+  return payments.map((p) => ({
+    id: p.id,
+    date: p.payment_date,
+    createdAt: p.created_at,
+    amount: p.amount,
+    deleted: p.deleted_at !== null,
+  }));
+}
+
 function buildCustomerWithBalance(
   customer: CustomerRecord,
   sales: SaleRecord[],
   payments: PaymentRecord[]
 ): CustomerWithBalance {
+  const ledger = computePartyLedger(
+    customer.opening_balance,
+    toLedgerBills(sales),
+    toLedgerPayments(payments)
+  );
   const totalPurchases = sales.reduce((sum, s) => sum + s.total_amount, 0);
-  const totalBilled = sales.reduce((sum, s) => sum + s.total_amount, 0);
-  const totalPaidOnBills = sales.reduce((sum, s) => sum + s.paid_amount, 0);
-  const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
-  const balanceReceivable = customer.opening_balance + totalBilled - Math.max(totalPaidOnBills, paymentsSum);
+  const balanceReceivable = ledger.balance;
+  const today = getTodayISODate();
+  const allocById = new Map(ledger.bills.map((b) => [b.id, b]));
+  const hasOverdue = sales.some((s) => {
+    const alloc = allocById.get(s.id);
+    return alloc ? isOverdue(alloc.balance, s.due_date, today) : false;
+  });
 
-  const hasOverdue = sales.some((s) => computeSaleStatus(s) === 'overdue');
   let computedStatus: ComputedPartyStatus = 'paid';
   if (balanceReceivable < 0) {
     computedStatus = 'advance';
   } else if (balanceReceivable > 0) {
     if (hasOverdue) {
       computedStatus = 'overdue';
-    } else if (paymentsSum > 0 || sales.some((s) => s.paid_amount > 0)) {
+    } else if (payments.length > 0 || sales.some((s) => s.paid_amount > 0)) {
       computedStatus = 'partial';
     } else {
       computedStatus = 'unpaid';
@@ -144,23 +182,38 @@ export class DexieCustomerRepo implements ICustomerRepo {
       ])
     );
 
-    const priorSales = sales.filter(
-      (s) =>
-        s.bill_date < sale.bill_date ||
-        (s.bill_date === sale.bill_date && s.created_at < sale.created_at)
+    return balanceBefore(
+      customer.opening_balance,
+      toLedgerBills(sales),
+      toLedgerPayments(payments),
+      { date: sale.bill_date, createdAt: sale.created_at }
     );
-    const priorBilled = priorSales.reduce((sum, s) => sum + s.total_amount, 0);
-    const priorPaidOnBills = priorSales.reduce((sum, s) => sum + s.paid_amount, 0);
+  }
 
-    const priorPayments = payments
-      .filter(
-        (p) =>
-          p.payment_date < sale.bill_date ||
-          (p.payment_date === sale.bill_date && p.created_at <= sale.created_at)
-      )
-      .reduce((sum, p) => sum + p.amount, 0);
-
-    return customer.opening_balance + priorBilled - Math.max(priorPaidOnBills, priorPayments);
+  async getPartyLedger(partyId: string): Promise<PartyLedger> {
+    const customer = await db.customers.get(partyId);
+    if (!customer || customer.deleted_at !== null) {
+      return computePartyLedger(0, [], []);
+    }
+    const [sales, payments] = await db.transaction('r', [db.sales, db.payments], async () =>
+      Promise.all([
+        db.sales
+          .where('customer_id')
+          .equals(partyId)
+          .filter((s) => s.deleted_at === null)
+          .toArray(),
+        db.payments
+          .where('party_id')
+          .equals(partyId)
+          .filter((p) => p.deleted_at === null && p.party_type === 'customer')
+          .toArray(),
+      ])
+    );
+    return computePartyLedger(
+      customer.opening_balance,
+      toLedgerBills(sales),
+      toLedgerPayments(payments)
+    );
   }
 
   async create(input: CustomerInput, user: CurrentUser): Promise<CustomerRecord> {
