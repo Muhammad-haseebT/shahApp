@@ -1,6 +1,8 @@
 import { formatUnitDescription } from '../../lib/eggUnits';
 import { formatDisplayDate, formatPKR } from '../../lib/formatters';
+import { computeInvoiceBalances } from '../../lib/invoiceBalances';
 import { renderSignatureBlock } from '../../lib/signature';
+import { initialPaidOf } from '../../repositories/dexie/partyCache';
 import type { PurchaseItemRecord, PurchaseRecord, SupplierWithBalance } from '../../types/models';
 import { escapeHtml, renderHtmlPagesToPdf, type PdfGenerationResult } from './letterheadLayout';
 
@@ -28,10 +30,16 @@ export async function generatePurchaseInvoicePdf(
 ): Promise<PdfGenerationResult> {
   const { purchase, items, supplier } = params;
 
+  const { paidAtBilling, balanceAtBilling, statusAtBilling } = computeInvoiceBalances({
+    total: Math.round(purchase.total_amount),
+    initialPaid: initialPaidOf(purchase),
+    previousBalance: 0,
+  });
+
   const statusColor =
-    purchase.status === 'paid'
+    statusAtBilling === 'paid'
       ? '#0B193D'
-      : purchase.status === 'partial'
+      : statusAtBilling === 'partial'
         ? '#4B5563'
         : '#8B1E24';
 
@@ -58,7 +66,7 @@ export async function generatePurchaseInvoicePdf(
             ${supplier?.address ? `<div style="font-size:9pt;color:#4B5563;margin-top:1px;" dir="auto">${escapeHtml(supplier.address)}</div>` : ''}
           </div>
           <div style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;white-space:nowrap;border:2px solid ${statusColor};color:${statusColor};padding:6px 14px;border-radius:6px;font-size:10.5pt;font-weight:800;line-height:1.2;text-transform:uppercase;">
-            ${escapeHtml(purchase.status)}
+            ${escapeHtml(statusAtBilling)}
           </div>
         </div>
       `
@@ -98,11 +106,11 @@ export async function generatePurchaseInvoicePdf(
             </div>
             <div style="display:flex;justify-content:space-between;font-size:11pt;margin-bottom:5px;">
               <span style="color:#4B5563;">Paid</span>
-              <span style="font-weight:600;color:#0B193D;">${formatPKR(purchase.paid_amount)}</span>
+              <span style="font-weight:600;color:#0B193D;">${formatPKR(paidAtBilling)}</span>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:11.5pt;font-weight:700;border-top:1px solid #D1D5DB;padding-top:5px;">
               <span>Bill Balance</span>
-              <span style="color:${purchase.balance_amount > 0 ? '#8B1E24' : '#0B193D'};">${formatPKR(purchase.balance_amount)}</span>
+              <span style="color:${balanceAtBilling > 0 ? '#8B1E24' : '#0B193D'};">${formatPKR(balanceAtBilling)}</span>
             </div>
           </div>
         </div>

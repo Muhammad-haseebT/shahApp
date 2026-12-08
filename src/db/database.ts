@@ -387,6 +387,34 @@ export class EggKhataDB extends Dexie {
           await ratesTable.delete(r.id);
         }
       });
+
+    // STEP 1a (MONEY_FIX V2): additive schema step for the money refactor.
+    // Dexie stores declare INDEXES only — `initial_paid` is a plain property on
+    // sales/purchases rows (src/types/models.ts), so this version keeps the
+    // store definitions identical to v8: no index changes, no unique index here
+    // (the app_settings unique index is a separate, later step), and NO data
+    // backfill — legacy initial_paid reconstruction belongs to STEP 1e.
+    this.version(9).stores({
+      roles: 'id, name, business_id, deleted_at',
+      users: 'id, phone_or_email, role_id, business_id, deleted_at',
+      products: 'id, name, unit, business_id, deleted_at',
+      stock_movements: 'id, product_id, type, reference_id, movement_date, business_id, deleted_at',
+      customers: 'id, name, phone, business_id, deleted_at',
+      suppliers: 'id, name, phone, business_id, deleted_at',
+      sales: 'id, bill_no, customer_id, bill_date, due_date, status, business_id, deleted_at',
+      sale_items: 'id, sale_id, product_id, business_id, deleted_at',
+      purchases: 'id, bill_no, supplier_id, bill_date, status, business_id, deleted_at',
+      purchase_items: 'id, purchase_id, product_id, business_id, deleted_at',
+      estimates: 'id, estimate_no, customer_id, estimate_date, status, business_id, deleted_at',
+      estimate_items: 'id, estimate_id, product_id, business_id, deleted_at',
+      payments: 'id, party_type, party_id, payment_date, direction, business_id, deleted_at',
+      expenses: 'id, category, expense_date, business_id, deleted_at',
+      counters: 'id, key, business_id, deleted_at',
+      daily_rates: 'id, rate_date, product_id, [rate_date+product_id+unit+kind], business_id, deleted_at',
+      app_settings: 'id, key, business_id, deleted_at',
+      sync_queue: 'id, table_name, record_id, sync_status, timestamp',
+      sync_meta: 'key',
+    });
   }
 }
 

@@ -120,7 +120,10 @@ export interface SaleRecord extends BaseRecord {
   due_date: string; // YYYY-MM-DD (used to compute 'overdue' at read time)
   total_amount: number; // integer PKR
   discount_amount?: number; // integer PKR >= 0
-  paid_amount: number; // integer PKR
+  paid_amount: number; // integer PKR — derived cache (refreshPartyCache), never party-money input
+  /** Paid amount TYPED AT BILLING (STEP 1a). Authoritative; later payments never touch it.
+   *  Absent on legacy rows until the STEP 1e reconstruction. */
+  initial_paid?: number; // integer PKR
   balance_amount: number; // integer PKR
   status: StoredBillStatus;
   notes: string;
@@ -150,7 +153,10 @@ export interface PurchaseRecord extends BaseRecord {
   bill_date: string; // YYYY-MM-DD
   total_amount: number; // integer PKR
   discount_amount?: number; // integer PKR >= 0
-  paid_amount: number; // integer PKR
+  paid_amount: number; // integer PKR — derived cache (refreshPartyCache), never party-money input
+  /** Paid amount TYPED AT BILLING (STEP 1a). Authoritative; later payments never touch it.
+   *  Absent on legacy rows until the STEP 1e reconstruction. */
+  initial_paid?: number; // integer PKR
   balance_amount: number; // integer PKR
   status: StoredBillStatus;
   notes: string;

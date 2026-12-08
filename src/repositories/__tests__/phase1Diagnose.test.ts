@@ -157,7 +157,7 @@ describe("Phase 1 Diagnose — 1a Dashboard, S14/S18/S30, Midnight & 1c Advance"
       TEST_USER,
     );
 
-    const summaryBeforeMidnight = await dashboardRepo.getSummary();
+    const summaryBeforeMidnight = await dashboardRepo.getSummary('today');
     expect(summaryBeforeMidnight.today_sale_amount).toBe(1700);
 
     // Advance 10 minutes -> 2026-11-30 00:05:00 PKT = 2026-11-29T19:05:00.000Z
@@ -175,7 +175,7 @@ describe("Phase 1 Diagnose — 1a Dashboard, S14/S18/S30, Midnight & 1c Advance"
       TEST_USER,
     );
 
-    const summaryAfterMidnight = await dashboardRepo.getSummary();
+    const summaryAfterMidnight = await dashboardRepo.getSummary('today');
     // Yesterday's sale is no longer in Today's Sale
     expect(summaryAfterMidnight.today_sale_amount).toBe(0);
     // Customer balance reflects 1700 - 500 = 1200

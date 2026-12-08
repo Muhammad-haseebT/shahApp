@@ -1019,6 +1019,29 @@ export function S41_SettingsScreen() {
                 className="w-5 h-5 accent-primary"
               />
             </label>
+            <div className="flex items-center justify-between gap-3 py-2">
+              <label
+                htmlFor="payment-allocation-opening"
+                className="text-[13px] font-medium text-ink"
+              >
+                Payments settle: Bills first / Opening balance first
+              </label>
+              <select
+                id="payment-allocation-opening"
+                value={draftInv.payment_allocation_opening}
+                onChange={(e) =>
+                  setDraftInv((p) => ({
+                    ...p,
+                    payment_allocation_opening:
+                      e.target.value === 'first' ? 'first' : 'last',
+                  }))
+                }
+                className="shrink-0 rounded-lg border border-border-subtle bg-surface px-2 py-1.5 text-[13px] text-ink"
+              >
+                <option value="last">Bills first</option>
+                <option value="first">Opening balance first</option>
+              </select>
+            </div>
             <p className="text-[12px] text-primary bg-soft rounded-lg px-3 py-2">
               Preview:{' '}
               <strong>

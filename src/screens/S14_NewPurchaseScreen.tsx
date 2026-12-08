@@ -80,7 +80,7 @@ export function S14_NewPurchaseScreen() {
         if (!detail) return;
         setSupplierId(detail.purchase.supplier_id);
         setBillDate(detail.purchase.bill_date);
-        setPaidAmount(String(detail.purchase.paid_amount));
+        setPaidAmount(String(detail.purchase.initial_paid ?? detail.purchase.paid_amount));
         setManualNumber(detail.purchase.bill_no);
         if (detail.items.length > 0) {
           setLines(

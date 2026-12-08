@@ -3,7 +3,21 @@ import { generateUUID } from '../../lib/uuid';
 import type { CurrentUser, PaymentRecord } from '../../types/models';
 import type { IPaymentRepo, RecordPaymentInput } from '../interfaces';
 import { assertEntryDate, assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
+import { refreshCustomerPartyCache, refreshSupplierPartyCache } from './partyCache';
 
+/**
+ * STEP 1a (MONEY FIX V2): this repository no longer allocates payments to bills.
+ * The old FIFO loops (record/update/softDelete) wrote paid_amount/balance_amount
+ * directly AND enqueued one sync row per touched bill — that double-counted
+ * payments against bills whose balance_amount was already net of them.
+ *
+ * Now every mutation:
+ *   1. writes/updates/deletes ONLY the payment row,
+ *   2. refreshes the party's per-bill cache from the frozen reference
+ *      (src/lib/money) INSIDE the same Dexie transaction — derived cache
+ *      writes never enqueue sync,
+ *   3. enqueues exactly ONE sync row for the payment row itself.
+ */
 export class DexiePaymentRepo implements IPaymentRepo {
   async recordCustomerPayment(
     input: RecordPaymentInput,
@@ -31,8 +45,11 @@ export class DexiePaymentRepo implements IPaymentRepo {
       ...buildCreateMeta(user),
     };
 
-    await db.transaction('rw', [db.payments, db.sales, db.sync_queue], async () => {
+    await db.transaction('rw', [db.payments, db.customers, db.sales, db.sync_queue], async () => {
       await db.payments.add(record);
+      // Derived cache refresh (FIFO by bill_date/created_at/id under the
+      // payment_allocation_opening policy) — inside the mutation transaction.
+      await refreshCustomerPartyCache(customer.id);
       await enqueueSync(
         'payments',
         record.id,
@@ -40,28 +57,6 @@ export class DexiePaymentRepo implements IPaymentRepo {
         record as unknown as Record<string, unknown>,
         user
       );
-
-      // FIFO settle oldest unpaid/partial sales for this customer
-      let remaining = record.amount;
-      const openSales = (await db.sales.where('customer_id').equals(customer.id).toArray())
-        .filter((s) => s.deleted_at === null && s.paid_amount < s.total_amount)
-        .sort((a, b) => a.created_at.localeCompare(b.created_at));
-
-      for (const sale of openSales) {
-        if (remaining <= 0) break;
-        const due = Math.max(0, sale.total_amount - sale.paid_amount);
-        if (due <= 0) continue;
-        const apply = Math.min(remaining, due);
-        const newPaid = sale.paid_amount + apply;
-        const patch = {
-          paid_amount: newPaid,
-          balance_amount: Math.max(0, sale.total_amount - newPaid),
-          ...buildUpdateMeta(),
-        };
-        await db.sales.update(sale.id, patch);
-        await enqueueSync('sales', sale.id, 'update', { ...sale, ...patch } as unknown as Record<string, unknown>, user);
-        remaining -= apply;
-      }
     });
 
     return record;
@@ -93,8 +88,9 @@ export class DexiePaymentRepo implements IPaymentRepo {
       ...buildCreateMeta(user),
     };
 
-    await db.transaction('rw', [db.payments, db.purchases, db.sync_queue], async () => {
+    await db.transaction('rw', [db.payments, db.suppliers, db.purchases, db.sync_queue], async () => {
       await db.payments.add(record);
+      await refreshSupplierPartyCache(supplier.id);
       await enqueueSync(
         'payments',
         record.id,
@@ -102,28 +98,6 @@ export class DexiePaymentRepo implements IPaymentRepo {
         record as unknown as Record<string, unknown>,
         user
       );
-
-      // FIFO settle oldest unpaid/partial purchases for this supplier
-      let remaining = record.amount;
-      const openPurchases = (await db.purchases.where('supplier_id').equals(supplier.id).toArray())
-        .filter((p) => p.deleted_at === null && p.paid_amount < p.total_amount)
-        .sort((a, b) => a.created_at.localeCompare(b.created_at));
-
-      for (const purchase of openPurchases) {
-        if (remaining <= 0) break;
-        const due = Math.max(0, purchase.total_amount - purchase.paid_amount);
-        if (due <= 0) continue;
-        const apply = Math.min(remaining, due);
-        const newPaid = purchase.paid_amount + apply;
-        const patch = {
-          paid_amount: newPaid,
-          balance_amount: Math.max(0, purchase.total_amount - newPaid),
-          ...buildUpdateMeta(),
-        };
-        await db.purchases.update(purchase.id, patch);
-        await enqueueSync('purchases', purchase.id, 'update', { ...purchase, ...patch } as unknown as Record<string, unknown>, user);
-        remaining -= apply;
-      }
     });
 
     return record;
@@ -142,52 +116,21 @@ export class DexiePaymentRepo implements IPaymentRepo {
       throw new Error('Payment not found');
     }
 
-    const nextAmount = Math.max(1, Math.round(patch.amount));
-    const delta = nextAmount - existing.amount;
     const updated: PaymentRecord = {
       ...existing,
-      amount: nextAmount,
+      amount: Math.max(1, Math.round(patch.amount)),
       payment_date: patch.payment_date,
       method: patch.method,
       note: patch.note?.trim() ?? '',
       ...buildUpdateMeta(),
     };
 
-    await db.transaction('rw', [db.payments, db.sales, db.sync_queue], async () => {
+    await db.transaction('rw', [db.payments, db.customers, db.sales, db.sync_queue], async () => {
       await db.payments.put(updated);
+      // The whole party's allocation may move (edit touches amount AND date) —
+      // refresh rewrites only rows whose cache values actually changed.
+      await refreshCustomerPartyCache(existing.party_id);
       await enqueueSync('payments', updated.id, 'update', updated as unknown as Record<string, unknown>, user);
-
-      if (delta > 0) {
-        let remaining = delta;
-        const openSales = (await db.sales.where('customer_id').equals(existing.party_id).toArray())
-          .filter((s) => s.deleted_at === null && s.paid_amount < s.total_amount)
-          .sort((a, b) => a.created_at.localeCompare(b.created_at));
-        for (const sale of openSales) {
-          if (remaining <= 0) break;
-          const due = Math.max(0, sale.total_amount - sale.paid_amount);
-          const apply = Math.min(remaining, due);
-          if (apply <= 0) continue;
-          const newPaid = sale.paid_amount + apply;
-          const salePatch = { paid_amount: newPaid, balance_amount: Math.max(0, sale.total_amount - newPaid), ...buildUpdateMeta() };
-          await db.sales.update(sale.id, salePatch);
-          await enqueueSync('sales', sale.id, 'update', { ...sale, ...salePatch } as unknown as Record<string, unknown>, user);
-          remaining -= apply;
-        }
-      } else if (delta < 0) {
-        let toDeduct = Math.abs(delta);
-        const paidSales = (await db.sales.where('customer_id').equals(existing.party_id).toArray())
-          .filter((s) => s.deleted_at === null && s.paid_amount > 0)
-          .sort((a, b) => b.created_at.localeCompare(a.created_at));
-        for (const sale of paidSales) {
-          if (toDeduct <= 0) break;
-          const deduct = Math.min(toDeduct, sale.paid_amount);
-          const newPaid = sale.paid_amount - deduct;
-          const salePatch = { paid_amount: newPaid, balance_amount: Math.max(0, sale.total_amount - newPaid), ...buildUpdateMeta() };
-          await db.sales.update(sale.id, salePatch);
-          await enqueueSync('sales', sale.id, 'update', { ...sale, ...salePatch } as unknown as Record<string, unknown>, user);
-          toDeduct -= deduct;
-        }
-      }
     });
 
     return updated;
@@ -206,52 +149,19 @@ export class DexiePaymentRepo implements IPaymentRepo {
       throw new Error('Payment not found');
     }
 
-    const nextAmount = Math.max(1, Math.round(patch.amount));
-    const delta = nextAmount - existing.amount;
     const updated: PaymentRecord = {
       ...existing,
-      amount: nextAmount,
+      amount: Math.max(1, Math.round(patch.amount)),
       payment_date: patch.payment_date,
       method: patch.method,
       note: patch.note?.trim() ?? '',
       ...buildUpdateMeta(),
     };
 
-    await db.transaction('rw', [db.payments, db.purchases, db.sync_queue], async () => {
+    await db.transaction('rw', [db.payments, db.suppliers, db.purchases, db.sync_queue], async () => {
       await db.payments.put(updated);
+      await refreshSupplierPartyCache(existing.party_id);
       await enqueueSync('payments', updated.id, 'update', updated as unknown as Record<string, unknown>, user);
-
-      if (delta > 0) {
-        let remaining = delta;
-        const openPurchases = (await db.purchases.where('supplier_id').equals(existing.party_id).toArray())
-          .filter((p) => p.deleted_at === null && p.paid_amount < p.total_amount)
-          .sort((a, b) => a.created_at.localeCompare(b.created_at));
-        for (const purchase of openPurchases) {
-          if (remaining <= 0) break;
-          const due = Math.max(0, purchase.total_amount - purchase.paid_amount);
-          const apply = Math.min(remaining, due);
-          if (apply <= 0) continue;
-          const newPaid = purchase.paid_amount + apply;
-          const pPatch = { paid_amount: newPaid, balance_amount: Math.max(0, purchase.total_amount - newPaid), ...buildUpdateMeta() };
-          await db.purchases.update(purchase.id, pPatch);
-          await enqueueSync('purchases', purchase.id, 'update', { ...purchase, ...pPatch } as unknown as Record<string, unknown>, user);
-          remaining -= apply;
-        }
-      } else if (delta < 0) {
-        let toDeduct = Math.abs(delta);
-        const paidPurchases = (await db.purchases.where('supplier_id').equals(existing.party_id).toArray())
-          .filter((p) => p.deleted_at === null && p.paid_amount > 0)
-          .sort((a, b) => b.created_at.localeCompare(a.created_at));
-        for (const purchase of paidPurchases) {
-          if (toDeduct <= 0) break;
-          const deduct = Math.min(toDeduct, purchase.paid_amount);
-          const newPaid = purchase.paid_amount - deduct;
-          const pPatch = { paid_amount: newPaid, balance_amount: Math.max(0, purchase.total_amount - newPaid), ...buildUpdateMeta() };
-          await db.purchases.update(purchase.id, pPatch);
-          await enqueueSync('purchases', purchase.id, 'update', { ...purchase, ...pPatch } as unknown as Record<string, unknown>, user);
-          toDeduct -= deduct;
-        }
-      }
     });
 
     return updated;
@@ -260,18 +170,29 @@ export class DexiePaymentRepo implements IPaymentRepo {
   async softDelete(id: string, user: CurrentUser): Promise<void> {
     assertPermission(user, 'payment:delete');
     const now = new Date().toISOString();
-    await db.transaction('rw', [db.payments, db.sync_queue], async () => {
-      const existing = await db.payments.get(id);
-      if (!existing || existing.deleted_at !== null) return;
-      const patch = { deleted_at: now, ...buildUpdateMeta() };
-      await db.payments.update(id, patch);
-      await enqueueSync(
-        'payments',
-        id,
-        'delete',
-        { ...existing, ...patch } as unknown as Record<string, unknown>,
-        user
-      );
-    });
+    await db.transaction(
+      'rw',
+      [db.payments, db.customers, db.sales, db.suppliers, db.purchases, db.sync_queue],
+      async () => {
+        const existing = await db.payments.get(id);
+        if (!existing || existing.deleted_at !== null) return;
+        const patch = { deleted_at: now, ...buildUpdateMeta() };
+        await db.payments.update(id, patch);
+        // Deleting a payment reverses its allocation — refresh recomputes the
+        // party's per-bill cache (deleted payment rows are excluded as inputs).
+        if (existing.party_type === 'customer') {
+          await refreshCustomerPartyCache(existing.party_id);
+        } else {
+          await refreshSupplierPartyCache(existing.party_id);
+        }
+        await enqueueSync(
+          'payments',
+          id,
+          'delete',
+          { ...existing, ...patch } as unknown as Record<string, unknown>,
+          user
+        );
+      }
+    );
   }
 }

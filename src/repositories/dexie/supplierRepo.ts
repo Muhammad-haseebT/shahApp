@@ -8,6 +8,7 @@ import type {
   SupplierWithBalance,
 } from '../../types/models';
 import type { ISupplierRepo, SupplierInput, SupplierProfileData } from '../interfaces';
+import { computeLedgerSafe, refreshSupplierPartyCache, safeArithmeticBalance, toLedgerBill, toLedgerPayment } from './partyCache';
 import { assertPermission, buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
 
 function buildSupplierWithBalance(
@@ -16,9 +17,23 @@ function buildSupplierWithBalance(
   payments: PaymentRecord[]
 ): SupplierWithBalance {
   const totalSupplied = purchases.reduce((sum, p) => sum + p.total_amount, 0);
-  const billsBalance = purchases.reduce((sum, p) => sum + p.balance_amount, 0);
   const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
-  const balancePayable = supplier.opening_balance + billsBalance - paymentsSum;
+  // STEP 1a (MONEY FIX V2): party money ONLY from the frozen reference.
+  // The old `opening + Σbalance_amount - Σpayments` at lines 19-21
+  // double-subtracted payments (balance_amount was already net of them) — gone.
+  // Guard: a reference failure falls back to non-throwing arithmetic so one
+  // invalid row cannot blank the supplier lists (addendum §4).
+  const safe = computeLedgerSafe(
+    'supplier',
+    supplier.id,
+    'buildSupplierWithBalance',
+    supplier.opening_balance,
+    purchases.map(toLedgerBill),
+    payments.map(toLedgerPayment)
+  );
+  const balancePayable = safe.ok
+    ? safe.ledger.balance
+    : safeArithmeticBalance(supplier.opening_balance, purchases, payments);
 
   let computedStatus: 'paid' | 'partial' | 'unpaid' | 'advance' = 'paid';
   if (balancePayable < 0) {
@@ -116,8 +131,11 @@ export class DexieSupplierRepo implements ISupplierRepo {
       ...buildCreateMeta(user),
     };
 
-    await db.transaction('rw', [db.suppliers, db.sync_queue], async () => {
+    await db.transaction('rw', [db.suppliers, db.purchases, db.payments, db.sync_queue], async () => {
       await db.suppliers.add(record);
+      // STEP 1a §4.3: opening-balance edits refresh the party cache inside the
+      // same transaction; derived writes never enqueue sync.
+      await refreshSupplierPartyCache(record.id);
       await enqueueSync(
         'suppliers',
         record.id,
@@ -133,7 +151,7 @@ export class DexieSupplierRepo implements ISupplierRepo {
   async update(id: string, input: SupplierInput, user: CurrentUser): Promise<SupplierRecord> {
     assertPermission(user, 'supplier:update');
 
-    return db.transaction('rw', [db.suppliers, db.sync_queue], async () => {
+    return db.transaction('rw', [db.suppliers, db.purchases, db.payments, db.sync_queue], async () => {
       const existing = await db.suppliers.get(id);
       if (!existing || existing.deleted_at !== null) {
         throw new Error('Supplier not found');
@@ -150,6 +168,7 @@ export class DexieSupplierRepo implements ISupplierRepo {
 
       const updated: SupplierRecord = { ...existing, ...patch };
       await db.suppliers.update(id, patch);
+      await refreshSupplierPartyCache(id);
       await enqueueSync(
         'suppliers',
         id,

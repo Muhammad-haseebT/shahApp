@@ -105,7 +105,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
         setCustomerId(detail.sale.customer_id);
         setDueDate(detail.sale.due_date);
         setBillDate(detail.sale.bill_date);
-        setPaidAmount(String(detail.sale.paid_amount));
+        setPaidAmount(String(detail.sale.initial_paid ?? detail.sale.paid_amount));
         if (detail.items.length > 0) {
           setLines(
             detail.items.map((item) => ({

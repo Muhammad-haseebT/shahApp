@@ -10,6 +10,14 @@ import type {
 } from '../../types/models';
 import type { CustomerInput, CustomerProfileData, ICustomerRepo } from '../interfaces';
 import {
+  balanceBeforeSafe,
+  computeLedgerSafe,
+  refreshCustomerPartyCache,
+  safeArithmeticBalance,
+  toLedgerBill,
+  toLedgerPayment,
+} from './partyCache';
+import {
   assertPermission,
   buildCreateMeta,
   buildUpdateMeta,
@@ -23,10 +31,23 @@ function buildCustomerWithBalance(
   payments: PaymentRecord[]
 ): CustomerWithBalance {
   const totalPurchases = sales.reduce((sum, s) => sum + s.total_amount, 0);
-  const totalBilled = sales.reduce((sum, s) => sum + s.total_amount, 0);
-  const totalPaidOnBills = sales.reduce((sum, s) => sum + s.paid_amount, 0);
   const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
-  const balanceReceivable = customer.opening_balance + totalBilled - Math.max(totalPaidOnBills, paymentsSum);
+  // STEP 1a (MONEY FIX V2): party money ONLY from the frozen reference
+  // (src/lib/money). The old `opening + billed - Math.max(paidOnBills, payments)`
+  // shortcut at line 29 is gone. One invalid row must not blank the lists: on a
+  // reference failure the guard records the event and a non-throwing arithmetic
+  // fallback keeps the read path alive (addendum §4).
+  const safe = computeLedgerSafe(
+    'customer',
+    customer.id,
+    'buildCustomerWithBalance',
+    customer.opening_balance,
+    sales.map(toLedgerBill),
+    payments.map(toLedgerPayment)
+  );
+  const balanceReceivable = safe.ok
+    ? safe.ledger.balance
+    : safeArithmeticBalance(customer.opening_balance, sales, payments);
 
   const hasOverdue = sales.some((s) => computeSaleStatus(s) === 'overdue');
   let computedStatus: ComputedPartyStatus = 'paid';
@@ -146,21 +167,22 @@ export class DexieCustomerRepo implements ICustomerRepo {
 
     const priorSales = sales.filter(
       (s) =>
-        s.bill_date < sale.bill_date ||
-        (s.bill_date === sale.bill_date && s.created_at < sale.created_at)
+        s.id !== sale.id &&
+        (s.bill_date < sale.bill_date ||
+          (s.bill_date === sale.bill_date && s.created_at < sale.created_at))
     );
-    const priorBilled = priorSales.reduce((sum, s) => sum + s.total_amount, 0);
-    const priorPaidOnBills = priorSales.reduce((sum, s) => sum + s.paid_amount, 0);
 
-    const priorPayments = payments
-      .filter(
-        (p) =>
-          p.payment_date < sale.bill_date ||
-          (p.payment_date === sale.bill_date && p.created_at <= sale.created_at)
-      )
-      .reduce((sum, p) => sum + p.amount, 0);
-
-    return customer.opening_balance + priorBilled - Math.max(priorPaidOnBills, priorPayments);
+    // STEP 1a: previous balance from the frozen `balanceBefore` reference
+    // (strictly before (bill_date, created_at)); arithmetic fallback only if
+    // the reference refuses a row (guard).
+    return balanceBeforeSafe(
+      'customer',
+      customerId,
+      customer.opening_balance,
+      priorSales,
+      payments,
+      { date: sale.bill_date, createdAt: sale.created_at }
+    );
   }
 
   async create(input: CustomerInput, user: CurrentUser): Promise<CustomerRecord> {
@@ -177,8 +199,11 @@ export class DexieCustomerRepo implements ICustomerRepo {
       ...buildCreateMeta(user),
     };
 
-    await db.transaction('rw', [db.customers, db.sync_queue], async () => {
+    await db.transaction('rw', [db.customers, db.sales, db.payments, db.sync_queue], async () => {
       await db.customers.add(record);
+      // STEP 1a §4.3: opening-balance edits (incl. create) refresh the party's
+      // per-bill cache inside the same transaction. Derived writes never enqueue.
+      await refreshCustomerPartyCache(record.id);
       await enqueueSync(
         'customers',
         record.id,
@@ -194,7 +219,7 @@ export class DexieCustomerRepo implements ICustomerRepo {
   async update(id: string, input: CustomerInput, user: CurrentUser): Promise<CustomerRecord> {
     assertPermission(user, 'customer:update');
 
-    return db.transaction('rw', [db.customers, db.sync_queue], async () => {
+    return db.transaction('rw', [db.customers, db.sales, db.payments, db.sync_queue], async () => {
       const existing = await db.customers.get(id);
       if (!existing || existing.deleted_at !== null) {
         throw new Error('Customer not found');
@@ -211,6 +236,9 @@ export class DexieCustomerRepo implements ICustomerRepo {
 
       const updated: CustomerRecord = { ...existing, ...patch };
       await db.customers.update(id, patch);
+      // Opening balance changed -> per-bill allocations may move (refresh only
+      // writes rows whose cache values actually changed; never enqueues).
+      await refreshCustomerPartyCache(id);
       await enqueueSync(
         'customers',
         id,

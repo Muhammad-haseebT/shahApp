@@ -21,18 +21,24 @@ export interface PartyStatementData {
 }
 
 export interface StatementBillInput {
+  id?: string;
   bill_no: string;
   bill_date: string; // YYYY-MM-DD
   total_amount: number;
   paid_amount: number;
+  initial_paid?: number;
+  is_deleted?: boolean;
+  is_void?: boolean;
   notes?: string;
   created_at?: string; // ISO timestamp — tiebreak for same-date ordering
 }
 
 export interface StatementPaymentInput {
+  id?: string;
   payment_date: string; // YYYY-MM-DD
   amount: number;
   method: string;
+  is_deleted?: boolean;
   note?: string;
   created_at?: string; // ISO timestamp — tiebreak for same-date ordering
 }
@@ -63,30 +69,25 @@ export function buildPartyStatement(params: {
   } = params;
 
   let priorBilled = 0;
-  let priorPaidOnBills = 0;
+  let priorInitialPaid = 0;
   let priorPayments = 0;
-  let inPeriodPaidOnBills = 0;
-  let inPeriodPayments = 0;
 
   for (const b of bills) {
+    if (b.is_deleted || b.is_void) continue;
     if (b.bill_date < start_date) {
       priorBilled += Math.round(b.total_amount);
-      priorPaidOnBills += Math.round(b.paid_amount);
-    } else if (b.bill_date >= start_date && b.bill_date <= end_date) {
-      inPeriodPaidOnBills += Math.round(b.paid_amount);
+      priorInitialPaid += Math.round(b.initial_paid ?? b.paid_amount);
     }
   }
   for (const p of payments) {
+    if (p.is_deleted) continue;
     const amt = Math.round(p.amount);
     if (p.payment_date < start_date) {
       priorPayments += amt;
-    } else if (p.payment_date >= start_date && p.payment_date <= end_date) {
-      inPeriodPayments += amt;
     }
   }
 
-  const priorDelta = priorBilled - Math.max(priorPaidOnBills, priorPayments);
-  const paymentsCoverBillPaid = inPeriodPayments >= inPeriodPaidOnBills;
+  const priorDelta = priorBilled - priorInitialPaid - priorPayments;
 
   const inPeriodEntries: Array<{
     date: string;
@@ -99,6 +100,7 @@ export function buildPartyStatement(params: {
   }> = [];
 
   for (const b of bills) {
+    if (b.is_deleted || b.is_void) continue;
     if (b.bill_date >= start_date && b.bill_date <= end_date) {
       inPeriodEntries.push({
         date: b.bill_date,
@@ -110,12 +112,13 @@ export function buildPartyStatement(params: {
             ? `Sale bill${b.notes ? ` — ${b.notes}` : ''}`
             : `Purchase bill${b.notes ? ` — ${b.notes}` : ''}`,
         debit: Math.round(b.total_amount),
-        credit: paymentsCoverBillPaid ? 0 : Math.round(b.paid_amount),
+        credit: Math.round(b.initial_paid ?? b.paid_amount),
       });
     }
   }
 
   for (const p of payments) {
+    if (p.is_deleted) continue;
     const amt = Math.round(p.amount);
     if (p.payment_date >= start_date && p.payment_date <= end_date) {
       inPeriodEntries.push({

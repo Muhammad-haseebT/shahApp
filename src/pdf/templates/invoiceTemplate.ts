@@ -1,7 +1,10 @@
 import { formatUnitDescription } from '../../lib/eggUnits';
 import { formatDisplayDate, formatPKR } from '../../lib/formatters';
+import { computeInvoiceBalances } from '../../lib/invoiceBalances';
 import { getInvoiceSettings } from '../../lib/invoiceSettings';
 import { renderSignatureBlock } from '../../lib/signature';
+import { initialPaidOf } from '../../repositories/dexie/partyCache';
+import { resolveSaleInvoicePreviousBalance } from './invoicePrevBalance';
 import type {
   CustomerWithBalance,
   SaleItemRecord,
@@ -34,17 +37,23 @@ export async function generateSaleInvoicePdf(params: {
   const previousBalance =
     params.previousBalance !== undefined
       ? params.previousBalance
-      : customer
-        ? customer.balance_receivable - sale.balance_amount
-        : 0;
-  const netOutstanding = sale.balance_amount + previousBalance;
-  const totalOutstanding = Math.max(0, netOutstanding);
-  const advanceRemaining = netOutstanding < 0 ? Math.abs(netOutstanding) : 0;
+      : await resolveSaleInvoicePreviousBalance(sale, customer);
+  const {
+    paidAtBilling,
+    balanceAtBilling,
+    totalOutstanding,
+    advanceRemaining,
+    statusAtBilling,
+  } = computeInvoiceBalances({
+    total: Math.round(sale.total_amount),
+    initialPaid: initialPaidOf(sale),
+    previousBalance: Math.round(previousBalance),
+  });
 
   const statusColor =
-    sale.computed_status === 'paid'
+    statusAtBilling === 'paid'
       ? '#0B193D'
-      : sale.computed_status === 'partial'
+      : statusAtBilling === 'partial'
         ? '#4B5563'
         : '#8B1E24';
 
@@ -71,7 +80,7 @@ export async function generateSaleInvoicePdf(params: {
             ${customer?.address ? `<div style="font-size:9pt;color:#4B5563;margin-top:1px;" dir="auto">${escapeHtml(customer.address)}</div>` : ''}
           </div>
           <div style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;white-space:nowrap;border:2px solid ${statusColor};color:${statusColor};padding:6px 14px;border-radius:6px;font-size:10.5pt;font-weight:800;line-height:1.2;text-transform:uppercase;">
-            ${escapeHtml(sale.computed_status)}
+            ${escapeHtml(statusAtBilling)}
           </div>
         </div>
       `
@@ -116,17 +125,17 @@ export async function generateSaleInvoicePdf(params: {
             </div>
             <div style="display:flex;justify-content:space-between;font-size:11pt;margin-bottom:5px;">
               <span style="color:#4B5563;">Paid</span>
-              <span style="font-weight:600;color:#0B193D;">${formatPKR(sale.paid_amount)}</span>
+              <span style="font-weight:600;color:#0B193D;">${formatPKR(paidAtBilling)}</span>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:11.5pt;font-weight:700;border-top:1px solid #D1D5DB;padding-top:5px;">
               <span>Bill Balance</span>
-              <span style="color:${sale.balance_amount > 0 ? '#8B1E24' : '#0B193D'};">${formatPKR(sale.balance_amount)}</span>
+              <span style="color:${balanceAtBilling > 0 ? '#8B1E24' : '#0B193D'};">${formatPKR(balanceAtBilling)}</span>
             </div>
             ${
               invSettings.show_previous_balance
                 ? `
               <div style="display:flex;justify-content:space-between;font-size:10.5pt;margin-top:6px;padding-top:6px;border-top:1px dashed #D1D5DB;">
-                <span style="color:${previousBalance < 0 ? '#167A4A' : '#4B5563'};">${previousBalance < 0 ? 'Advance adjusted' : 'Previous balance'}</span>
+                <span style="color:${previousBalance < 0 ? '#167A4A' : '#4B5563'};">${previousBalance < 0 ? 'Advance adjusted' : 'Previous balance (as of printing)'}</span>
                 <span style="color:${previousBalance < 0 ? '#167A4A' : '#111827'};font-weight:${previousBalance < 0 ? '600' : '400'};">${formatPKR(Math.abs(previousBalance))}</span>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:12pt;font-weight:800;margin-top:4px;color:#0B193D;">
