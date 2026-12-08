@@ -27,6 +27,13 @@ export function clearAppSettingsCache(): void {
   cache.clear();
 }
 
+function pickNewestSetting(rows: AppSettingRecord[]): AppSettingRecord | undefined {
+  if (rows.length === 0) return undefined;
+  return [...rows].sort(
+    (a, b) => b.updated_at.localeCompare(a.updated_at) || b.id.localeCompare(a.id)
+  )[0];
+}
+
 export async function persistAppSetting(
   key: string,
   value: unknown,
@@ -38,11 +45,12 @@ export async function persistAppSetting(
   const userId = user?.id ?? DEFAULT_USER_ID;
 
   await db.transaction('rw', [db.app_settings, db.sync_queue], async () => {
-    const existing = await db.app_settings
+    const activeRows = await db.app_settings
       .where('key')
       .equals(key)
       .filter((r) => r.deleted_at === null && r.business_id === businessId)
-      .first();
+      .toArray();
+    const existing = pickNewestSetting(activeRows);
 
     if (existing) {
       const updated: AppSettingRecord = {
@@ -99,6 +107,7 @@ export function setCachedSetting(key: string, value: unknown, user?: CurrentUser
 
 export async function loadAppSettingsCache(): Promise<void> {
   const rows = await db.app_settings.filter((r) => r.deleted_at === null).toArray();
+  rows.sort((a, b) => a.updated_at.localeCompare(b.updated_at) || a.id.localeCompare(b.id));
   cache.clear();
   for (const row of rows) {
     cache.set(row.key, row.value);

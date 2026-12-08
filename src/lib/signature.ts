@@ -159,11 +159,14 @@ export async function saveSignatureSettings(
 }
 
 export async function loadSignatureSettingsFromDb(): Promise<SignatureSettings> {
-  const row = await db.app_settings
+  const rows = await db.app_settings
     .where('key')
     .equals(SIGNATURE_SETTING_KEY)
     .filter((r) => r.deleted_at === null)
-    .first();
+    .toArray();
+  const row = rows.sort(
+    (a, b) => b.updated_at.localeCompare(a.updated_at) || b.id.localeCompare(a.id)
+  )[0];
   if (!row || !row.value) return getSignatureSettings();
   const raw = row.value as Partial<SignatureSettings>;
   return {

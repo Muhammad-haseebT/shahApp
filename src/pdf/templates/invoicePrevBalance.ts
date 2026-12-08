@@ -6,9 +6,5 @@ export async function resolveSaleInvoicePreviousBalance(
   customer: Pick<CustomerWithBalance, 'id'> | null,
 ): Promise<number> {
   if (!customer) return 0;
-  try {
-    return await customerRepo.getBalanceBeforeSale(customer.id, sale);
-  } catch {
-    return 0;
-  }
+  return customerRepo.getBalanceBeforeSale(customer.id, sale);
 }

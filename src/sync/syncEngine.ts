@@ -303,6 +303,72 @@ async function markQueueAndRecordsSynced(
 
 let isApplyingPull = false;
 
+export interface AppSettingPullRow {
+  id: string;
+  business_id?: string;
+  key?: string;
+  value?: unknown;
+  updated_at?: string;
+  deleted_at?: string | null;
+  [k: string]: unknown;
+}
+
+export function mergeAppSettingsPull(
+  localActiveRows: AppSettingPullRow[],
+  serverRows: AppSettingPullRow[],
+  pendingKeys: Set<string>,
+): { toPut: AppSettingPullRow[]; toSoftDeleteLocalIds: string[] } {
+  const localByKey = new Map<string, AppSettingPullRow>();
+  for (const row of localActiveRows) {
+    if (row.deleted_at !== null && row.deleted_at !== undefined) continue;
+    const k = `${row.business_id ?? ''}\0${row.key ?? ''}`;
+    const prev = localByKey.get(k);
+    if (
+      !prev ||
+      String(row.updated_at ?? '').localeCompare(String(prev.updated_at ?? '')) > 0 ||
+      (String(row.updated_at ?? '') === String(prev.updated_at ?? '') &&
+        String(row.id).localeCompare(String(prev.id)) > 0)
+    ) {
+      localByKey.set(k, row);
+    }
+  }
+
+  const serverWinnerByKey = new Map<string, AppSettingPullRow>();
+  for (const row of serverRows) {
+    const k = `${row.business_id ?? ''}\0${row.key ?? ''}`;
+    const prev = serverWinnerByKey.get(k);
+    if (
+      !prev ||
+      String(row.updated_at ?? '').localeCompare(String(prev.updated_at ?? '')) > 0 ||
+      (String(row.updated_at ?? '') === String(prev.updated_at ?? '') &&
+        String(row.id).localeCompare(String(prev.id)) > 0)
+    ) {
+      serverWinnerByKey.set(k, row);
+    }
+  }
+
+  const toPut: AppSettingPullRow[] = [];
+  for (const [k, winner] of serverWinnerByKey.entries()) {
+    if (pendingKeys.has(k)) continue;
+    const local = localByKey.get(k);
+    if (local) {
+      if (String(winner.updated_at ?? '') > String(local.updated_at ?? '')) {
+        const clean: AppSettingPullRow = { ...winner, id: local.id };
+        delete clean.server_updated_at;
+        clean.sync_status = 'synced';
+        toPut.push(clean);
+      }
+    } else {
+      const clean: AppSettingPullRow = { ...winner };
+      delete clean.server_updated_at;
+      clean.sync_status = 'synced';
+      toPut.push(clean);
+    }
+  }
+
+  return { toPut, toSoftDeleteLocalIds: [] };
+}
+
 export async function pullRemoteChanges(
   client: SyncClient,
   businessId: string
@@ -334,16 +400,36 @@ export async function pullRemoteChanges(
         if (srvTs && srvTs > maxServerUpdatedAt) {
           maxServerUpdatedAt = srvTs;
         }
-        const id = String(remote.id ?? '');
-        if (!id) continue;
-        const local = (await dexieTable.get(id)) as Record<string, unknown> | undefined;
-        const remoteUpdated = String(remote.updated_at ?? '');
-        const localUpdated = String(local?.updated_at ?? '');
-        if (!local || remoteUpdated >= localUpdated) {
-          const clean = { ...remote };
-          delete clean.server_updated_at;
-          clean.sync_status = 'synced';
-          toPut.push(clean);
+      }
+
+      if (table === 'app_settings') {
+        const localActive = (await db.app_settings.filter((r) => r.deleted_at === null).toArray()) as unknown as AppSettingPullRow[];
+        const pendingQueue = await db.sync_queue
+          .where('table_name')
+          .equals('app_settings')
+          .filter((q) => q.sync_status === 'pending')
+          .toArray();
+        const pendingKeys = new Set<string>();
+        for (const q of pendingQueue) {
+          const bid = q.business_id ?? (q.payload?.business_id as string | undefined) ?? '';
+          const k = String(q.payload?.key ?? '');
+          if (k) pendingKeys.add(`${bid}\0${k}`);
+        }
+        const merged = mergeAppSettingsPull(localActive, rows as AppSettingPullRow[], pendingKeys);
+        toPut.push(...merged.toPut);
+      } else {
+        for (const remote of rows) {
+          const id = String(remote.id ?? '');
+          if (!id) continue;
+          const local = (await dexieTable.get(id)) as Record<string, unknown> | undefined;
+          const remoteUpdated = String(remote.updated_at ?? '');
+          const localUpdated = String(local?.updated_at ?? '');
+          if (!local || remoteUpdated >= localUpdated) {
+            const clean = { ...remote };
+            delete clean.server_updated_at;
+            clean.sync_status = 'synced';
+            toPut.push(clean);
+          }
         }
       }
 
