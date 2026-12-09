@@ -22,6 +22,17 @@ import type {
 } from '../types/models';
 import type { AppSettingRecord } from '../types/models';
 
+export const DB_TARGET_DEXIE_VERSION = 10;
+
+function fnv1a8(str: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
 export class EggKhataDB extends Dexie {
   roles!: Table<RoleRecord, string>;
   users!: Table<UserRecord, string>;
@@ -417,7 +428,7 @@ export class EggKhataDB extends Dexie {
     });
 
     // v10: one-time dedupe of active app_settings rows (no schema/index change).
-    this.version(10).stores({
+    this.version(DB_TARGET_DEXIE_VERSION).stores({
       roles: 'id, name, business_id, deleted_at',
       users: 'id, phone_or_email, role_id, business_id, deleted_at',
       products: 'id, name, unit, business_id, deleted_at',
@@ -440,7 +451,7 @@ export class EggKhataDB extends Dexie {
     }).upgrade(async (tx) => {
       const table = tx.table('app_settings');
       const all = await table.toArray();
-      const activeByKey = new Map<string, Array<{ id: string; updated_at?: string; deleted_at?: string | null; business_id?: string; key?: string }>>();
+      const activeByKey = new Map<string, Array<{ id: string; updated_at?: string; deleted_at?: string | null; business_id?: string; key?: string; value?: unknown }>>();
       for (const row of all) {
         if (row.deleted_at !== null && row.deleted_at !== undefined) continue;
         const groupKey = `${row.business_id ?? ''}\0${row.key ?? ''}`;
@@ -449,15 +460,50 @@ export class EggKhataDB extends Dexie {
         else activeByKey.set(groupKey, [row]);
       }
       const now = new Date().toISOString();
+      const dedupeReport: Array<{
+        key: string;
+        rows: number;
+        winner_id8: string;
+        winner_value_len: number;
+        winner_value_sha8: string;
+        losers: Array<{ id8: string; value_len: number; value_sha8: string }>;
+      }> = [];
+      const valStr = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v) ?? '');
+
       for (const group of activeByKey.values()) {
         if (group.length <= 1) continue;
         group.sort((a, b) =>
           String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')) ||
           String(b.id ?? '').localeCompare(String(a.id ?? ''))
         );
+        const winner = group[0];
+        const wStr = valStr(winner.value);
+        const losers: Array<{ id8: string; value_len: number; value_sha8: string }> = [];
         for (let i = 1; i < group.length; i++) {
-          await table.update(group[i].id, { deleted_at: now });
+          const loser = group[i];
+          const lStr = valStr(loser.value);
+          losers.push({
+            id8: String(loser.id ?? '').slice(0, 8),
+            value_len: lStr.length,
+            value_sha8: fnv1a8(lStr),
+          });
+          await table.update(loser.id, { deleted_at: now });
         }
+        dedupeReport.push({
+          key: String(winner.key ?? ''),
+          rows: group.length,
+          winner_id8: String(winner.id ?? '').slice(0, 8),
+          winner_value_len: wStr.length,
+          winner_value_sha8: fnv1a8(wStr),
+          losers,
+        });
+      }
+      try {
+        if (dedupeReport.length > 0 && typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+          localStorage.setItem('app_settings_dedupe_report_v10', JSON.stringify(dedupeReport));
+        }
+      } catch {
+        // never throw from upgrade
       }
     });
   }

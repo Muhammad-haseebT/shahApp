@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt';
+import { UpgradeGate } from './components/UpgradeGate';
 import { settingsRepo } from './repositories';
 import { AppRouter } from './routes/AppRouter';
 import { startSyncLifecycle } from './sync';
 
-export function App() {
+export function AppReadyShell() {
   useEffect(() => {
     void settingsRepo.initializeWorkspace().catch(() => {});
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
@@ -20,6 +21,14 @@ export function App() {
       <AppRouter />
       <PwaUpdatePrompt />
     </>
+  );
+}
+
+export function App() {
+  return (
+    <UpgradeGate>
+      <AppReadyShell />
+    </UpgradeGate>
   );
 }
 
