@@ -107,7 +107,7 @@ describe('Step 2a — Data health check (DH1-DH12)', () => {
     expect(res.issues[0]).toMatchObject({ code: 'duplicate_setting_key', severity: 'warning', ref: 'k1' });
   });
 
-  it('DH7 & DH8: orphan_bill and negative_payment', () => {
+  it('DH7: orphan_bill', () => {
     const res = runDataHealthCheck({
       customers: [],
       suppliers: [],
@@ -115,17 +115,29 @@ describe('Step 2a — Data health check (DH1-DH12)', () => {
         { id: 'S1', customer_id: 'ghost', bill_no: 'INV-9', bill_date: '2026-01-01', created_at: '2026-01-01T10:00:00Z', total_amount: 100, initial_paid: 0, paid_amount: 0, balance_amount: 100, status: 'unpaid', deleted_at: null },
       ],
       purchases: [],
+      payments: [],
+      appSettings: [],
+    });
+    expect(res.ok).toBe(false);
+    expect(res.issues.map((i) => i.code)).toContain('orphan_bill');
+  });
+
+  it('DH8: negative_payment', () => {
+    const res = runDataHealthCheck({
+      customers: [],
+      suppliers: [],
+      sales: [],
+      purchases: [],
       payments: [
         { id: 'p1', party_type: 'customer', party_id: 'ghost', amount: -5, deleted_at: null },
       ],
       appSettings: [],
     });
     expect(res.ok).toBe(false);
-    expect(res.issues.map((i) => i.code)).toContain('orphan_bill');
     expect(res.issues.map((i) => i.code)).toContain('negative_payment');
   });
 
-  it('DH9 & DH10: payment_allocation_opening policy last vs first & identity check', () => {
+  it('DH9: payment_allocation_opening policy last vs first via invoice_settings', () => {
     const lastStyle = runDataHealthCheck({
       customers: [{ id: 'c1', opening_balance: 1000 }],
       suppliers: [],
@@ -147,7 +159,7 @@ describe('Step 2a — Data health check (DH1-DH12)', () => {
       ],
       purchases: [],
       payments: [{ id: 'p1', party_type: 'customer', party_id: 'c1', amount: 1500, deleted_at: null }],
-      appSettings: [{ id: 's1', key: 'payment_allocation_opening', value: 'first', deleted_at: null }],
+      appSettings: [{ id: 's1', key: 'invoice_settings', business_id: 'b1', value: { payment_allocation_opening: 'first' }, deleted_at: null }],
     });
     expect(firstHealthy.ok).toBe(true);
     expect(firstHealthy.issues).toEqual([]);
@@ -160,10 +172,99 @@ describe('Step 2a — Data health check (DH1-DH12)', () => {
       ],
       purchases: [],
       payments: [{ id: 'p1', party_type: 'customer', party_id: 'c1', amount: 1500, deleted_at: null }],
-      appSettings: [{ id: 's1', key: 'payment_allocation_opening', value: 'first', deleted_at: null }],
+      appSettings: [{ id: 's1', key: 'invoice_settings', business_id: 'b1', value: { payment_allocation_opening: 'first' }, deleted_at: null }],
     });
     expect(firstWithLastStored.issues).toHaveLength(1);
     expect(firstWithLastStored.issues[0].code).toBe('stale_bill_cache');
+
+    const lastWithFirstStored = runDataHealthCheck({
+      customers: [{ id: 'c1', opening_balance: 1000 }],
+      suppliers: [],
+      sales: [
+        { id: 'B1', customer_id: 'c1', bill_no: 'INV-1', bill_date: '2026-02-01', created_at: '2026-02-01T10:00:00Z', total_amount: 2000, initial_paid: 0, paid_amount: 500, balance_amount: 1500, status: 'partial', deleted_at: null },
+      ],
+      purchases: [],
+      payments: [{ id: 'p1', party_type: 'customer', party_id: 'c1', amount: 1500, deleted_at: null }],
+      appSettings: [{ id: 's1', key: 'invoice_settings', business_id: 'b1', value: { payment_allocation_opening: 'last' }, deleted_at: null }],
+    });
+    expect(lastWithFirstStored.issues).toHaveLength(1);
+    expect(lastWithFirstStored.issues[0].code).toBe('stale_bill_cache');
+  });
+
+  it('DH10: party_total_identity holds under both policies', () => {
+    const res = runDataHealthCheck({
+      customers: [{ id: 'c1', opening_balance: 1000 }],
+      suppliers: [],
+      sales: [
+        { id: 'B1', customer_id: 'c1', bill_no: 'INV-1', bill_date: '2026-02-01', created_at: '2026-02-01T10:00:00Z', total_amount: 2000, initial_paid: 0, paid_amount: 500, balance_amount: 1500, status: 'partial', deleted_at: null },
+      ],
+      purchases: [],
+      payments: [{ id: 'p1', party_type: 'customer', party_id: 'c1', amount: 1500, deleted_at: null }],
+      appSettings: [{ id: 's1', key: 'invoice_settings', business_id: 'b1', value: { payment_allocation_opening: 'first' }, deleted_at: null }],
+    });
+    expect(res.issues.filter((i) => i.code === 'party_total_identity')).toEqual([]);
+  });
+
+  it('DH13: invoice_settings row says first and stored values are first -> issues []', () => {
+    const res = runDataHealthCheck({
+      customers: [{ id: 'c1', opening_balance: 1000 }],
+      suppliers: [],
+      sales: [
+        { id: 'B1', customer_id: 'c1', bill_no: 'INV-1', bill_date: '2026-02-01', created_at: '2026-02-01T10:00:00Z', total_amount: 2000, initial_paid: 0, paid_amount: 500, balance_amount: 1500, status: 'partial', deleted_at: null },
+      ],
+      purchases: [],
+      payments: [{ id: 'p1', party_type: 'customer', party_id: 'c1', amount: 1500, deleted_at: null }],
+      appSettings: [{ id: 's1', key: 'invoice_settings', business_id: 'b1', value: JSON.stringify({ payment_allocation_opening: 'first' }), deleted_at: null }],
+    });
+    expect(res.issues).toEqual([]);
+  });
+
+  it('DH14: invoice_settings with garbled/non-object value falls back to last without throwing', () => {
+    const res = runDataHealthCheck({
+      customers: [{ id: 'c1', opening_balance: 1000 }],
+      suppliers: [],
+      sales: [
+        { id: 'B1', customer_id: 'c1', bill_no: 'INV-1', bill_date: '2026-02-01', created_at: '2026-02-01T10:00:00Z', total_amount: 2000, initial_paid: 0, paid_amount: 1500, balance_amount: 500, status: 'partial', deleted_at: null },
+      ],
+      purchases: [],
+      payments: [{ id: 'p1', party_type: 'customer', party_id: 'c1', amount: 1500, deleted_at: null }],
+      appSettings: [{ id: 's1', key: 'invoice_settings', business_id: 'b1', value: 12345, deleted_at: null }],
+    });
+    expect(res.issues).toEqual([]);
+  });
+
+  it('DH15: invoice_settings (last) wins over bare payment_allocation_opening (first)', () => {
+    const res = runDataHealthCheck({
+      customers: [{ id: 'c1', opening_balance: 1000 }],
+      suppliers: [],
+      sales: [
+        { id: 'B1', customer_id: 'c1', bill_no: 'INV-1', bill_date: '2026-02-01', created_at: '2026-02-01T10:00:00Z', total_amount: 2000, initial_paid: 0, paid_amount: 1500, balance_amount: 500, status: 'partial', deleted_at: null },
+      ],
+      purchases: [],
+      payments: [{ id: 'p1', party_type: 'customer', party_id: 'c1', amount: 1500, deleted_at: null }],
+      appSettings: [
+        { id: 's1', key: 'invoice_settings', business_id: 'b1', value: { payment_allocation_opening: 'last' }, deleted_at: null },
+        { id: 's2', key: 'payment_allocation_opening', business_id: 'b1', value: 'first', deleted_at: null },
+      ],
+    });
+    expect(res.issues).toEqual([]);
+  });
+
+  it('DH16: two active invoice_settings rows -> newest updated_at wins', () => {
+    const res = runDataHealthCheck({
+      customers: [{ id: 'c1', opening_balance: 1000 }],
+      suppliers: [],
+      sales: [
+        { id: 'B1', customer_id: 'c1', bill_no: 'INV-1', bill_date: '2026-02-01', created_at: '2026-02-01T10:00:00Z', total_amount: 2000, initial_paid: 0, paid_amount: 500, balance_amount: 1500, status: 'partial', deleted_at: null },
+      ],
+      purchases: [],
+      payments: [{ id: 'p1', party_type: 'customer', party_id: 'c1', amount: 1500, deleted_at: null }],
+      appSettings: [
+        { id: 's1', key: 'invoice_settings', business_id: 'b1', value: { payment_allocation_opening: 'last' }, updated_at: '2026-12-01T10:00:00Z', deleted_at: null },
+        { id: 's2', key: 'invoice_settings', business_id: 'b1', value: { payment_allocation_opening: 'first' }, updated_at: '2026-12-02T10:00:00Z', deleted_at: null },
+      ],
+    });
+    expect(res.issues.filter((i) => i.code !== 'duplicate_setting_key')).toEqual([]);
   });
 
   it('DH11: 15,000 bills across 50 parties + 40,000 payments under 1500 ms', () => {

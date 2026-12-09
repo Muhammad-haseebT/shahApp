@@ -76,16 +76,35 @@ function cmpStr(a: string, b: string): number {
 }
 
 function resolveOpeningPolicy(appSettings: DataHealthSetting[]): 'first' | 'last' {
-  const active = appSettings.filter(
-    (s) => s.deleted_at === null && s.key === 'payment_allocation_opening',
-  );
-  if (active.length === 0) return 'last';
-  active.sort(
-    (a, b) =>
-      cmpStr(String(b.updated_at ?? ''), String(a.updated_at ?? '')) ||
-      cmpStr(b.id, a.id),
-  );
-  return active[0].value === 'first' ? 'first' : 'last';
+  const byNewest = (a: DataHealthSetting, b: DataHealthSetting) =>
+    cmpStr(String(b.updated_at ?? ''), String(a.updated_at ?? '')) ||
+    cmpStr(b.id, a.id);
+
+  const invoiceRows = appSettings
+    .filter((s) => s.deleted_at === null && s.key === 'invoice_settings')
+    .sort(byNewest);
+
+  if (invoiceRows.length > 0) {
+    let val = invoiceRows[0].value;
+    if (typeof val === 'string') {
+      try {
+        val = JSON.parse(val);
+      } catch {
+        return 'last';
+      }
+    }
+    if (val && typeof val === 'object') {
+      const p = (val as { payment_allocation_opening?: unknown }).payment_allocation_opening;
+      return p === 'first' ? 'first' : 'last';
+    }
+    return 'last';
+  }
+
+  const fallbackRows = appSettings
+    .filter((s) => s.deleted_at === null && s.key === 'payment_allocation_opening')
+    .sort(byNewest);
+  if (fallbackRows.length === 0) return 'last';
+  return fallbackRows[0].value === 'first' ? 'first' : 'last';
 }
 
 export function formatDataHealthSummary(res: DataHealthResult): {

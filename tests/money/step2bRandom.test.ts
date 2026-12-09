@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import { db } from '../../src/db/database';
 import { runDataHealthCheck } from '../../src/lib/dataHealth';
 import { getInvoiceSettings, setInvoiceSettings } from '../../src/lib/invoiceSettings';
@@ -114,6 +114,27 @@ const COMBOS: Array<{ kind: 'customer' | 'supplier'; policy: 'last' | 'first'; c
   { kind: 'supplier', policy: 'first', comboIndex: 3 },
 ];
 
+const OP_NAMES = [
+  'create_bill',
+  'edit_bill_paid',
+  'edit_bill_noop',
+  'edit_bill_total',
+  'void_bill',
+  'create_payment',
+  'edit_payment',
+  'delete_payment',
+  'payment_before_any_bill',
+] as const;
+
+interface ComboCoverage {
+  counts: Record<(typeof OP_NAMES)[number], number>;
+  maxLiveBills: number;
+  sumLiveBillsEnd: number;
+  sequences: number;
+}
+
+const coverageByCombo = new Map<string, ComboCoverage>();
+
 describe(`Step 2b-i — Seeded Random Sequences (RANDOM_SEQ=${RANDOM_SEQ} per combo)`, () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -124,12 +145,34 @@ describe(`Step 2b-i — Seeded Random Sequences (RANDOM_SEQ=${RANDOM_SEQ} per co
     vi.useRealTimers();
   });
 
+  afterAll(() => {
+    for (const [label, cov] of coverageByCombo.entries()) {
+      const avg = cov.sequences > 0 ? (cov.sumLiveBillsEnd / cov.sequences).toFixed(2) : '0.00';
+      console.log(`\n=== Coverage: ${label} (seqs=${cov.sequences}, maxLiveBills=${cov.maxLiveBills}, avgLiveBills=${avg}) ===`);
+      console.table(cov.counts);
+    }
+  });
+
   for (const combo of COMBOS) {
-    // TODO(step2b-fix): src/lib/dataHealth.ts:76-88 reads key 'payment_allocation_opening'
-    // instead of 'invoice_settings'.payment_allocation_opening, causing (g) dataHealth to
-    // false-positive stale_bill_cache under policy='first'.
-    const testFn = combo.policy === 'first' ? it.fails : it;
-    testFn(`${combo.kind} x policy=${combo.policy} (${RANDOM_SEQ} sequences)`, async () => {
+    it(`${combo.kind} x policy=${combo.policy} (${RANDOM_SEQ} sequences)`, async () => {
+      const comboLabel = `${combo.kind}-${combo.policy}`;
+      const cov: ComboCoverage = {
+        counts: {
+          create_bill: 0,
+          edit_bill_paid: 0,
+          edit_bill_noop: 0,
+          edit_bill_total: 0,
+          void_bill: 0,
+          create_payment: 0,
+          edit_payment: 0,
+          delete_payment: 0,
+          payment_before_any_bill: 0,
+        },
+        maxLiveBills: 0,
+        sumLiveBillsEnd: 0,
+        sequences: RANDOM_SEQ,
+      };
+      coverageByCombo.set(comboLabel, cov);
       for (let n = 0; n < RANDOM_SEQ; n++) {
         const seed = combo.comboIndex * 100000 + n;
         const rng = mulberry32(seed);
@@ -196,6 +239,11 @@ describe(`Step 2b-i — Seeded Random Sequences (RANDOM_SEQ=${RANDOM_SEQ} per co
           let op = choices[randInt(rng, 0, choices.length - 1)];
           // Occasionally force a payment before any bill on step 0
           if (step === 0 && rng() < 0.15) op = 'create_payment';
+          if (op === 'create_payment' && liveBills.length === 0) {
+            cov.counts.payment_before_any_bill++;
+          } else {
+            cov.counts[op as keyof typeof cov.counts]++;
+          }
 
           let isPaymentOp = false;
           let isNoopOp = false;
@@ -475,6 +523,17 @@ describe(`Step 2b-i — Seeded Random Sequences (RANDOM_SEQ=${RANDOM_SEQ} per co
             health.issues.filter((i) => i.severity === 'error' || i.code === 'stale_bill_cache'),
             `${ctx} (g) dataHealth`,
           ).toEqual([]);
+        }
+        const liveEnd = bills.filter((b) => !b.voided).length;
+        if (liveEnd > cov.maxLiveBills) cov.maxLiveBills = liveEnd;
+        cov.sumLiveBillsEnd += liveEnd;
+      }
+      if (RANDOM_SEQ >= 40) {
+        for (const opName of OP_NAMES) {
+          expect(
+            cov.counts[opName],
+            `Coverage check: ${opName} count must be > 0 for ${comboLabel}`,
+          ).toBeGreaterThan(0);
         }
       }
     }, 600000);

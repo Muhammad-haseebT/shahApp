@@ -65,10 +65,24 @@ $Mutations = @(
     Tests = @('src/lib/money/__tests__/initialPaidMigration.test.ts', 'src/repositories/__tests__/step1eMigration.test.ts')
   },
   @{
-    Id = 'M9'; Desc = 'void sale is not excluded from party balance'
+    Id = 'M9'; Desc = 'void sale is not excluded from customer ledger input'
+    File = 'src/repositories/dexie/customerRepo.ts'
+    Find = "        db.sales`n          .where('customer_id')`n          .equals(id)`n          .filter((s) => s.deleted_at === null)"
+    Replace = "        db.sales`n          .where('customer_id')`n          .equals(id)`n          .filter(() => true)"
+    Tests = $MoneyTests
+  },
+  @{
+    Id = 'M9b'; Desc = 'void purchase is not excluded from supplier ledger input'
+    File = 'src/repositories/dexie/supplierRepo.ts'
+    Find = "        db.purchases`n          .where('supplier_id')`n          .equals(id)`n          .filter((p) => p.deleted_at === null)"
+    Replace = "        db.purchases`n          .where('supplier_id')`n          .equals(id)`n          .filter(() => true)"
+    Tests = $MoneyTests
+  },
+  @{
+    Id = 'M11'; Desc = 'ignore payment_allocation_opening setting (force last)'
     File = 'src/repositories/dexie/partyCache.ts'
-    Find = "  const sales = await db.sales`n    .where('customer_id')`n    .equals(customerId)`n    .filter((s) => s.deleted_at === null)"
-    Replace = "  const sales = await db.sales`n    .where('customer_id')`n    .equals(customerId)`n    .filter(() => true)"
+    Find = '    const policy = getInvoiceSettings().payment_allocation_opening;'
+    Replace = "    const policy = 'last' as const;"
     Tests = $MoneyTests
   },
   @{

@@ -328,18 +328,18 @@ so a row printing MISMATCH here is a failing test (the evidence for the current 
 
 | Surface | Code path |
 |---|---|
-| Customer/list balance | src/repositories/dexie/customerRepo.ts:29 (opening + billed - Math.max(paidOnBills, paymentsSum)) |
-| Customer balance before sale (invoice prev bal) | src/repositories/dexie/customerRepo.ts:163 (same Math.max over prior-only slices) |
-| Supplier balance | src/repositories/dexie/supplierRepo.ts:21 (opening + billsBalance - paymentsSum, no Math.max) |
-| FIFO apply (customer) | src/repositories/dexie/paymentRepo.ts:44-64 (sort by created_at) |
-| FIFO apply (supplier) | src/repositories/dexie/paymentRepo.ts:106-126 |
-| Payment soft-delete | src/repositories/dexie/paymentRepo.ts:260-277 (no FIFO reversal) |
-| Statement prior delta | src/lib/statementBuilder.ts:88 |
-| Statement bill credit | src/lib/statementBuilder.ts:113 (paymentsCoverBillPaid ? 0 : paid_amount) |
-| Statement payment credit | src/lib/statementBuilder.ts:118-131 (always added in period) |
-| Dashboard receivable/payable | src/repositories/dexie/dashboardRepo.ts:50-51 (Math.max(0, ...)) |
-| Dashboard advances | src/repositories/dexie/dashboardRepo.ts:52-59 |
-| Invoice prev-balance fallback | src/pdf/templates/invoiceTemplate.ts:34-42 (balance_receivable - sale.balance_amount) |
+| Customer/list balance | src/repositories/dexie/customerRepo.ts (computeLedgerSafe -> partyLedger.ts on initial_paid) |
+| Customer balance before sale (invoice prev bal) | src/repositories/dexie/customerRepo.ts (balanceBeforeSafe in partyCache.ts) |
+| Supplier balance | src/repositories/dexie/supplierRepo.ts (computeLedgerSafe -> partyLedger.ts on initial_paid) |
+| FIFO apply (customer) | src/repositories/dexie/partyCache.ts (refreshCustomerPartyCache, sort by bill_date, created_at, id) |
+| FIFO apply (supplier) | src/repositories/dexie/partyCache.ts (refreshSupplierPartyCache, sort by bill_date, created_at, id) |
+| Payment soft-delete | src/repositories/dexie/paymentRepo.ts (soft-deletes payment and calls refreshPartyCache) |
+| Statement prior delta | src/lib/statementBuilder.ts (priorBilled - priorInitialPaid - priorPayments) |
+| Statement bill credit | src/lib/statementBuilder.ts (initial_paid ?? paid_amount) |
+| Statement payment credit | src/lib/statementBuilder.ts (payment amount, always added in period) |
+| Dashboard receivable/payable | src/repositories/dexie/dashboardRepo.ts (Math.max(0, ...)) |
+| Dashboard advances | src/repositories/dexie/dashboardRepo.ts |
+| Invoice prev-balance fallback | src/pdf/templates/invoicePrevBalance.ts (resolveSaleInvoicePreviousBalance -> balanceBeforeSafe) |
 | Paid cap on bill create/update | src/repositories/dexie/saleRepo.ts:158-161, 332-335 |
 
 EXPECTED column = economic truth computed by hand = opening + total_billed - (cash-at-creation + payment-record amounts).
