@@ -25,6 +25,7 @@
  * to call inside a Dexie transaction).
  */
 import { db } from '../../db/database';
+import { addDaysISODate } from '../../lib/formatters';
 import { getInvoiceSettings } from '../../lib/invoiceSettings';
 import { balanceBefore, type LedgerBill, type LedgerPayment, type PartyLedger } from '../../lib/money/partyLedger';
 import { computePartyLedgerWithPolicy } from '../../lib/money/partyLedgerPolicy';
@@ -305,4 +306,70 @@ export async function refreshSupplierPartyCache(supplierId: string): Promise<voi
 export async function refreshPartyCache(kind: PartyKind, partyId: string): Promise<void> {
   if (kind === 'customer') await refreshCustomerPartyCache(partyId);
   else await refreshSupplierPartyCache(partyId);
+}
+
+/**
+ * Compute every active party's balance as of end of day `endISO` (inclusive),
+ * using the guarded `balanceBeforeSafe` reference with cutoff `{ date: addDaysISODate(endISO, 1), createdAt: '' }`.
+ */
+export async function balancesAsOf(endISO: string): Promise<{
+  customers: Array<{ id: string; balance: number }>;
+  suppliers: Array<{ id: string; balance: number }>;
+}> {
+  const cutoff = { date: addDaysISODate(endISO, 1), createdAt: '' };
+  const [customers, suppliers, sales, purchases, payments] = await Promise.all([
+    db.customers.filter((c) => c.deleted_at === null).toArray(),
+    db.suppliers.filter((s) => s.deleted_at === null).toArray(),
+    db.sales.filter((s) => s.deleted_at === null).toArray(),
+    db.purchases.filter((p) => p.deleted_at === null).toArray(),
+    db.payments.filter((pm) => pm.deleted_at === null).toArray(),
+  ]);
+
+  const salesByCust = new Map<string, SaleRecord[]>();
+  for (const s of sales) {
+    const list = salesByCust.get(s.customer_id);
+    if (list) list.push(s);
+    else salesByCust.set(s.customer_id, [s]);
+  }
+
+  const purBySup = new Map<string, PurchaseRecord[]>();
+  for (const p of purchases) {
+    const list = purBySup.get(p.supplier_id);
+    if (list) list.push(p);
+    else purBySup.set(p.supplier_id, [p]);
+  }
+
+  const custPaysByParty = new Map<string, PaymentRecord[]>();
+  const supPaysByParty = new Map<string, PaymentRecord[]>();
+  for (const pm of payments) {
+    const target = pm.party_type === 'customer' ? custPaysByParty : supPaysByParty;
+    const list = target.get(pm.party_id);
+    if (list) list.push(pm);
+    else target.set(pm.party_id, [pm]);
+  }
+
+  return {
+    customers: customers.map((c) => ({
+      id: c.id,
+      balance: balanceBeforeSafe(
+        'customer',
+        c.id,
+        c.opening_balance,
+        salesByCust.get(c.id) ?? [],
+        custPaysByParty.get(c.id) ?? [],
+        cutoff,
+      ),
+    })),
+    suppliers: suppliers.map((s) => ({
+      id: s.id,
+      balance: balanceBeforeSafe(
+        'supplier',
+        s.id,
+        s.opening_balance,
+        purBySup.get(s.id) ?? [],
+        supPaysByParty.get(s.id) ?? [],
+        cutoff,
+      ),
+    })),
+  };
 }

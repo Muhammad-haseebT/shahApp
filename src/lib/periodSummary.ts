@@ -8,6 +8,7 @@ import {
   saleRepo,
   supplierRepo,
 } from '../repositories';
+import { balancesAsOf } from '../repositories/dexie/partyCache';
 import type {
   CustomerWithBalance,
   ExpenseRecord,
@@ -76,7 +77,9 @@ export interface PeriodSummary {
   billsIssued: number;
   eggsSoldPieces: number;
   receivableAtEnd: number;
+  customerAdvanceAtEnd: number;
   payableAtEnd: number;
+  supplierAdvanceAtEnd: number;
   top5Customers: TopCustomerRow[];
   top3OutstandingCustomers: OutstandingCustomerRow[];
   expensesByCategory: ExpenseCategoryRow[];
@@ -92,8 +95,12 @@ export function computePeriodSummaryFromData(params: {
   customers: CustomerWithBalance[];
   suppliers: SupplierWithBalance[];
   movements: StockMovementRecord[];
+  asOfBalances?: {
+    customers: Array<{ id: string; balance: number }>;
+    suppliers: Array<{ id: string; balance: number }>;
+  };
 }): PeriodSummary {
-  const { range, sales, purchases, expenses, customers, suppliers, movements } = params;
+  const { range, sales, purchases, expenses, customers, suppliers, movements, asOfBalances } = params;
   const periodKind: SummaryPeriodKind = range.period ?? 'month';
 
   const periodSales = sales.filter(
@@ -133,8 +140,16 @@ export function computePeriodSummaryFromData(params: {
   }
   const closingPieces = openingPieces + purchasedPieces - soldPieces + adjustedPieces;
 
-  const receivableAtEnd = customers.reduce((sum, c) => sum + Math.max(0, c.balance_receivable), 0);
-  const payableAtEnd = suppliers.reduce((sum, s) => sum + Math.max(0, s.balance_payable), 0);
+  const custEnd = asOfBalances
+    ? asOfBalances.customers
+    : customers.map((c) => ({ id: c.id, balance: c.balance_receivable }));
+  const supEnd = asOfBalances
+    ? asOfBalances.suppliers
+    : suppliers.map((s) => ({ id: s.id, balance: s.balance_payable }));
+  const receivableAtEnd = custEnd.reduce((sum, c) => sum + Math.max(0, c.balance), 0);
+  const customerAdvanceAtEnd = custEnd.reduce((sum, c) => sum + Math.max(0, -c.balance), 0);
+  const payableAtEnd = supEnd.reduce((sum, s) => sum + Math.max(0, s.balance), 0);
+  const supplierAdvanceAtEnd = supEnd.reduce((sum, s) => sum + Math.max(0, -s.balance), 0);
 
   // Top 5 customers by sales in period
   const custAgg = new Map<string, { name: string; bills: number; amount: number }>();
@@ -259,7 +274,9 @@ export function computePeriodSummaryFromData(params: {
     billsIssued,
     eggsSoldPieces: soldPieces,
     receivableAtEnd,
+    customerAdvanceAtEnd,
     payableAtEnd,
+    supplierAdvanceAtEnd,
     top5Customers,
     top3OutstandingCustomers,
     expensesByCategory,
@@ -275,13 +292,14 @@ export function computePeriodSummaryFromData(params: {
 }
 
 export async function buildPeriodSummary(range: PeriodSummaryRange): Promise<PeriodSummary> {
-  const [sales, purchases, expenses, customers, suppliers, movements] = await Promise.all([
+  const [sales, purchases, expenses, customers, suppliers, movements, asOfBalances] = await Promise.all([
     saleRepo.getByDateRange(range.startDate, range.endDate),
     purchaseRepo.getByDateRange(range.startDate, range.endDate),
     expenseRepo.getByDateRange(range.startDate, range.endDate),
     customerRepo.getAllWithBalances(),
     supplierRepo.getAllWithBalances(),
     productRepo.getMovementsByProduct(EGG_PRODUCT_ID),
+    balancesAsOf(range.endDate),
   ]);
 
   return computePeriodSummaryFromData({
@@ -292,5 +310,6 @@ export async function buildPeriodSummary(range: PeriodSummaryRange): Promise<Per
     customers,
     suppliers,
     movements,
+    asOfBalances,
   });
 }

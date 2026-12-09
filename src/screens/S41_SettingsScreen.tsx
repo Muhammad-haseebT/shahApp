@@ -30,6 +30,7 @@ import {
   type InvoiceSettings,
 } from '../lib/invoiceSettings';
 import { getInitials, getTodayISODate } from '../lib/formatters';
+import { formatDataHealthSummary, runDataHealthCheck, type DataHealthResult } from '../lib/dataHealth';
 import {
   EGG_BILL_UNITS,
   formatStock,
@@ -77,6 +78,8 @@ export function S41_SettingsScreen() {
   const [comparing, setComparing] = useState(false);
   const [syncHistory, setSyncHistory] = useState<SyncHistoryEntry[]>(() => getSyncHistory());
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [healthResult, setHealthResult] = useState<DataHealthResult | null>(null);
+  const [healthChecking, setHealthChecking] = useState(false);
   const { data: failedSyncs, reload: reloadFailedSyncs } = useAsyncData(() => getFailedSyncEntries(), []);
 
   // Business profile state (A2)
@@ -535,6 +538,64 @@ export function S41_SettingsScreen() {
           >
             Erase all local data
           </C11_Button>
+        </div>
+
+        {/* Data health check (STEP 2a) */}
+        <C06_SectionHeader title="Data health check" />
+        <div className="bg-surface rounded-2xl p-4 shadow-card flex flex-col gap-3">
+          <C11_Button
+            variant="soft"
+            size="md"
+            disabled={healthChecking}
+            onClick={async () => {
+              setHealthChecking(true);
+              try {
+                const [customers, suppliers, sales, purchases, payments, appSettings] = await Promise.all([
+                  db.customers.toArray(),
+                  db.suppliers.toArray(),
+                  db.sales.toArray(),
+                  db.purchases.toArray(),
+                  db.payments.toArray(),
+                  db.app_settings.toArray(),
+                ]);
+                setHealthResult(
+                  runDataHealthCheck({ customers, suppliers, sales, purchases, payments, appSettings }),
+                );
+              } finally {
+                setHealthChecking(false);
+              }
+            }}
+          >
+            {healthChecking ? 'Checking...' : 'Run check'}
+          </C11_Button>
+          {healthResult && (
+            <div className="text-[12px] space-y-2">
+              {(() => {
+                const summary = formatDataHealthSummary(healthResult);
+                return (
+                  <div
+                    className={
+                      summary.tone === 'green'
+                        ? 'text-emerald-700 font-semibold'
+                        : 'text-red-700 font-semibold'
+                    }
+                  >
+                    {summary.headline}
+                  </div>
+                );
+              })()}
+              {healthResult.issues.length > 0 && (
+                <ul className="space-y-1 text-gray-700">
+                  {healthResult.issues.map((issue, idx) => (
+                    <li key={`${issue.code}-${issue.ref}-${idx}`}>
+                      <span className="font-mono font-semibold">[{issue.severity}] {issue.code}</span>{' '}
+                      ({issue.ref}): {issue.detail}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Egg types (Phase 13A) */}

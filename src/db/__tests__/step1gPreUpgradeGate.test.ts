@@ -198,14 +198,17 @@ describe('Step 1g — pre-upgrade gate, backup, dedupe report & migration (G1-G7
     expect(list.some((d) => d.name === EGG_KHATA_DB_NAME)).toBe(false);
   });
 
-  it('G3 & G4: inspectLegacyDatabase and exportLegacyDatabaseJSON do not upgrade raw v80', async () => {
+  it('G3: inspectLegacyDatabase does not upgrade raw v80', async () => {
     await seedLegacyV8Fixture();
     const info = await inspectLegacyDatabase();
     expect(info.exists).toBe(true);
     expect(info.dexieVersion).toBe(8);
     expect(info.needsUpgrade).toBe(true);
     expect(await readRawVersion()).toBe(80);
+  });
 
+  it('G4: exportLegacyDatabaseJSON does not upgrade raw v80 and exports every row', async () => {
+    await seedLegacyV8Fixture();
     const json = await exportLegacyDatabaseJSON();
     const parsed = JSON.parse(json) as { version: number; tables: Record<string, unknown[]> };
     expect(parsed.tables.customers).toHaveLength(1);
@@ -231,7 +234,7 @@ describe('Step 1g — pre-upgrade gate, backup, dedupe report & migration (G1-G7
     expect(await db.sync_meta.count()).toBe(0);
   });
 
-  it('G6, G7 & G10: v10 upgrade dedupes + writes privacy-safe report, then ensureMigrated reconstructs initial_paid', async () => {
+  it('G6: v10 upgrade keeps total rows, one active row per key, losers soft-deleted', async () => {
     await seedLegacyV8Fixture();
     await db.open();
     expect(db.verno).toBe(10);
@@ -242,7 +245,25 @@ describe('Step 1g — pre-upgrade gate, backup, dedupe report & migration (G1-G7
     expect(active).toHaveLength(1);
     expect(active[0].id).toBe('k1-new');
     expect(allSettings.filter((r) => r.deleted_at !== null)).toHaveLength(2);
+  });
 
+  it('G7: ensureMigrated reconstructs initial_paid and enqueues one update per changed sale', async () => {
+    await seedLegacyV8Fixture();
+    await db.open();
+    await ensureMigrated();
+    expect(await countBillsMissingInitialPaid()).toEqual({ sales: 0, purchases: 0 });
+    expect((await db.sales.get('sale-1'))?.initial_paid).toBe(300);
+    expect((await db.sales.get('sale-2'))?.initial_paid).toBe(500);
+    const prof = await customerRepo.getByIdWithProfile('cust-1');
+    expect(prof?.customer.balance_receivable).toBe(600);
+    const sq = await db.sync_queue.toArray();
+    expect(sq).toHaveLength(2);
+    expect(sq.every((q) => q.table_name === 'sales' && q.operation === 'update')).toBe(true);
+  });
+
+  it('G10: dedupe report contains only key/rows/id8/value_len/value_sha8 and no seeded text', async () => {
+    await seedLegacyV8Fixture();
+    await db.open();
     const rawReport = localStorage.getItem('app_settings_dedupe_report_v10');
     expect(rawReport).not.toBeNull();
     expect(rawReport!).not.toContain('SECRET_OLD_VALUE');
@@ -253,7 +274,6 @@ describe('Step 1g — pre-upgrade gate, backup, dedupe report & migration (G1-G7
     expect(report[0].key).toBe('k1');
     expect(report[0].rows).toBe(3);
 
-    // G10: strict property-key check
     expect(Object.keys(report[0]).sort()).toEqual([
       'key',
       'losers',
@@ -266,16 +286,5 @@ describe('Step 1g — pre-upgrade gate, backup, dedupe report & migration (G1-G7
     for (const l of losers) {
       expect(Object.keys(l).sort()).toEqual(['id8', 'value_len', 'value_sha8']);
     }
-
-    // G7: ensureMigrated
-    await ensureMigrated();
-    expect(await countBillsMissingInitialPaid()).toEqual({ sales: 0, purchases: 0 });
-    expect((await db.sales.get('sale-1'))?.initial_paid).toBe(300);
-    expect((await db.sales.get('sale-2'))?.initial_paid).toBe(500);
-    const prof = await customerRepo.getByIdWithProfile('cust-1');
-    expect(prof?.customer.balance_receivable).toBe(600);
-    const sq = await db.sync_queue.toArray();
-    expect(sq).toHaveLength(2);
-    expect(sq.every((q) => q.table_name === 'sales' && q.operation === 'update')).toBe(true);
   });
 });

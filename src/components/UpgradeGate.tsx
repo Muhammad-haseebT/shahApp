@@ -5,6 +5,7 @@ import {
   inspectLegacyDatabase,
   type LegacyDatabaseInspection,
 } from '../db/preUpgradeGate';
+import { runDataHealthCheck, type DataHealthResult } from '../lib/dataHealth';
 import type { MigrationResult } from '../repositories/dexie/initialPaidMigration';
 
 export type GatePhase =
@@ -29,6 +30,7 @@ export interface VerificationSummary {
   missingAfter: { sales: number; purchases: number };
   partyNames: Record<string, string>;
   dedupeReport: DedupeReportEntry[];
+  healthCheck?: DataHealthResult;
 }
 
 export interface UpgradeGateProps {
@@ -71,10 +73,22 @@ async function defaultRunUpgradeAndMigrate(): Promise<VerificationSummary> {
   const result = ensured ?? (await runInitialPaidMigration());
   const missingAfter = await countBillsMissingInitialPaid();
 
-  const [customers, suppliers] = await Promise.all([
+  const [customers, suppliers, sales, purchases, payments, appSettings] = await Promise.all([
     db.customers.toArray(),
     db.suppliers.toArray(),
+    db.sales.toArray(),
+    db.purchases.toArray(),
+    db.payments.toArray(),
+    db.app_settings.toArray(),
   ]);
+  const healthCheck = runDataHealthCheck({
+    customers,
+    suppliers,
+    sales,
+    purchases,
+    payments,
+    appSettings,
+  });
   const partyNames: Record<string, string> = {};
   for (const c of customers) partyNames[`customer:${c.id}`] = c.name;
   for (const s of suppliers) partyNames[`supplier:${s.id}`] = s.name;
@@ -87,7 +101,7 @@ async function defaultRunUpgradeAndMigrate(): Promise<VerificationSummary> {
     dedupeReport = [];
   }
 
-  return { result, missingAfter, partyNames, dedupeReport };
+  return { result, missingAfter, partyNames, dedupeReport, healthCheck };
 }
 
 export function UpgradeGate({
@@ -286,6 +300,14 @@ export function UpgradeGate({
           <div>Skipped: {res.summary.skipped}</div>
           <div>Missing initial_paid: {missing.sales + missing.purchases}</div>
         </div>
+
+        {verification!.healthCheck && (
+          <div className="text-xs font-medium text-gray-800">
+            {verification!.healthCheck.ok && verification!.healthCheck.issues.length === 0
+              ? 'Health check: passed'
+              : `Health check: ${verification!.healthCheck.issues.length} issues`}
+          </div>
+        )}
 
         {verification!.dedupeReport.length > 0 && (
           <div className="space-y-2 text-xs text-gray-800 border-t pt-3">
