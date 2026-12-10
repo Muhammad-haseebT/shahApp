@@ -181,11 +181,12 @@ export async function reserveManualBillNumber(
  * Sums all non-deleted stock_movements whose movement_date <= asOfDate.
  */
 export async function getStockAsOf(productId: string, asOfDate: string): Promise<number> {
-  const movements = await db.stock_movements
-    .where('product_id')
-    .equals(productId)
-    .filter((m) => m.deleted_at === null && m.movement_date <= asOfDate)
-    .toArray();
+  const movements = (
+    await db.stock_movements
+      .where('product_id')
+      .equals(productId)
+      .toArray()
+  ).filter((m) => m.deleted_at === null && m.movement_date <= asOfDate);
   return movements.reduce((sum, m) => sum + m.quantity, 0);
 }
 

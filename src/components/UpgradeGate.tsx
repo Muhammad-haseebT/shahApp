@@ -5,6 +5,7 @@ import {
   inspectLegacyDatabase,
   markMoneyV2MigrationDone,
   markMoneyV2MigrationStatus,
+  verifyBackupJSON,
   type LegacyDatabaseInspection,
 } from '../db/preUpgradeGate';
 import { runDataHealthCheck, type DataHealthResult } from '../lib/dataHealth';
@@ -128,6 +129,7 @@ export function UpgradeGate({
   const [backupDownloaded, setBackupDownloaded] = useState(false);
   const [backupConfirmed, setBackupConfirmed] = useState(false);
   const [backupMeta, setBackupMeta] = useState<{ fileName: string; bytes: number } | null>(null);
+  const [backupJson, setBackupJson] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [verification, setVerification] = useState<VerificationSummary | null>(null);
   const [reportConfirmed, setReportConfirmed] = useState(false);
@@ -200,17 +202,37 @@ export function UpgradeGate({
 
   if (phase === 'backup_required') {
     const canContinue = backupDownloaded && backupConfirmed;
+    const canShareApi = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
     const handleDownload = async () => {
       setErrorMsg(null);
       try {
         const json = await exportFn();
+        await verifyBackupJSON(json, exportFn === exportLegacyDatabaseJSON);
         const fileName = formatBackupFilename(new Date());
         triggerJsonDownload(fileName, json);
+        setBackupJson(json);
         setBackupMeta({ fileName, bytes: json.length });
         setBackupDownloaded(true);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : String(err));
         setBackupDownloaded(false);
+        setBackupJson(null);
+      }
+    };
+
+    const handleShare = async () => {
+      if (!canShareApi || !backupJson || !backupMeta) return;
+      setErrorMsg(null);
+      try {
+        const file = new File([backupJson], backupMeta.fileName, { type: 'application/json' });
+        if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: 'Egg Khata Backup', files: [file] });
+        } else {
+          await navigator.share({ title: 'Egg Khata Backup', text: backupJson });
+        }
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setErrorMsg(err instanceof Error ? err.message : String(err));
       }
     };
 
@@ -269,6 +291,15 @@ export function UpgradeGate({
           >
             {backupDownloaded ? 'Download again' : 'Download backup'}
           </button>
+          {backupDownloaded && canShareApi && (
+            <button
+              type="button"
+              onClick={handleShare}
+              className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700"
+            >
+              Share backup
+            </button>
+          )}
           {backupDownloaded && backupMeta && (
             <p className="text-xs text-gray-700 bg-blue-50 border border-blue-200 rounded-lg p-2.5">
               Saved as <span className="font-mono font-semibold">{backupMeta.fileName}</span>. Please check that it is in your Downloads folder.

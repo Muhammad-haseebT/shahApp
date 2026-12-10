@@ -74,11 +74,12 @@ export class DexieProductRepo implements IProductRepo {
     const product = await resolveProduct(id);
     if (!product || product.deleted_at !== null) return null;
 
-    const movements = await db.stock_movements
-      .where('product_id')
-      .equals(product.id)
-      .filter((m) => m.deleted_at === null)
-      .toArray();
+    const movements = (
+      await db.stock_movements
+        .where('product_id')
+        .equals(product.id)
+        .toArray()
+    ).filter((m) => m.deleted_at === null);
 
     return computeProductStock(product, movements);
   }
@@ -86,11 +87,12 @@ export class DexieProductRepo implements IProductRepo {
   async getMovementsByProduct(productId: string): Promise<StockMovementRecord[]> {
     const resolved = await resolveProduct(productId);
     const targetId = resolved?.id ?? productId;
-    const rows = await db.stock_movements
-      .where('product_id')
-      .equals(targetId)
-      .filter((m) => m.deleted_at === null)
-      .toArray();
+    const rows = (
+      await db.stock_movements
+        .where('product_id')
+        .equals(targetId)
+        .toArray()
+    ).filter((m) => m.deleted_at === null);
 
     return rows.sort((a, b) => b.movement_date.localeCompare(a.movement_date) || b.created_at.localeCompare(a.created_at));
   }

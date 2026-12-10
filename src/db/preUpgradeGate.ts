@@ -171,6 +171,56 @@ export async function exportLegacyDatabaseJSON(): Promise<string> {
   }
 }
 
+export async function verifyBackupJSON(json: string, checkDbCounts = true): Promise<Record<string, number>> {
+  if (!json || json.trim().length === 0) {
+    throw new Error('Backup is empty.');
+  }
+  let parsed: { tables?: Record<string, unknown[]> };
+  try {
+    parsed = JSON.parse(json) as { tables?: Record<string, unknown[]> };
+  } catch {
+    throw new Error('Backup JSON is invalid and could not be parsed.');
+  }
+  if (!parsed || typeof parsed !== 'object' || !parsed.tables || typeof parsed.tables !== 'object') {
+    throw new Error('Backup JSON is invalid: missing tables.');
+  }
+  const counts: Record<string, number> = {};
+  for (const [k, v] of Object.entries(parsed.tables)) {
+    if (!Array.isArray(v)) {
+      throw new Error(`Backup JSON is invalid: table "${k}" is not an array.`);
+    }
+    counts[k] = v.length;
+  }
+
+  if (checkDbCounts && typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function') {
+    try {
+      const dbs = await indexedDB.databases();
+      if (dbs.some((d) => d.name === EGG_KHATA_DB_NAME)) {
+        const dyn = new Dexie(EGG_KHATA_DB_NAME);
+        await dyn.open();
+        try {
+          for (const t of dyn.tables) {
+            const actualCount = await t.count();
+            if (counts[t.name] !== actualCount) {
+              throw new Error(
+                `Backup verification failed for "${t.name}": expected ${actualCount} rows, got ${counts[t.name] ?? 0}.`,
+              );
+            }
+          }
+        } finally {
+          dyn.close();
+        }
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('Backup verification failed')) {
+        throw err;
+      }
+    }
+  }
+
+  return counts;
+}
+
 export function decideGate(input: {
   exists: boolean;
   needsUpgrade: boolean;

@@ -493,51 +493,60 @@ export async function pullRemoteChanges(
     };
   }
 
+  const tablesToWrite = stagedTables.filter((s) => s.toPut.length > 0).map((s) => s.dexieTable);
+  const txTables = Array.from(new Set<typeof db.sync_meta | (typeof db.tables)[number]>([db.sync_meta, ...tablesToWrite]));
+
   let applied = 0;
   let appSettingsChanged = false;
 
-  for (const staged of stagedTables) {
-    if (staged.toPut.length > 0) {
-      await staged.dexieTable.bulkPut(staged.toPut as never[]);
-      applied += staged.toPut.length;
+  await db.transaction('rw', txTables, async () => {
+    for (const staged of stagedTables) {
+      if (staged.toPut.length > 0) {
+        await staged.dexieTable.bulkPut(staged.toPut as never[]);
+        applied += staged.toPut.length;
 
-      if (staged.table === 'app_settings') {
-        appSettingsChanged = true;
-      } else if (staged.table === 'sales') {
-        for (const r of staged.toPut) {
-          if (typeof r.customer_id === 'string') touchedCustomerIds.add(r.customer_id);
-        }
-      } else if (staged.table === 'purchases') {
-        for (const r of staged.toPut) {
-          if (typeof r.supplier_id === 'string') touchedSupplierIds.add(r.supplier_id);
-        }
-      } else if (staged.table === 'payments') {
-        for (const r of staged.toPut) {
-          if (r.party_type === 'customer' && typeof r.party_id === 'string') {
-            touchedCustomerIds.add(r.party_id);
-          } else if (r.party_type === 'supplier' && typeof r.party_id === 'string') {
-            touchedSupplierIds.add(r.party_id);
+        if (staged.table === 'app_settings') {
+          appSettingsChanged = true;
+        } else if (staged.table === 'sales') {
+          for (const r of staged.toPut) {
+            if (typeof r.customer_id === 'string') touchedCustomerIds.add(r.customer_id);
+          }
+        } else if (staged.table === 'purchases') {
+          for (const r of staged.toPut) {
+            if (typeof r.supplier_id === 'string') touchedSupplierIds.add(r.supplier_id);
+          }
+        } else if (staged.table === 'payments') {
+          for (const r of staged.toPut) {
+            if (r.party_type === 'customer' && typeof r.party_id === 'string') {
+              touchedCustomerIds.add(r.party_id);
+            } else if (r.party_type === 'supplier' && typeof r.party_id === 'string') {
+              touchedSupplierIds.add(r.party_id);
+            }
           }
         }
       }
-    }
 
-    if (staged.maxServerUpdatedAt > staged.cursor) {
-      await setCursor(businessId, staged.table, staged.maxServerUpdatedAt);
+      if (staged.maxServerUpdatedAt > staged.cursor) {
+        await setCursor(businessId, staged.table, staged.maxServerUpdatedAt);
+      }
     }
-  }
+  });
 
-  if (appSettingsChanged) {
-    await loadAppSettingsCache();
-    const [customers, suppliers] = await Promise.all([
-      db.customers.filter((c) => c.deleted_at === null).toArray(),
-      db.suppliers.filter((s) => s.deleted_at === null).toArray(),
-    ]);
-    for (const c of customers) await refreshCustomerPartyCache(c.id);
-    for (const s of suppliers) await refreshSupplierPartyCache(s.id);
-  } else {
-    for (const cid of touchedCustomerIds) await refreshCustomerPartyCache(cid);
-    for (const sid of touchedSupplierIds) await refreshSupplierPartyCache(sid);
+  try {
+    if (appSettingsChanged) {
+      await loadAppSettingsCache();
+      const [customers, suppliers] = await Promise.all([
+        db.customers.filter((c) => c.deleted_at === null).toArray(),
+        db.suppliers.filter((s) => s.deleted_at === null).toArray(),
+      ]);
+      for (const c of customers) await refreshCustomerPartyCache(c.id);
+      for (const s of suppliers) await refreshSupplierPartyCache(s.id);
+    } else {
+      for (const cid of touchedCustomerIds) await refreshCustomerPartyCache(cid);
+      for (const sid of touchedSupplierIds) await refreshSupplierPartyCache(sid);
+    }
+  } catch {
+    // Derived cache refresh failure after commit must not fail the committed pull
   }
 
   if (applied > 0) {

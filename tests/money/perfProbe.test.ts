@@ -6,9 +6,10 @@ import { runDataHealthCheck } from '../../src/lib/dataHealth';
 import { buildPeriodSummary } from '../../src/lib/periodSummary';
 import { buildPartyStatement } from '../../src/lib/statementBuilder';
 import { generateUUID } from '../../src/lib/uuid';
+import { getStockAsOf } from '../../src/repositories/dexie/helpers';
 import { balancesAsOf } from '../../src/repositories/dexie/partyCache';
-import { customerRepo, dashboardRepo, paymentRepo, saleRepo } from '../../src/repositories/index';
-import type { CurrentUser, CustomerRecord, PaymentRecord, SaleRecord, SupplierRecord } from '../../src/types/models';
+import { customerRepo, dashboardRepo, paymentRepo, productRepo, saleRepo } from '../../src/repositories/index';
+import type { CurrentUser, CustomerRecord, PaymentRecord, SaleRecord, StockMovementRecord, SupplierRecord } from '../../src/types/models';
 
 const USER: CurrentUser = {
   id: 'local_owner',
@@ -348,4 +349,56 @@ describe('Step 2c — Performance Probe (5k & 15k)', () => {
       expect(results[idx].median, `${results[idx].op} median < 1500ms`).toBeLessThan(1500);
     }
   }, 300000);
+
+  it('measures 20,000 stock_movements (stock & list ops)', async () => {
+    const prodId = await resetDb();
+    const now = new Date().toISOString();
+    const movements: StockMovementRecord[] = [];
+    for (let i = 0; i < 20000; i++) {
+      const m = String((i % 12) + 1).padStart(2, '0');
+      movements.push({
+        id: generateUUID(),
+        business_id: 'biz_default',
+        product_id: prodId,
+        type: i % 2 === 0 ? 'in' : 'out',
+        quantity: i % 2 === 0 ? 10 : -5,
+        reason: i % 2 === 0 ? 'purchase' : 'sale',
+        reference_id: `ref-${i}`,
+        reference_type: i % 2 === 0 ? 'purchase' : 'sale',
+        party_name: 'P',
+        movement_date: `2026-${m}-15`,
+        note: '',
+        created_by: 'perf',
+        created_at: now,
+        updated_at: now,
+        deleted_at: null,
+        sync_status: 'pending',
+      });
+    }
+    await db.stock_movements.bulkAdd(movements);
+
+    const s1 = await timeRuns(async () => {
+      await productRepo.getByIdWithStock(prodId);
+    });
+    const s2 = await timeRuns(async () => {
+      await productRepo.getMovementsByProduct(prodId);
+    });
+    const s3 = await timeRuns(async () => {
+      await getStockAsOf(prodId, '2026-12-31');
+    });
+    const s4 = await timeRuns(async () => {
+      await customerRepo.getAllWithBalances();
+    });
+
+    const rows = [
+      { op: '(S1) productRepo.getByIdWithStock(20k)', ...s1 },
+      { op: '(S2) productRepo.getMovementsByProduct(20k)', ...s2 },
+      { op: '(S3) getStockAsOf(20k)', ...s3 },
+      { op: '(S4) customerRepo.getAllWithBalances', ...s4 },
+    ];
+    printTable('20,000 stock_movements', rows);
+    for (const r of rows) {
+      expect(r.median, `${r.op} median < 4000ms`).toBeLessThan(4000);
+    }
+  }, 120000);
 });

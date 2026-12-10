@@ -72,12 +72,25 @@ export class DexieSupplierRepo implements ISupplierRepo {
           .toArray(),
       ]);
 
+      const purBySup = new Map<string, PurchaseRecord[]>();
+      for (const p of purchases) {
+        const list = purBySup.get(p.supplier_id);
+        if (list) list.push(p);
+        else purBySup.set(p.supplier_id, [p]);
+      }
+      const paysBySup = new Map<string, PaymentRecord[]>();
+      for (const p of payments) {
+        const list = paysBySup.get(p.party_id);
+        if (list) list.push(p);
+        else paysBySup.set(p.party_id, [p]);
+      }
+
       return suppliers
         .map((s) =>
           buildSupplierWithBalance(
             s,
-            purchases.filter((p) => p.supplier_id === s.id),
-            payments.filter((p) => p.party_id === s.id)
+            purBySup.get(s.id) ?? [],
+            paysBySup.get(s.id) ?? []
           )
         )
         .sort((a, b) => b.balance_payable - a.balance_payable || a.name.localeCompare(b.name));

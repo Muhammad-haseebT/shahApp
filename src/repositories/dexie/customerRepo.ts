@@ -98,12 +98,25 @@ export class DexieCustomerRepo implements ICustomerRepo {
           .toArray(),
       ]);
 
+      const salesByCust = new Map<string, SaleRecord[]>();
+      for (const s of sales) {
+        const list = salesByCust.get(s.customer_id);
+        if (list) list.push(s);
+        else salesByCust.set(s.customer_id, [s]);
+      }
+      const paysByCust = new Map<string, PaymentRecord[]>();
+      for (const p of payments) {
+        const list = paysByCust.get(p.party_id);
+        if (list) list.push(p);
+        else paysByCust.set(p.party_id, [p]);
+      }
+
       return customers
         .map((c) =>
           buildCustomerWithBalance(
             c,
-            sales.filter((s) => s.customer_id === c.id),
-            payments.filter((p) => p.party_id === c.id)
+            salesByCust.get(c.id) ?? [],
+            paysByCust.get(c.id) ?? []
           )
         )
         .sort((a, b) => b.balance_receivable - a.balance_receivable || a.name.localeCompare(b.name));
