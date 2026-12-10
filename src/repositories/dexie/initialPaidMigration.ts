@@ -46,8 +46,12 @@ export async function countBillsMissingInitialPaid(): Promise<{ sales: number; p
     db.purchases.toArray(),
   ]);
   return {
-    sales: salesAll.filter((s) => s.initial_paid === undefined || s.initial_paid === null).length,
-    purchases: purchasesAll.filter((p) => p.initial_paid === undefined || p.initial_paid === null).length,
+    sales: salesAll.filter(
+      (s) => s.deleted_at === null && (s.initial_paid === undefined || s.initial_paid === null)
+    ).length,
+    purchases: purchasesAll.filter(
+      (p) => p.deleted_at === null && (p.initial_paid === undefined || p.initial_paid === null)
+    ).length,
   };
 }
 

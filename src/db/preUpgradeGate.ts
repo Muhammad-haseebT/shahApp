@@ -23,14 +23,24 @@ async function checkNeedsUpgradeWithoutUpgrading(
     if (hasSyncMeta) {
       const marker = await dyn.table('sync_meta').get(MONEY_V2_DONE_KEY);
       if (marker && typeof marker.value === 'string' && marker.value.length > 0) {
-        return false;
+        if (marker.value === 'needs_review') {
+          return true;
+        }
+        return dexieVersion < targetDexieVersion;
       }
     }
 
     const hasMissingIn = async (tableName: string): Promise<boolean> => {
       if (!dyn.tables.some((t) => t.name === tableName)) return false;
-      const rows = (await dyn.table(tableName).toArray()) as Array<{ initial_paid?: unknown }>;
-      return rows.some((r) => r.initial_paid === undefined || r.initial_paid === null);
+      const rows = (await dyn.table(tableName).toArray()) as Array<{
+        deleted_at?: unknown;
+        initial_paid?: unknown;
+      }>;
+      return rows.some(
+        (r) =>
+          (r.deleted_at === null || r.deleted_at === undefined) &&
+          (r.initial_paid === undefined || r.initial_paid === null),
+      );
     };
 
     const anyMissing = (await hasMissingIn('sales')) || (await hasMissingIn('purchases'));
@@ -38,25 +48,29 @@ async function checkNeedsUpgradeWithoutUpgrading(
       return true;
     }
 
-    // Marker absent and nothing is missing (fresh install or already complete) -> write marker if schema is ready
+    // Marker absent and nothing is missing (fresh install or already complete) -> write 'done' if schema is ready
     if (hasSyncMeta && dexieVersion >= targetDexieVersion) {
       await dyn.table('sync_meta').put({
         key: MONEY_V2_DONE_KEY,
-        value: new Date().toISOString(),
+        value: 'done',
       });
     }
-    return false;
+    return dexieVersion < targetDexieVersion;
   } finally {
     dyn.close();
   }
 }
 
-export async function markMoneyV2MigrationDone(): Promise<void> {
+export async function markMoneyV2MigrationStatus(status: 'done' | 'needs_review'): Promise<void> {
   const { db } = await import('./database');
   await db.sync_meta.put({
     key: MONEY_V2_DONE_KEY,
-    value: new Date().toISOString(),
+    value: status,
   });
+}
+
+export async function markMoneyV2MigrationDone(): Promise<void> {
+  await markMoneyV2MigrationStatus('done');
 }
 
 export async function inspectLegacyDatabase(): Promise<LegacyDatabaseInspection> {

@@ -4,6 +4,7 @@ import {
   exportLegacyDatabaseJSON,
   inspectLegacyDatabase,
   markMoneyV2MigrationDone,
+  markMoneyV2MigrationStatus,
   type LegacyDatabaseInspection,
 } from '../db/preUpgradeGate';
 import { runDataHealthCheck, type DataHealthResult } from '../lib/dataHealth';
@@ -103,7 +104,8 @@ export async function defaultRunUpgradeAndMigrate(): Promise<VerificationSummary
   }
 
   if (missingAfter.sales === 0 && missingAfter.purchases === 0) {
-    await markMoneyV2MigrationDone();
+    const hasHealthError = healthCheck.issues.some((i) => i.severity === 'error');
+    await markMoneyV2MigrationStatus(hasHealthError ? 'needs_review' : 'done');
   }
 
   return { result, missingAfter, partyNames, dedupeReport, healthCheck };
@@ -420,7 +422,14 @@ export function UpgradeGate({
         <button
           type="button"
           disabled={hasIssue && !reportConfirmed}
-          onClick={() => setPhase('ready')}
+          onClick={() => {
+            if (hasIssue) {
+              void markMoneyV2MigrationDone().catch(() => {
+                // ignore if db not open in unit-mock tests
+              });
+            }
+            setPhase('ready');
+          }}
           className="w-full py-3 px-4 rounded-lg bg-blue-600 text-white font-semibold text-sm hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Open app

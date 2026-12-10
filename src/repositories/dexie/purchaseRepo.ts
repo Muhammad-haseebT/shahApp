@@ -258,7 +258,12 @@ export class DexiePurchaseRepo implements IPurchaseRepo {
 
     // STEP 1a S1-4: the bill can never be edited DOWN below the paid amount
     // recorded at billing (initial_paid).
-    const existingInitialPaid = existing.initial_paid ?? existing.paid_amount;
+    if (existing.initial_paid === undefined || existing.initial_paid === null) {
+      throw new Error(
+        'Cannot edit this purchase bill because initial_paid is missing. Please run the data migration first.'
+      );
+    }
+    const existingInitialPaid = existing.initial_paid;
     if (totalAmount < existingInitialPaid) {
       throw new Error(
         `Bill total (PKR ${totalAmount}) cannot be lower than the paid amount recorded at billing (PKR ${existingInitialPaid})`

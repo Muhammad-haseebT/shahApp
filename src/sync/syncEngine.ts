@@ -1,8 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { db } from '../db/database';
+import { loadAppSettingsCache } from '../lib/appSettingsCache';
 import { ensureFreshSupabaseSession, getStoredAuthMeta } from '../lib/authSession';
 import { emitDataChanged, onDataChanged } from '../lib/dataEvents';
 import { getBackendMode, getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { refreshCustomerPartyCache, refreshSupplierPartyCache } from '../repositories/dexie/partyCache';
 import { useUIStore } from '../store/uiStore';
 import type { SyncQueueRecord } from '../types/models';
 
@@ -373,8 +375,18 @@ export async function pullRemoteChanges(
   client: SyncClient,
   businessId: string
 ): Promise<{ applied: number; error: string | null }> {
-  let applied = 0;
   const forceFullPull = await isLocalBusinessDataEmpty();
+
+  // Stage all table pulls in memory first so an initial_paid violation aborts
+  // the entire pull before any local write or cursor advance.
+  const stagedTables: Array<{
+    table: string;
+    dexieTable: (typeof db.tables)[number];
+    toPut: Record<string, unknown>[];
+    cursor: string;
+    maxServerUpdatedAt: string;
+  }> = [];
+  let missingInitialPaidCount = 0;
 
   for (const table of SYNC_TABLE_ORDER) {
     const cursor = forceFullPull ? EPOCH_CURSOR : await getCursor(businessId, table);
@@ -382,6 +394,10 @@ export async function pullRemoteChanges(
     let maxServerUpdatedAt = cursor;
     const dexieTable = db.tables.find((t) => t.name === table);
     if (!dexieTable) continue;
+
+    const toPut: Record<string, unknown>[] = [];
+    let pendingAppSettingKeys: Set<string> | null = null;
+    let localActiveAppSettings: AppSettingPullRow[] | null = null;
 
     while (true) {
       const { rows, error } = await client.pullPage(
@@ -391,10 +407,9 @@ export async function pullRemoteChanges(
         offset,
         offset + PULL_PAGE_SIZE - 1
       );
-      if (error) return { applied, error };
+      if (error) return { applied: 0, error };
       if (rows.length === 0) break;
 
-      const toPut: Record<string, unknown>[] = [];
       for (const remote of rows) {
         const srvTs = typeof remote.server_updated_at === 'string' ? remote.server_updated_at : '';
         if (srvTs && srvTs > maxServerUpdatedAt) {
@@ -403,19 +418,25 @@ export async function pullRemoteChanges(
       }
 
       if (table === 'app_settings') {
-        const localActive = (await db.app_settings.filter((r) => r.deleted_at === null).toArray()) as unknown as AppSettingPullRow[];
-        const pendingQueue = await db.sync_queue
-          .where('table_name')
-          .equals('app_settings')
-          .filter((q) => q.sync_status === 'pending')
-          .toArray();
-        const pendingKeys = new Set<string>();
-        for (const q of pendingQueue) {
-          const bid = q.business_id ?? (q.payload?.business_id as string | undefined) ?? '';
-          const k = String(q.payload?.key ?? '');
-          if (k) pendingKeys.add(`${bid}\0${k}`);
+        if (!localActiveAppSettings) {
+          localActiveAppSettings = (await db.app_settings
+            .filter((r) => r.deleted_at === null)
+            .toArray()) as unknown as AppSettingPullRow[];
         }
-        const merged = mergeAppSettingsPull(localActive, rows as AppSettingPullRow[], pendingKeys);
+        if (!pendingAppSettingKeys) {
+          const pendingQueue = await db.sync_queue
+            .where('table_name')
+            .equals('app_settings')
+            .filter((q) => q.sync_status === 'pending')
+            .toArray();
+          pendingAppSettingKeys = new Set<string>();
+          for (const q of pendingQueue) {
+            const bid = q.business_id ?? (q.payload?.business_id as string | undefined) ?? '';
+            const k = String(q.payload?.key ?? '');
+            if (k) pendingAppSettingKeys.add(`${bid}\0${k}`);
+          }
+        }
+        const merged = mergeAppSettingsPull(localActiveAppSettings, rows as AppSettingPullRow[], pendingAppSettingKeys);
         toPut.push(...merged.toPut);
       } else {
         for (const remote of rows) {
@@ -428,23 +449,84 @@ export async function pullRemoteChanges(
             const clean = { ...remote };
             delete clean.server_updated_at;
             clean.sync_status = 'synced';
+            if (table === 'sales' || table === 'purchases') {
+              const hasRemoteIp = clean.initial_paid !== undefined && clean.initial_paid !== null;
+              if (!hasRemoteIp) {
+                const localIp = local?.initial_paid;
+                if (typeof localIp === 'number' && Number.isFinite(localIp)) {
+                  clean.initial_paid = localIp;
+                } else {
+                  missingInitialPaidCount++;
+                  continue;
+                }
+              }
+            }
             toPut.push(clean);
           }
         }
-      }
-
-      if (toPut.length > 0) {
-        await dexieTable.bulkPut(toPut as never[]);
-        applied += toPut.length;
       }
 
       if (rows.length < PULL_PAGE_SIZE) break;
       offset += PULL_PAGE_SIZE;
     }
 
-    if (maxServerUpdatedAt > cursor) {
-      await setCursor(businessId, table, maxServerUpdatedAt);
+    stagedTables.push({ table, dexieTable, toPut, cursor, maxServerUpdatedAt });
+  }
+
+  if (missingInitialPaidCount > 0) {
+    return {
+      applied: 0,
+      error: `Sync blocked: ${missingInitialPaidCount} remote bill(s) are missing initial_paid. Please update the source device first.`,
+    };
+  }
+
+  let applied = 0;
+  let appSettingsChanged = false;
+  const touchedCustomerIds = new Set<string>();
+  const touchedSupplierIds = new Set<string>();
+
+  for (const staged of stagedTables) {
+    if (staged.toPut.length > 0) {
+      await staged.dexieTable.bulkPut(staged.toPut as never[]);
+      applied += staged.toPut.length;
+
+      if (staged.table === 'app_settings') {
+        appSettingsChanged = true;
+      } else if (staged.table === 'sales') {
+        for (const r of staged.toPut) {
+          if (typeof r.customer_id === 'string') touchedCustomerIds.add(r.customer_id);
+        }
+      } else if (staged.table === 'purchases') {
+        for (const r of staged.toPut) {
+          if (typeof r.supplier_id === 'string') touchedSupplierIds.add(r.supplier_id);
+        }
+      } else if (staged.table === 'payments') {
+        for (const r of staged.toPut) {
+          if (r.party_type === 'customer' && typeof r.party_id === 'string') {
+            touchedCustomerIds.add(r.party_id);
+          } else if (r.party_type === 'supplier' && typeof r.party_id === 'string') {
+            touchedSupplierIds.add(r.party_id);
+          }
+        }
+      }
     }
+
+    if (staged.maxServerUpdatedAt > staged.cursor) {
+      await setCursor(businessId, staged.table, staged.maxServerUpdatedAt);
+    }
+  }
+
+  if (appSettingsChanged) {
+    await loadAppSettingsCache();
+    const [customers, suppliers] = await Promise.all([
+      db.customers.filter((c) => c.deleted_at === null).toArray(),
+      db.suppliers.filter((s) => s.deleted_at === null).toArray(),
+    ]);
+    for (const c of customers) await refreshCustomerPartyCache(c.id);
+    for (const s of suppliers) await refreshSupplierPartyCache(s.id);
+  } else {
+    for (const cid of touchedCustomerIds) await refreshCustomerPartyCache(cid);
+    for (const sid of touchedSupplierIds) await refreshSupplierPartyCache(sid);
   }
 
   if (applied > 0) {

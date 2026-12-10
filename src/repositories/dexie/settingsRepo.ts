@@ -1,4 +1,5 @@
 import { db } from '../../db/database';
+import { markMoneyV2MigrationStatus } from '../../db/preUpgradeGate';
 import {
   eraseAllLocalData,
   exportDatabaseJSON,
@@ -6,11 +7,14 @@ import {
   seedDatabaseIfEmpty,
 } from '../../db/seed';
 import { clearAppSettingsCache, loadAppSettingsCache } from '../../lib/appSettingsCache';
+import { runDataHealthCheck } from '../../lib/dataHealth';
 import { getInvoiceSettings } from '../../lib/invoiceSettings';
 import { generateUUID } from '../../lib/uuid';
 import type { CurrentUser } from '../../types/models';
 import type { InvoiceCounterInfo, ISettingsRepo } from '../interfaces';
 import { buildCreateMeta, buildUpdateMeta, enqueueSync } from './helpers';
+import { countBillsMissingInitialPaid, runInitialPaidMigration } from './initialPaidMigration';
+import { refreshCustomerPartyCache, refreshSupplierPartyCache } from './partyCache';
 
 export class DexieSettingsRepo implements ISettingsRepo {
   async initializeWorkspace(): Promise<void> {
@@ -25,6 +29,27 @@ export class DexieSettingsRepo implements ISettingsRepo {
   async importJSON(rawJson: string): Promise<void> {
     await importDatabaseJSON(rawJson);
     await loadAppSettingsCache();
+    await runInitialPaidMigration();
+    const missingAfter = await countBillsMissingInitialPaid();
+    const [customers, suppliers, sales, purchases, payments, appSettings] = await Promise.all([
+      db.customers.toArray(),
+      db.suppliers.toArray(),
+      db.sales.toArray(),
+      db.purchases.toArray(),
+      db.payments.toArray(),
+      db.app_settings.toArray(),
+    ]);
+    const health = runDataHealthCheck({ customers, suppliers, sales, purchases, payments, appSettings });
+    const hasError = health.issues.some((i) => i.severity === 'error');
+    if (missingAfter.sales === 0 && missingAfter.purchases === 0) {
+      await markMoneyV2MigrationStatus(hasError ? 'needs_review' : 'done');
+    }
+    for (const c of customers) {
+      if (c.deleted_at === null) await refreshCustomerPartyCache(c.id);
+    }
+    for (const s of suppliers) {
+      if (s.deleted_at === null) await refreshSupplierPartyCache(s.id);
+    }
   }
 
   async eraseAllLocalData(): Promise<void> {

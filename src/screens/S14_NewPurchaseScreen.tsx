@@ -66,6 +66,7 @@ export function S14_NewPurchaseScreen() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [successBillNo, setSuccessBillNo] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [editBlocked, setEditBlocked] = useState(false);
   useUnsavedChanges(
     !showSuccess &&
       (lines.some((l) => Number(l.rate) > 0 || Number(l.quantity) > 1) || Number(paidAmount) > 0)
@@ -80,7 +81,13 @@ export function S14_NewPurchaseScreen() {
         if (!detail) return;
         setSupplierId(detail.purchase.supplier_id);
         setBillDate(detail.purchase.bill_date);
-        setPaidAmount(String(detail.purchase.initial_paid ?? detail.purchase.paid_amount));
+        if (detail.purchase.initial_paid === undefined || detail.purchase.initial_paid === null) {
+          setEditBlocked(true);
+          setErrorMsg('Cannot edit this purchase bill because initial_paid is missing. Please run the data migration first.');
+        } else {
+          setEditBlocked(false);
+          setPaidAmount(String(detail.purchase.initial_paid));
+        }
         setManualNumber(detail.purchase.bill_no);
         if (detail.items.length > 0) {
           setLines(
@@ -199,6 +206,7 @@ export function S14_NewPurchaseScreen() {
   };
 
   const performSave = async (andAnother: boolean) => {
+    if (editBlocked) return;
     if (!supplierId) { setErrorMsg('Please select a supplier.'); return; }
     if (computedLines.length === 0 || computedLines.some((l) => !l.productId)) {
       setErrorMsg('Please select an egg product for every row.');
@@ -402,7 +410,7 @@ export function S14_NewPurchaseScreen() {
             <C11_Button type="button" variant="danger" fullWidth className="col-span-2 !text-[13px]" disabled={saving} onClick={handleDelete}>
               Void record
             </C11_Button>
-            <C11_Button type="button" fullWidth className="col-span-3" onClick={handleSave} disabled={saving || Boolean(paidError)}>
+            <C11_Button type="button" fullWidth className="col-span-3" onClick={handleSave} disabled={saving || Boolean(paidError) || editBlocked}>
               {saving ? 'Saving...' : 'Update Purchase'}
             </C11_Button>
           </div>

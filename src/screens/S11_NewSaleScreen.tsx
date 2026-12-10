@@ -83,6 +83,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
   const [successBillNo, setSuccessBillNo] = useState('');
   const [createdSaleId, setCreatedSaleId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [editBlocked, setEditBlocked] = useState(false);
   useUnsavedChanges(
     !showSuccess &&
       (Boolean(customerId) ||
@@ -105,7 +106,13 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
         setCustomerId(detail.sale.customer_id);
         setDueDate(detail.sale.due_date);
         setBillDate(detail.sale.bill_date);
-        setPaidAmount(String(detail.sale.initial_paid ?? detail.sale.paid_amount));
+        if (detail.sale.initial_paid === undefined || detail.sale.initial_paid === null) {
+          setEditBlocked(true);
+          setErrorMsg('Cannot edit this sale bill because initial_paid is missing. Please run the data migration first.');
+        } else {
+          setEditBlocked(false);
+          setPaidAmount(String(detail.sale.initial_paid));
+        }
         if (detail.items.length > 0) {
           setLines(
             detail.items.map((item) => ({
@@ -412,6 +419,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
   };
 
   const handleSave = async () => {
+    if (editBlocked) return;
     if (isEstimateMode) {
       await handleSaveEstimate(false);
       return;
@@ -761,7 +769,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
               fullWidth
               className="col-span-3"
               onClick={handleSave}
-              disabled={saving || Boolean(paidError)}
+              disabled={saving || Boolean(paidError) || editBlocked}
             >
               {saving ? 'Saving...' : 'Update Sale'}
             </C11_Button>
@@ -807,7 +815,7 @@ export function S11_NewSaleScreen({ fixedMode = 'sale' }: { fixedMode?: 'sale' |
                 type="button"
                 variant="soft"
                 onClick={handleSaveAndAnother}
-                disabled={saving || Boolean(paidError)}
+                disabled={saving || Boolean(paidError) || editBlocked}
               >
                 {saving ? 'Saving...' : 'Save and add another'}
               </C11_Button>
