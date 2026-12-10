@@ -259,4 +259,90 @@ describe('Step 2b-i — Repository Goldens (G1-G7)', () => {
     });
     expect(stmt.closing_balance).toBe(500);
   });
+
+  it('G8: backdated bill_date beats later created_at in FIFO (policy=last)', async () => {
+    const cust = await customerRepo.create(
+      { name: 'G8 Cust', phone: '0300-1000008', address: 'Addr', opening_balance: 0 },
+      USER,
+    );
+    await tick();
+    const late = await saleRepo.createSale(
+      { customer_id: cust.id, bill_date: '2026-02-01', paid_amount: 0, items: [{ product_id: prodId, unit: 'pc', quantity: 1, rate: 1000 }] },
+      USER,
+    );
+    await tick();
+    const early = await saleRepo.createSale(
+      { customer_id: cust.id, bill_date: '2026-01-01', paid_amount: 0, items: [{ product_id: prodId, unit: 'pc', quantity: 1, rate: 1000 }] },
+      USER,
+    );
+    await tick();
+    await paymentRepo.recordCustomerPayment(
+      { party_id: cust.id, amount: 700, payment_date: '2026-02-06', method: 'cash' },
+      USER,
+    );
+
+    const prof = await customerRepo.getByIdWithProfile(cust.id);
+    expect(prof?.customer.balance_receivable).toBe(1300);
+
+    const storedEarly = await db.sales.get(early.id);
+    const storedLate = await db.sales.get(late.id);
+    expect([storedEarly?.paid_amount, storedEarly?.balance_amount, storedEarly?.status]).toEqual([700, 300, 'partial']);
+    expect([storedLate?.paid_amount, storedLate?.balance_amount, storedLate?.status]).toEqual([0, 1000, 'unpaid']);
+
+    const fullStmt = buildPartyStatement({
+      party_name: prof!.customer.name,
+      party_phone: prof!.customer.phone,
+      party_type: 'customer',
+      opening_balance: prof!.customer.opening_balance,
+      bills: prof!.recent_bills,
+      payments: prof!.payments,
+      start_date: '2000-01-01',
+      end_date: '2100-12-31',
+    });
+    expect(fullStmt.closing_balance).toBe(1300);
+
+    const janStmt = buildPartyStatement({
+      party_name: prof!.customer.name,
+      party_phone: prof!.customer.phone,
+      party_type: 'customer',
+      opening_balance: prof!.customer.opening_balance,
+      bills: prof!.recent_bills,
+      payments: prof!.payments,
+      start_date: '2026-01-01',
+      end_date: '2026-01-31',
+    });
+    expect(janStmt.closing_balance).toBe(1000);
+  });
+
+  it('G9: backdated bill_date with policy=first settles opening 400 before EARLY', async () => {
+    setInvoiceSettings({ ...getInvoiceSettings(), payment_allocation_opening: 'first' });
+    await tick();
+    const cust = await customerRepo.create(
+      { name: 'G9 Cust', phone: '0300-1000009', address: 'Addr', opening_balance: 400 },
+      USER,
+    );
+    await tick();
+    const late = await saleRepo.createSale(
+      { customer_id: cust.id, bill_date: '2026-02-01', paid_amount: 0, items: [{ product_id: prodId, unit: 'pc', quantity: 1, rate: 1000 }] },
+      USER,
+    );
+    await tick();
+    const early = await saleRepo.createSale(
+      { customer_id: cust.id, bill_date: '2026-01-01', paid_amount: 0, items: [{ product_id: prodId, unit: 'pc', quantity: 1, rate: 1000 }] },
+      USER,
+    );
+    await tick();
+    await paymentRepo.recordCustomerPayment(
+      { party_id: cust.id, amount: 700, payment_date: '2026-02-06', method: 'cash' },
+      USER,
+    );
+
+    const prof = await customerRepo.getByIdWithProfile(cust.id);
+    expect(prof?.customer.balance_receivable).toBe(1700);
+
+    const storedEarly = await db.sales.get(early.id);
+    const storedLate = await db.sales.get(late.id);
+    expect([storedEarly?.paid_amount, storedEarly?.balance_amount, storedEarly?.status]).toEqual([300, 700, 'partial']);
+    expect([storedLate?.paid_amount, storedLate?.balance_amount, storedLate?.status]).toEqual([0, 1000, 'unpaid']);
+  });
 });

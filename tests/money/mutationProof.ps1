@@ -1,3 +1,5 @@
+param([string[]]$Ids = @())
+
 $ErrorActionPreference = 'Continue'
 
 $MoneyTests = @(
@@ -37,11 +39,11 @@ $Mutations = @(
     Tests = $MoneyTests
   },
   @{
-    Id = 'M5'; Desc = 'FIFO order ignores bill_date (uses created_at date)'
+    Id = 'M5'; Desc = 'FIFO order ignores bill_date (uses created_at date) — caught by G8 & random'
     File = 'src/repositories/dexie/partyCache.ts'
     Find = '    date: row.bill_date,'
     Replace = '    date: row.created_at.slice(0, 10),'
-    Tests = $MoneyTests
+    Tests = @('tests/money/step2bGoldens.test.ts', 'tests/money/step2bRandom.test.ts', 'agent-notes/scripts/moneyScenarios.test.ts', 'agent-notes/scripts/moneyJourney.test.ts')
   },
   @{
     Id = 'M6'; Desc = 'deleted customer payments NOT excluded from balance'
@@ -94,7 +96,10 @@ $Mutations = @(
   }
 )
 
+$IdFilter = @($Ids | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+
 foreach ($m in $Mutations) {
+  if ($IdFilter.Count -gt 0 -and $IdFilter -notcontains $m.Id) { continue }
   $file = $m.File
   git diff --quiet -- $file
   if ($LASTEXITCODE -ne 0) {
