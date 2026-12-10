@@ -119,13 +119,13 @@ export class DexieCustomerRepo implements ICustomerRepo {
         db.sales
           .where('customer_id')
           .equals(id)
-          .filter((s) => s.deleted_at === null)
-          .toArray(),
+          .toArray()
+          .then((rows) => rows.filter((s) => s.deleted_at === null)),
         db.payments
           .where('party_id')
           .equals(id)
-          .filter((p) => p.deleted_at === null && p.party_type === 'customer')
-          .toArray(),
+          .toArray()
+          .then((rows) => rows.filter((p) => p.deleted_at === null && p.party_type === 'customer')),
       ])
     );
 
@@ -155,13 +155,13 @@ export class DexieCustomerRepo implements ICustomerRepo {
         db.sales
           .where('customer_id')
           .equals(customerId)
-          .filter((s) => s.deleted_at === null && s.id !== sale.id)
-          .toArray(),
+          .toArray()
+          .then((rows) => rows.filter((s) => s.deleted_at === null && s.id !== sale.id)),
         db.payments
           .where('party_id')
           .equals(customerId)
-          .filter((p) => p.deleted_at === null && p.party_type === 'customer')
-          .toArray(),
+          .toArray()
+          .then((rows) => rows.filter((p) => p.deleted_at === null && p.party_type === 'customer')),
       ])
     );
 

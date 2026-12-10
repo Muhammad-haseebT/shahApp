@@ -245,16 +245,18 @@ export async function refreshCustomerPartyCache(customerId: string): Promise<voi
   const customer = await db.customers.get(customerId);
   if (!customer || customer.deleted_at !== null) return;
 
-  const sales = await db.sales
-    .where('customer_id')
-    .equals(customerId)
-    .filter((s) => s.deleted_at === null)
-    .toArray();
-  const payments = await db.payments
-    .where('party_id')
-    .equals(customerId)
-    .filter((p) => p.deleted_at === null && p.party_type === 'customer')
-    .toArray();
+  const sales = (
+    await db.sales
+      .where('customer_id')
+      .equals(customerId)
+      .toArray()
+  ).filter((s) => s.deleted_at === null);
+  const payments = (
+    await db.payments
+      .where('party_id')
+      .equals(customerId)
+      .toArray()
+  ).filter((p) => p.deleted_at === null && p.party_type === 'customer');
 
   const safe = computeLedgerSafe(
     'customer',
@@ -276,16 +278,18 @@ export async function refreshSupplierPartyCache(supplierId: string): Promise<voi
   const supplier = await db.suppliers.get(supplierId);
   if (!supplier || supplier.deleted_at !== null) return;
 
-  const purchases = await db.purchases
-    .where('supplier_id')
-    .equals(supplierId)
-    .filter((p) => p.deleted_at === null)
-    .toArray();
-  const payments = await db.payments
-    .where('party_id')
-    .equals(supplierId)
-    .filter((p) => p.deleted_at === null && p.party_type === 'supplier')
-    .toArray();
+  const purchases = (
+    await db.purchases
+      .where('supplier_id')
+      .equals(supplierId)
+      .toArray()
+  ).filter((p) => p.deleted_at === null);
+  const payments = (
+    await db.payments
+      .where('party_id')
+      .equals(supplierId)
+      .toArray()
+  ).filter((p) => p.deleted_at === null && p.party_type === 'supplier');
 
   const safe = computeLedgerSafe(
     'supplier',

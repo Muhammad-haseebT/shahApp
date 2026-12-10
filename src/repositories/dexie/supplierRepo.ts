@@ -93,13 +93,13 @@ export class DexieSupplierRepo implements ISupplierRepo {
         db.purchases
           .where('supplier_id')
           .equals(id)
-          .filter((p) => p.deleted_at === null)
-          .toArray(),
+          .toArray()
+          .then((rows) => rows.filter((p) => p.deleted_at === null)),
         db.payments
           .where('party_id')
           .equals(id)
-          .filter((p) => p.deleted_at === null && p.party_type === 'supplier')
-          .toArray(),
+          .toArray()
+          .then((rows) => rows.filter((p) => p.deleted_at === null && p.party_type === 'supplier')),
       ])
     );
 
