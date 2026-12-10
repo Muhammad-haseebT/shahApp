@@ -387,6 +387,8 @@ export async function pullRemoteChanges(
     maxServerUpdatedAt: string;
   }> = [];
   let missingInitialPaidCount = 0;
+  const touchedCustomerIds = new Set<string>();
+  const touchedSupplierIds = new Set<string>();
 
   for (const table of SYNC_TABLE_ORDER) {
     const cursor = forceFullPull ? EPOCH_CURSOR : await getCursor(businessId, table);
@@ -455,10 +457,21 @@ export async function pullRemoteChanges(
                 const localIp = local?.initial_paid;
                 if (typeof localIp === 'number' && Number.isFinite(localIp)) {
                   clean.initial_paid = localIp;
-                } else {
+                } else if (clean.deleted_at === null || clean.deleted_at === undefined) {
                   missingInitialPaidCount++;
                   continue;
                 }
+              }
+            }
+            if (table === 'sales' && typeof local?.customer_id === 'string' && local.customer_id !== clean.customer_id) {
+              touchedCustomerIds.add(local.customer_id);
+            } else if (table === 'purchases' && typeof local?.supplier_id === 'string' && local.supplier_id !== clean.supplier_id) {
+              touchedSupplierIds.add(local.supplier_id);
+            } else if (table === 'payments' && local && (local.party_id !== clean.party_id || local.party_type !== clean.party_type)) {
+              if (local.party_type === 'customer' && typeof local.party_id === 'string') {
+                touchedCustomerIds.add(local.party_id);
+              } else if (local.party_type === 'supplier' && typeof local.party_id === 'string') {
+                touchedSupplierIds.add(local.party_id);
               }
             }
             toPut.push(clean);
@@ -482,8 +495,6 @@ export async function pullRemoteChanges(
 
   let applied = 0;
   let appSettingsChanged = false;
-  const touchedCustomerIds = new Set<string>();
-  const touchedSupplierIds = new Set<string>();
 
   for (const staged of stagedTables) {
     if (staged.toPut.length > 0) {
