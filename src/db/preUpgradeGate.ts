@@ -2,6 +2,7 @@ import Dexie from 'dexie';
 import { DB_TARGET_DEXIE_VERSION } from './database';
 
 export const EGG_KHATA_DB_NAME = 'egg_khata_db';
+export const MONEY_V2_DONE_KEY = 'money_v2_migration_done';
 
 export interface LegacyDatabaseInspection {
   exists: boolean;
@@ -9,6 +10,53 @@ export interface LegacyDatabaseInspection {
   dexieVersion: number | null;
   needsUpgrade: boolean;
   targetDexieVersion: number;
+}
+
+async function checkNeedsUpgradeWithoutUpgrading(
+  dexieVersion: number,
+  targetDexieVersion: number,
+): Promise<boolean> {
+  const dyn = new Dexie(EGG_KHATA_DB_NAME);
+  await dyn.open();
+  try {
+    const hasSyncMeta = dyn.tables.some((t) => t.name === 'sync_meta');
+    if (hasSyncMeta) {
+      const marker = await dyn.table('sync_meta').get(MONEY_V2_DONE_KEY);
+      if (marker && typeof marker.value === 'string' && marker.value.length > 0) {
+        return false;
+      }
+    }
+
+    const hasMissingIn = async (tableName: string): Promise<boolean> => {
+      if (!dyn.tables.some((t) => t.name === tableName)) return false;
+      const rows = (await dyn.table(tableName).toArray()) as Array<{ initial_paid?: unknown }>;
+      return rows.some((r) => r.initial_paid === undefined || r.initial_paid === null);
+    };
+
+    const anyMissing = (await hasMissingIn('sales')) || (await hasMissingIn('purchases'));
+    if (anyMissing) {
+      return true;
+    }
+
+    // Marker absent and nothing is missing (fresh install or already complete) -> write marker if schema is ready
+    if (hasSyncMeta && dexieVersion >= targetDexieVersion) {
+      await dyn.table('sync_meta').put({
+        key: MONEY_V2_DONE_KEY,
+        value: new Date().toISOString(),
+      });
+    }
+    return false;
+  } finally {
+    dyn.close();
+  }
+}
+
+export async function markMoneyV2MigrationDone(): Promise<void> {
+  const { db } = await import('./database');
+  await db.sync_meta.put({
+    key: MONEY_V2_DONE_KEY,
+    value: new Date().toISOString(),
+  });
 }
 
 export async function inspectLegacyDatabase(): Promise<LegacyDatabaseInspection> {
@@ -71,13 +119,17 @@ export async function inspectLegacyDatabase(): Promise<LegacyDatabaseInspection>
       }
 
       const dexieVersion = Math.round(rawVersion / 10);
-      resolve({
-        exists: true,
-        rawVersion,
-        dexieVersion,
-        needsUpgrade: dexieVersion < targetDexieVersion,
-        targetDexieVersion,
-      });
+      checkNeedsUpgradeWithoutUpgrading(dexieVersion, targetDexieVersion)
+        .then((needsUpgrade) =>
+          resolve({
+            exists: true,
+            rawVersion,
+            dexieVersion,
+            needsUpgrade,
+            targetDexieVersion,
+          }),
+        )
+        .catch(reject);
     };
   });
 }

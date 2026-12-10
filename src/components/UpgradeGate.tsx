@@ -3,6 +3,7 @@ import {
   decideGate,
   exportLegacyDatabaseJSON,
   inspectLegacyDatabase,
+  markMoneyV2MigrationDone,
   type LegacyDatabaseInspection,
 } from '../db/preUpgradeGate';
 import { runDataHealthCheck, type DataHealthResult } from '../lib/dataHealth';
@@ -61,7 +62,7 @@ function triggerJsonDownload(filename: string, json: string): void {
   URL.revokeObjectURL(url);
 }
 
-async function defaultRunUpgradeAndMigrate(): Promise<VerificationSummary> {
+export async function defaultRunUpgradeAndMigrate(): Promise<VerificationSummary> {
   const { db } = await import('../db/database');
   await db.open();
   const {
@@ -101,6 +102,10 @@ async function defaultRunUpgradeAndMigrate(): Promise<VerificationSummary> {
     dedupeReport = [];
   }
 
+  if (missingAfter.sales === 0 && missingAfter.purchases === 0) {
+    await markMoneyV2MigrationDone();
+  }
+
   return { result, missingAfter, partyNames, dedupeReport, healthCheck };
 }
 
@@ -121,10 +126,14 @@ export function UpgradeGate({
   const [backupMeta, setBackupMeta] = useState<{ fileName: string; bytes: number } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [verification, setVerification] = useState<VerificationSummary | null>(null);
+  const [reportConfirmed, setReportConfirmed] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     if (skipInTest) return;
     let cancelled = false;
+    setPhase('inspecting');
+    setErrorMsg(null);
     (async () => {
       try {
         const info = await inspectFn();
@@ -149,7 +158,7 @@ export function UpgradeGate({
     return () => {
       cancelled = true;
     };
-  }, [skipInTest, inspectFn]);
+  }, [skipInTest, inspectFn, retryTick]);
 
   if (phase === 'ready') {
     return <>{children}</>;
@@ -164,11 +173,22 @@ export function UpgradeGate({
   }
 
   if (phase === 'error') {
+    const handleRetryFromError = () => {
+      setErrorMsg(null);
+      setRetryTick((t) => t + 1);
+    };
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-        <div className="max-w-md w-full bg-white border border-red-200 rounded-xl p-6 space-y-3">
+        <div className="max-w-md w-full bg-white border border-red-200 rounded-xl p-6 space-y-4">
           <h1 className="text-lg font-bold text-red-700">Update check failed</h1>
           <p className="text-sm text-gray-700">{errorMsg ?? 'Unknown error'}</p>
+          <button
+            type="button"
+            onClick={handleRetryFromError}
+            className="w-full py-2.5 px-4 rounded-lg bg-blue-600 text-white font-semibold text-sm hover:bg-blue-700"
+          >
+            Retry
+          </button>
         </div>
       </div>
     );
@@ -227,8 +247,15 @@ export function UpgradeGate({
             This update changes how your khata is stored. Download a backup file first. Keep it somewhere safe (WhatsApp it to yourself or save it in Google Drive).
           </p>
           {errorMsg && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
-              {errorMsg}
+            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700 space-y-2">
+              <div>{errorMsg}</div>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="px-3 py-1.5 rounded bg-red-600 text-white font-semibold text-xs hover:bg-red-700"
+              >
+                Retry
+              </button>
             </div>
           )}
           <button
@@ -236,8 +263,13 @@ export function UpgradeGate({
             onClick={handleDownload}
             className="w-full py-3 px-4 rounded-lg bg-blue-600 text-white font-semibold text-sm hover:bg-blue-700"
           >
-            Download backup
+            {backupDownloaded ? 'Download again' : 'Download backup'}
           </button>
+          {backupDownloaded && backupMeta && (
+            <p className="text-xs text-gray-700 bg-blue-50 border border-blue-200 rounded-lg p-2.5">
+              Saved as <span className="font-mono font-semibold">{backupMeta.fileName}</span>. Please check that it is in your Downloads folder.
+            </p>
+          )}
           <label className="flex items-center gap-2 text-sm text-gray-800">
             <input
               type="checkbox"
@@ -271,13 +303,20 @@ export function UpgradeGate({
   // verification
   const res = verification!.result;
   const missing = verification!.missingAfter;
+  const hasHealthError = verification!.healthCheck?.issues.some((i) => i.severity === 'error') ?? false;
   const hasIssue =
     res.parties.some((p) => p.type === 'customer' && p.difference !== 0) ||
     res.summary.needs_review > 0 ||
     res.summary.orphans > 0 ||
     res.summary.skipped > 0 ||
     missing.sales > 0 ||
-    missing.purchases > 0;
+    missing.purchases > 0 ||
+    hasHealthError;
+
+  const handleDownloadReport = () => {
+    const fileName = `egg_khata_migration_report_${new Date().toISOString().slice(0, 10)}.json`;
+    triggerJsonDownload(fileName, JSON.stringify(verification, null, 2));
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 p-4">
@@ -358,10 +397,31 @@ export function UpgradeGate({
           </table>
         </div>
 
+        {hasIssue && (
+          <div className="space-y-3 border-t pt-3">
+            <button
+              type="button"
+              onClick={handleDownloadReport}
+              className="w-full py-2.5 px-4 rounded-lg bg-gray-100 border border-gray-300 text-gray-900 font-semibold text-sm hover:bg-gray-200"
+            >
+              Download report
+            </button>
+            <label className="flex items-center gap-2 text-sm text-gray-800">
+              <input
+                type="checkbox"
+                checked={reportConfirmed}
+                onChange={(e) => setReportConfirmed(e.target.checked)}
+              />
+              <span>I saved the report, continue anyway</span>
+            </label>
+          </div>
+        )}
+
         <button
           type="button"
+          disabled={hasIssue && !reportConfirmed}
           onClick={() => setPhase('ready')}
-          className="w-full py-3 px-4 rounded-lg bg-blue-600 text-white font-semibold text-sm hover:bg-blue-700"
+          className="w-full py-3 px-4 rounded-lg bg-blue-600 text-white font-semibold text-sm hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Open app
         </button>
