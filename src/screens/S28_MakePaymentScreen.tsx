@@ -45,9 +45,6 @@ export function S28_MakePaymentScreen() {
     const amtNum = toIntegerPKR(amount);
     const e2: Record<string, string> = {};
     if (!amtNum || amtNum <= 0) e2.amount = 'Enter a valid amount greater than 0.';
-    else if (amtNum > outstanding) {
-      e2.amount = `Amount cannot exceed outstanding balance of ${formatPKR(outstanding)}`;
-    }
     if (!date) e2.date = 'Date is required.';
     if (Object.keys(e2).length) { setErrors(e2); return; }
     setSaving(true);

@@ -307,6 +307,28 @@ export function S27_SupplierProfileScreen() {
             <div className="flex gap-2 pt-1">
               <button
                 type="button"
+                disabled={editBusy}
+                onClick={async () => {
+                  if (!user || !editingPmt) return;
+                  if (!confirm('Delete this payment?')) return;
+                  setEditBusy(true);
+                  try {
+                    await paymentRepo.softDelete(editingPmt.id, user);
+                    setEditingPmt(null);
+                    await reload();
+                    showToast('Transaction deleted');
+                  } catch (err) {
+                    showToast(err instanceof Error ? err.message : 'Delete failed');
+                  } finally {
+                    setEditBusy(false);
+                  }
+                }}
+                className="px-3 min-h-[42px] rounded-xl bg-danger/10 text-danger text-[14px] font-semibold disabled:opacity-60"
+              >
+                Delete
+              </button>
+              <button
+                type="button"
                 onClick={() => setEditingPmt(null)}
                 className="flex-1 min-h-[42px] rounded-xl bg-surface-alt text-ink text-[14px] font-semibold"
               >
