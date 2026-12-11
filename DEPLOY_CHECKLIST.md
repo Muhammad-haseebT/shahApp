@@ -13,7 +13,7 @@
 
 | Environment | `VITE_BACKEND_MODE` | `VITE_SUPABASE_URL` | `VITE_SUPABASE_ANON_KEY` |
 | --- | --- | --- | --- |
-| **Production** | `supabase` | Your Supabase project URL | Publishable anon key only (NEVER service role or DB password) |
+| **Production** | `local` *(single-phone local release; set to `supabase` only after applying `supabase/migrations/20261210_initial_paid.sql`)* | *(unset in local mode)* | *(unset in local mode)* |
 | **Preview** | `local` | *(unset)* | *(unset)* |
 | **Development** | `local` | *(unset)* | *(unset)* |
 

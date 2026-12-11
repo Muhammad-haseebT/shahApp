@@ -51,6 +51,7 @@ test('Phase 12B-3: real Chromium 15,000-bill performance (isolated & 4x CPU thro
         due_date: '2026-12-20',
         total_amount: 5000,
         discount_amount: 0,
+        initial_paid: 2500,
         paid_amount: 2500,
         balance_amount: 2500,
         status: 'partial',
@@ -72,6 +73,7 @@ test('Phase 12B-3: real Chromium 15,000-bill performance (isolated & 4x CPU thro
   // Isolated dashboard load
   const t0 = Date.now();
   await page.goto('/dashboard');
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByText("Today's sale").waitFor({ timeout: 15000 });
   const dashMs = Date.now() - t0;
 
@@ -80,6 +82,7 @@ test('Phase 12B-3: real Chromium 15,000-bill performance (isolated & 4x CPU thro
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const t1 = Date.now();
   await page.reload();
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
   await page.getByText("Today's sale").waitFor({ timeout: 15000 });
   const dash4xMs = Date.now() - t1;
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });

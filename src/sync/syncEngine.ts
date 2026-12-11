@@ -640,7 +640,8 @@ export async function syncNow(clientOverride?: SyncClient): Promise<SyncStatusSn
   if (inFlightSync) return inFlightSync;
 
   inFlightSync = (async () => {
-    const supabase = getSupabaseClient();
+    try {
+      const supabase = getSupabaseClient();
     const client = clientOverride ?? (supabase ? createSupabaseSyncClient(supabase) : null);
     const auth = getStoredAuthMeta();
 
@@ -713,6 +714,17 @@ export async function syncNow(clientOverride?: SyncClient): Promise<SyncStatusSn
             : 'synced',
     });
     return currentSnapshot;
+    } catch (err) {
+      failureStreak = Math.min(failureStreak + 1, BACKOFF_MS.length - 1);
+      const message = err instanceof Error ? err.message : 'Sync failed';
+      const counts = await refreshQueueCounts().catch(() => ({ pendingCount: 0, failedCount: 0 }));
+      setSnapshot({
+        state: counts.failedCount > 0 ? 'needs_attention' : 'offline',
+        lastError: message,
+      });
+      scheduleBackoffRetry();
+      return currentSnapshot;
+    }
   })().finally(() => {
     inFlightSync = null;
   });
